@@ -1,0 +1,383 @@
+(ns kusanagi.engine.cpu.mv
+  (:require [kusanagi.engine.base :as b]
+            [kusanagi.engine.plat :as pl]
+            [kusanagi.engine.cpu.fmath :as fm]))
+
+;; Quantized matvec and embedding rows of the CPU backend (s-cpu). The block layouts are GGUF's, the same the Metal
+;; kernels read (kernels/quant.kotoba): Q8_0 (8) fp16 d + 32 int8; Q4_K (12) fp16 d, dmin, 12 bytes of 6-bit scales
+;; and mins, 128 bytes of nibbles; Q5_K (13) the same plus 32 bytes of high bits; Q6_K (14) 128 bytes of low nibbles,
+;; 64 bytes of high 2-bit pairs, 16 int8 scales, fp16 d. Every 32 values (a sub-block) share a scale and a min (Q6_K:
+;; two scales, one per 16), so a row is walked one sub-block at a time: its 32 integer values are decoded into T 0..31
+;; as f32, its two scales and min into T 32..34, and each token's dot is c0 (q . x)[0..16) + c1 (q . x)[16..32)
+;; - min (sum of x), in f32. The weights are read through the boot function (8 bytes per load); activations live in
+;; the arena vector A as f32 bits (fmath).
+
+(defn- fl [x :i64] :f32 (__r6-as :f32 x))
+(defn- bits [x :f32] :i64 (__r6-as :i64 x))
+
+(defn qb [dt :i64] :i64 (cond (= dt 8) 34 (= dt 12) 144 (= dt 13) 176 (= dt 14) 210 :else 0))
+(defn qe [dt :i64] :i64 (if (= dt 8) 32 256))
+(defn row-bytes [dt :i64 cols :i64] :i64 (* (quot cols (qe dt)) (qb dt)))
+
+;; byte k (0 .. 11) of the Q4_K / Q5_K scale bytes, from their two words
+(defn- sbyte [u0 :i64 u1 :i64 k :i64] :i64
+  (if (< k 8) (bit-and (u64-shift-right u0 (* 8 k)) 255) (bit-and (u64-shift-right u1 (* 8 (- k 8))) 255)))
+
+;; T 32 .. 34 := c0, c1, mn
+(defn- put-c! [T :vector-i64 c0 :f32 c1 :f32 mn :f32] :i64
+  (let [a (vector-assoc! T 32 (bits c0)) b (vector-assoc! T 33 (bits c1)) c (vector-assoc! T 34 (bits mn))] 0))
+
+;; 8 unsigned fields of width-4 nibbles: T k8 .. k8 + 7 := (w >> (8 i + sh)) & 15 (+ 16 hi bit when h has it)
+(defn- nib8! [T :vector-i64 k8 :i64 w :i64 sh :i64] :i64
+  (loop [i 0]
+    (if (= i 8) 0
+      (let [u (vector-assoc! T (+ k8 i) (bits (i64-to-f32-rounded (bit-and (u64-shift-right w (+ (* 8 i) sh)) 15))))]
+        (recur (+ i 1))))))
+
+;; sub-block s of a row at address row, dtype dt, decoded into T
+(defn- dec-q8! [f [:fn [[:i64 :i64 :i64] :i64]] row :i64 s :i64 T :vector-i64] :i64
+  (let [p (+ row (* s 34))
+        d (fm/f16 (b/peek f p))
+        u (loop [k 0]
+            (if (= k 4) 0
+              (let [w (b/peek f (+ p (+ 2 (* 8 k))))
+                    z (loop [i 0]
+                        (if (= i 8) 0
+                          (let [c (bit-and (u64-shift-right w (* 8 i)) 255)
+                                v (if (>= c 128) (- c 256) c)
+                                y (vector-assoc! T (+ (* 8 k) i) (bits (i64-to-f32-rounded v)))]
+                            (recur (+ i 1)))))]
+                (recur (+ k 1)))))]
+    (put-c! T d d (fm/zero))))
+
+(defn- dec-q45! [f [:fn [[:i64 :i64 :i64] :i64]] row :i64 s :i64 T :vector-i64 q5 :i64] :i64
+  (let [bp (+ row (* (quot s 8) (if (= q5 1) 176 144)))
+        j (rem s 8)
+        h0 (b/peek f bp)
+        d (fm/f16 h0)
+        dm (fm/f16 (u64-shift-right h0 16))
+        u0 (b/peek f (+ bp 4))
+        u1 (b/peek f (+ bp 12))
+        sc (if (< j 4) (bit-and (sbyte u0 u1 j) 63)
+             (bit-or (bit-and (sbyte u0 u1 (+ j 4)) 15) (i64-shift-left (u64-shift-right (sbyte u0 u1 (- j 4)) 6) 4)))
+        m (if (< j 4) (bit-and (sbyte u0 u1 (+ j 4)) 63)
+            (bit-or (u64-shift-right (sbyte u0 u1 (+ j 4)) 4) (i64-shift-left (u64-shift-right (sbyte u0 u1 j) 6) 4)))
+        qs (+ bp (+ (if (= q5 1) 48 16) (* (quot j 2) 32)))
+        sh (* (rem j 2) 4)
+        u (loop [k 0]
+            (if (= k 4) 0
+              (let [w (b/peek f (+ qs (* 8 k)))
+                    z (if (= q5 0) (nib8! T (* 8 k) w sh)
+                        (let [hw (b/peek f (+ bp (+ 16 (* 8 k)))) ]
+                          (loop [i 0]
+                            (if (= i 8) 0
+                              (let [lo (bit-and (u64-shift-right w (+ (* 8 i) sh)) 15)
+                                    hi (bit-and (u64-shift-right hw (+ (* 8 i) j)) 1)
+                                    y (vector-assoc! T (+ (* 8 k) i) (bits (i64-to-f32-rounded (+ lo (* 16 hi)))))]
+                                (recur (+ i 1)))))))]
+                (recur (+ k 1)))))
+        c (f32-mul d (i64-to-f32-rounded sc))]
+    (put-c! T c c (f32-mul dm (i64-to-f32-rounded m)))))
+
+(defn- dec-q6! [f [:fn [[:i64 :i64 :i64] :i64]] row :i64 s :i64 T :vector-i64] :i64
+  (let [bp (+ row (* (quot s 8) 210))
+        j (rem s 8)
+        h (quot j 4)
+        k (rem j 4)
+        ql (+ bp (+ (* 64 h) (* (rem k 2) 32)))
+        qh (+ bp (+ 128 (* 32 h)))
+        ns (* (quot k 2) 4)
+        hs (* 2 k)
+        u (loop [t 0]
+            (if (= t 4) 0
+              (let [lw (b/peek f (+ ql (* 8 t)))
+                    hw (b/peek f (+ qh (* 8 t)))
+                    z (loop [i 0]
+                        (if (= i 8) 0
+                          (let [lo (bit-and (u64-shift-right lw (+ (* 8 i) ns)) 15)
+                                hi (bit-and (u64-shift-right hw (+ (* 8 i) hs)) 3)
+                                y (vector-assoc! T (+ (* 8 t) i) (bits (i64-to-f32-rounded (- (bit-or lo (i64-shift-left hi 4)) 32))))]
+                            (recur (+ i 1)))))]
+                (recur (+ t 1)))))
+        d (fm/f16 (b/peek f (+ bp 208)))
+        sw (b/peek f (+ bp (+ 192 (* 8 h))))
+        s0 (bit-and (u64-shift-right sw (* 8 (* 2 k))) 255)
+        s1 (bit-and (u64-shift-right sw (* 8 (+ (* 2 k) 1))) 255)]
+    (put-c! T (f32-mul d (i64-to-f32-rounded (if (>= s0 128) (- s0 256) s0)))
+              (f32-mul d (i64-to-f32-rounded (if (>= s1 128) (- s1 256) s1))) (fm/zero))))
+
+(defn dec! [f [:fn [[:i64 :i64 :i64] :i64]] dt :i64 row :i64 s :i64 T :vector-i64] :i64
+  (cond (= dt 12) (dec-q45! f row s T 0)
+        (= dt 14) (dec-q6! f row s T)
+        (= dt 13) (dec-q45! f row s T 1)
+        (= dt 8) (dec-q8! f row s T)
+        :else (let [w (b/wr-text f (vector-i64 0 0 0 (b/sym f "malloc")) "refused: a matrix dtype the CPU backend does not read\n")] (vector-at [0] 1))))
+
+;; ---- the matvec: integer dot products -----------------------------------------------------------------------
+;; A matvec is exact integer arithmetic plus one rounding per row. Each token's x is first written in block fixed
+;; point: per 256 values one exponent E (the largest f32 exponent among them) and 30-bit integers m with
+;; x = m 2^(E - 156) (rounded to nearest at bit 2^(E - 156), so within 2^-30 of the block's largest value). A row's
+;; quantized integers q are multiplied with m and summed exactly in i64, the integer sub-block scales and mins are
+;; applied in i64 too, and the f16 super-block scales (or Q8_0 block scales) in f64 once per block; the row's f64 sum
+;; is rounded to f32 once. Amu's native code generators guard every float operation's rounding mode (an MXCSR save
+;; and load on x86_64), so a float operation costs several integer ones; this keeps floats out of the inner loop.
+;;
+;; XS holds, per token j at j (xw): m at 0 .. cols - 1, the sums of m per 32 at 9216 .., the f64 bits of 2^(E - 156)
+;; per 256 at 9504 ..
+(defn xw [] :i64 9540)
+(defn- xsum [] :i64 9216)
+(defn- xsc [] :i64 9504)
+
+;; token x (cols f32 at A o) into XS at base
+(defn- fix! [A :vector-i64 o :i64 cols :i64 XS :vector-i64 base :i64] :i64
+  (loop [c 0]
+    (if (= c (quot cols 256)) 0
+      (let [o2 (+ o (* 256 c))
+            e0 (loop [i 0 mx 1] (if (= i 256) mx (let [e (bit-and (u64-shift-right (vector-at A (+ o2 i)) 23) 255)] (recur (+ i 1) (if (> e mx) e mx)))))
+            em (if (= e0 255) 254 e0)
+            w (loop [i 0]
+                (if (= i 256) 0
+                  (let [b (vector-at A (+ o2 i))
+                        e (bit-and (u64-shift-right b 23) 255)
+                        mt (if (= e 0) (bit-and b 8388607) (bit-or (bit-and b 8388607) 8388608))
+                        sh (- (+ (if (= e 0) 1 e) 6) em)
+                        mag (cond (>= sh 0) (i64-shift-left mt sh)
+                                  (< sh -40) 0
+                                  :else (u64-shift-right (+ mt (i64-shift-left 1 (- (- 0 sh) 1))) (- 0 sh)))
+                        z (vector-assoc! XS (+ base (+ (* 256 c) i)) (if (< b 0) (- 0 mag) mag))]
+                    (recur (+ i 1)))))
+            sums (loop [s 0]
+                   (if (= s 8) 0
+                     (let [t (loop [i 0 a 0] (if (= i 32) a (recur (+ i 1) (+ a (vector-at XS (+ base (+ (* 256 c) (+ (* 32 s) i))))))))
+                           z (vector-assoc! XS (+ base (+ (xsum) (+ (* 8 c) s))) t)]
+                       (recur (+ s 1)))))
+            z (vector-assoc! XS (+ base (+ (xsc) c)) (i64-shift-left (+ em 867) 52))]
+        (recur (+ c 1))))))
+
+(defn- f16d [h :i64] :f64 (f32-to-f64-exact (fm/f16 h)))
+(defn- sb8 [w :i64 i :i64] :i64 (let [c (bit-and (u64-shift-right w (* 8 i)) 255)] (if (>= c 128) (- c 256) c)))
+
+;; sum over i < 8 of ((w >> (8 i + sh)) & 15) XS[o + i]
+(defn- nd [w :i64 sh :i64 XS :vector-i64 o :i64] :i64
+  (+ (+ (+ (* (bit-and (u64-shift-right w sh) 15) (vector-at XS o))
+           (* (bit-and (u64-shift-right w (+ 8 sh)) 15) (vector-at XS (+ o 1))))
+        (+ (* (bit-and (u64-shift-right w (+ 16 sh)) 15) (vector-at XS (+ o 2)))
+           (* (bit-and (u64-shift-right w (+ 24 sh)) 15) (vector-at XS (+ o 3)))))
+     (+ (+ (* (bit-and (u64-shift-right w (+ 32 sh)) 15) (vector-at XS (+ o 4)))
+           (* (bit-and (u64-shift-right w (+ 40 sh)) 15) (vector-at XS (+ o 5))))
+        (+ (* (bit-and (u64-shift-right w (+ 48 sh)) 15) (vector-at XS (+ o 6)))
+           (* (bit-and (u64-shift-right w (+ 56 sh)) 15) (vector-at XS (+ o 7)))))))
+;; sum over i < 8 of ((w >> (8 i + j)) & 1) XS[o + i]
+(defn- hd [w :i64 j :i64 XS :vector-i64 o :i64] :i64
+  (loop [i 0 a 0] (if (= i 8) a (recur (+ i 1) (+ a (* (bit-and (u64-shift-right w (+ (* 8 i) j)) 1) (vector-at XS (+ o i))))))))
+;; Q6_K: sum over i < 8 of ((lo nibble | 2 high bits << 4) - 32) XS[o + i]
+(defn- d6 [lw :i64 hw :i64 ns :i64 hs :i64 XS :vector-i64 o :i64] :i64
+  (loop [i 0 a 0]
+    (if (= i 8) a
+      (recur (+ i 1) (+ a (* (- (bit-or (bit-and (u64-shift-right lw (+ (* 8 i) ns)) 15) (i64-shift-left (bit-and (u64-shift-right hw (+ (* 8 i) hs)) 3) 4)) 32)
+                             (vector-at XS (+ o i))))))))
+;; Q8_0: sum over i < 8 of the signed bytes of w times XS[o + i]
+(defn- d8 [w :i64 XS :vector-i64 o :i64] :i64
+  (loop [i 0 a 0] (if (= i 8) a (recur (+ i 1) (+ a (* (sb8 w i) (vector-at XS (+ o i))))))))
+
+;; the 6-bit scale and min of sub-block j of a Q4_K / Q5_K super-block, from the scale bytes' two words
+(defn- k4s [u0 :i64 u1 :i64 j :i64] :i64
+  (if (< j 4) (bit-and (sbyte u0 u1 j) 63)
+    (bit-or (bit-and (sbyte u0 u1 (+ j 4)) 15) (i64-shift-left (u64-shift-right (sbyte u0 u1 (- j 4)) 6) 4))))
+(defn- k4m [u0 :i64 u1 :i64 j :i64] :i64
+  (if (< j 4) (bit-and (sbyte u0 u1 (+ j 4)) 63)
+    (bit-or (u64-shift-right (sbyte u0 u1 (+ j 4)) 4) (i64-shift-left (u64-shift-right (sbyte u0 u1 j) 6) 4))))
+
+;; the dot of a Q4_K / Q5_K super-block at bp with token values at XS xb (256), its sub-block sums at XS xs (8)
+(defn- sb45 [f [:fn [[:i64 :i64 :i64] :i64]] bp :i64 q5 :i64 XS :vector-i64 xb :i64 xs :i64] :f64
+  (let [h0 (pl/wload f bp)
+        u0 (pl/wload f (+ bp 4))
+        u1 (pl/wload f (+ bp 12))
+        qs (+ bp (if (= q5 1) 48 16))
+        isc (loop [j 0 a 0]
+              (if (= j 8) a
+                (let [q (+ qs (* (quot j 2) 32))
+                      sh (* (rem j 2) 4)
+                      o (+ xb (* 32 j))
+                      s (+ (+ (nd (pl/wload f q) sh XS o) (nd (pl/wload f (+ q 8)) sh XS (+ o 8)))
+                           (+ (nd (pl/wload f (+ q 16)) sh XS (+ o 16)) (nd (pl/wload f (+ q 24)) sh XS (+ o 24))))
+                      s5 (if (= q5 0) s
+                           (+ s (* 16 (+ (+ (hd (pl/wload f (+ bp 16)) j XS o) (hd (pl/wload f (+ bp 24)) j XS (+ o 8)))
+                                         (+ (hd (pl/wload f (+ bp 32)) j XS (+ o 16)) (hd (pl/wload f (+ bp 40)) j XS (+ o 24)))))))]
+                  (recur (+ j 1) (+ a (* (k4s u0 u1 j) s5))))))
+        imn (loop [j 0 a 0] (if (= j 8) a (recur (+ j 1) (+ a (* (k4m u0 u1 j) (vector-at XS (+ xs j)))))))]
+    (f64-sub (f64-mul (f16d h0) (i64-to-f64-rounded isc))
+             (f64-mul (f16d (u64-shift-right h0 16)) (i64-to-f64-rounded imn)))))
+
+;; Q6_K super-block at bp
+(defn- sb6 [f [:fn [[:i64 :i64 :i64] :i64]] bp :i64 XS :vector-i64 xb :i64] :f64
+  (let [i6 (loop [j 0 a 0]
+             (if (= j 8) a
+               (let [h (quot j 4) k (rem j 4)
+                     ql (+ bp (+ (* 64 h) (* (rem k 2) 32)))
+                     qh (+ bp (+ 128 (* 32 h)))
+                     ns (* (quot k 2) 4) hs (* 2 k)
+                     o (+ xb (* 32 j))
+                     g0 (+ (d6 (pl/wload f ql) (pl/wload f qh) ns hs XS o) (d6 (pl/wload f (+ ql 8)) (pl/wload f (+ qh 8)) ns hs XS (+ o 8)))
+                     g1 (+ (d6 (pl/wload f (+ ql 16)) (pl/wload f (+ qh 16)) ns hs XS (+ o 16)) (d6 (pl/wload f (+ ql 24)) (pl/wload f (+ qh 24)) ns hs XS (+ o 24)))
+                     sw (pl/wload f (+ bp (+ 192 (* 8 h))))]
+                 (recur (+ j 1) (+ a (+ (* (sb8 sw (* 2 k)) g0) (* (sb8 sw (+ (* 2 k) 1)) g1)))))))]
+    (f64-mul (f16d (pl/wload f (+ bp 208))) (i64-to-f64-rounded i6))))
+
+;; eight Q8_0 blocks (256 values) at p
+(defn- sb8x [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 XS :vector-i64 xb :i64] :f64
+  (loop [b 0 acc (f64-from-bits 0)]
+    (if (= b 8) acc
+      (let [q (+ p (* 34 b)) o (+ xb (* 32 b))
+            s (+ (+ (d8 (pl/wload f (+ q 2)) XS o) (d8 (pl/wload f (+ q 10)) XS (+ o 8)))
+                 (+ (d8 (pl/wload f (+ q 18)) XS (+ o 16)) (d8 (pl/wload f (+ q 26)) XS (+ o 24))))]
+        (recur (+ b 1) (f64-add acc (f64-mul (f16d (pl/wload f q)) (i64-to-f64-rounded s))))))))
+
+;; the dot of row (dtype dt, cols values) with token j's x in XS
+(defn- rdot [f [:fn [[:i64 :i64 :i64] :i64]] dt :i64 row :i64 cols :i64 XS :vector-i64 base :i64] :f32
+  (let [bb (if (= dt 8) (* 8 34) (qb dt))]
+    (f64-to-f32-rounded
+      (loop [c 0 acc (f64-from-bits 0)]
+        (if (= c (quot cols 256)) acc
+          (let [bp (+ row (* c bb))
+                xb (+ base (* 256 c))
+                v (cond (= dt 12) (sb45 f bp 0 XS xb (+ base (+ (xsum) (* 8 c))))
+                        (= dt 14) (sb6 f bp XS xb)
+                        (= dt 13) (sb45 f bp 1 XS xb (+ base (+ (xsum) (* 8 c))))
+                        :else (sb8x f bp XS xb))]
+            (recur (+ c 1) (f64-add acc (f64-mul v (f64-from-bits (vector-at XS (+ base (+ (xsc) c)))))))))))))
+
+;; ---- passes of 3 or more tokens: the weights rounded to f16, as Metal's simdgroup matmul has them -------------
+;; Metal multiplies a pass of more than 2 tokens with simdgroup matrices (kernels/quant.kotoba mm), whose weight tile
+;; is half: each weight is dequantized in f32 (deq32) and rounded to f16. The CPU does the same here, so a prompt's
+;; states are the ones the engine oracle computes: the f32 weight is formed as deq32 forms it (Q4_K / Q5_K: d sc q -
+;; dm m as one fused multiply-add, Q6_K: (d s) (q - 32), Q8_0: d q), rounded to f16 with integer operations, and
+;; the f16 values (M 2^(e - 25), M below 2^11) are multiplied with the token's fixed-point m in i64, aligned to the
+;; sub-block's largest exponent. One f64 sum per row, rounded to f32 once.
+
+;; v >> s rounded to nearest, ties to even (s >= 1)
+(defn- rne [v :i64 s :i64] :i64
+  (if (> s 40) 0
+    (let [q (u64-shift-right v s) r (bit-and v (- (i64-shift-left 1 s) 1)) h (i64-shift-left 1 (- s 1))]
+      (cond (> r h) (+ q 1) (= r h) (+ q (bit-and q 1)) :else q))))
+;; the f32 bits b rounded to f16, as (signed M) 4096 + e: the value is M 2^(e - 25) (e = h & 4095, M = (h - e) >> 12)
+(defn- h16 [b :i64] :i64
+  (let [e8 (bit-and (u64-shift-right b 23) 255)
+        mt (bit-or (bit-and b 8388607) 8388608)
+        ue (- e8 127)
+        m (cond (= e8 0) 0 (>= ue -14) (rne mt 13) :else (rne mt (+ 13 (- -14 ue))))
+        e (cond (= e8 0) 0 (>= ue -14) (+ ue 15) :else 1)]
+    (+ (* (if (< b 0) (- 0 m) m) 4096) e)))
+(defn- hm [h :i64] :i64 (i64-shift-right (- h (bit-and h 4095)) 12))
+;; T i := M, T 32 + i := e of the f16 of f32 bits b; returns the larger of e and mx
+(defn- put-h! [T :vector-i64 i :i64 b :i64 mx :i64] :i64
+  (let [h (h16 b) e (bit-and h 4095) z1 (vector-assoc! T i (hm h)) z2 (vector-assoc! T (+ 32 i) e)]
+    (if (> e mx) e mx)))
+(defn- f32of [x :f64] :i64 (bits (f64-to-f32-rounded x)))
+(defn- dech! [f [:fn [[:i64 :i64 :i64] :i64]] dt :i64 row :i64 s :i64 T :vector-i64] :i64
+  (cond
+    (= dt 8)
+    (let [p (+ row (* s 34)) d (fm/f16 (pl/wload f p))]
+      (loop [k 0 mx 0]
+        (if (= k 32) mx
+          (let [w (pl/wload f (+ p (+ 2 (* 8 (quot k 8))))) c (sb8 w (rem k 8))]
+            (recur (+ k 1) (put-h! T k (bits (f32-mul d (i64-to-f32-rounded c))) mx))))))
+    (= dt 14)
+    (let [bp (+ row (* (quot s 8) 210)) j (rem s 8) h (quot j 4) k (rem j 4)
+          ql (+ bp (+ (* 64 h) (* (rem k 2) 32))) qh (+ bp (+ 128 (* 32 h)))
+          ns (* (quot k 2) 4) hs (* 2 k)
+          d (fm/f16 (pl/wload f (+ bp 208)))
+          sw (pl/wload f (+ bp (+ 192 (* 8 h))))
+          s0 (f32-mul d (i64-to-f32-rounded (sb8 sw (* 2 k)))) s1 (f32-mul d (i64-to-f32-rounded (sb8 sw (+ (* 2 k) 1))))]
+      (loop [i 0 mx 0]
+        (if (= i 32) mx
+          (let [lw (pl/wload f (+ ql (* 8 (quot i 8)))) hw (pl/wload f (+ qh (* 8 (quot i 8)))) t (rem i 8)
+                q (- (bit-or (bit-and (u64-shift-right lw (+ (* 8 t) ns)) 15) (i64-shift-left (bit-and (u64-shift-right hw (+ (* 8 t) hs)) 3) 4)) 32)]
+            (recur (+ i 1) (put-h! T i (bits (f32-mul (if (< i 16) s0 s1) (i64-to-f32-rounded q))) mx))))))
+    :else
+    (let [q5 (if (= dt 13) 1 0)
+          bp (+ row (* (quot s 8) (if (= q5 1) 176 144))) j (rem s 8)
+          h0 (pl/wload f bp) u0 (pl/wload f (+ bp 4)) u1 (pl/wload f (+ bp 12))
+          a (f32-to-f64-exact (f32-mul (fm/f16 h0) (i64-to-f32-rounded (k4s u0 u1 j))))
+          bm (f32-to-f64-exact (f32-mul (fm/f16 (u64-shift-right h0 16)) (i64-to-f32-rounded (k4m u0 u1 j))))
+          qs (+ bp (+ (if (= q5 1) 48 16) (* (quot j 2) 32))) sh (* (rem j 2) 4)
+          ;; the f16 of a q - bm for every q of the type (16 or 32), in T 64 ..
+          tb (loop [q 0] (if (= q (if (= q5 1) 32 16)) 0
+                           (let [z (vector-assoc! T (+ 64 q) (h16 (f32of (f64-sub (f64-mul a (i64-to-f64-rounded q)) bm))))] (recur (+ q 1)))))]
+      (loop [i 0 mx 0]
+        (if (= i 32) mx
+          (let [w (pl/wload f (+ qs (* 8 (quot i 8)))) t (rem i 8)
+                lo (bit-and (u64-shift-right w (+ (* 8 t) sh)) 15)
+                hi (if (= q5 1) (bit-and (u64-shift-right (pl/wload f (+ bp (+ 16 (* 8 (quot i 8))))) (+ (* 8 t) j)) 1) 0)
+                hv (vector-at T (+ 64 (+ lo (* 16 hi))))
+                e (bit-and hv 4095)
+                z1 (vector-assoc! T i (hm hv)) z2 (vector-assoc! T (+ 32 i) e)]
+            (recur (+ i 1) (if (> e mx) e mx))))))))
+
+;; the dot of the decoded sub-block (T, largest exponent mx) with token values XS o .. + 31, in units of 2^(mx - 25)
+(defn- hdot [T :vector-i64 mx :i64 XS :vector-i64 o :i64] :i64
+  (loop [i 0 a 0]
+    (if (= i 32) a
+      (let [p (* (vector-at T i) (vector-at XS (+ o i))) sh (- mx (vector-at T (+ 32 i)))]
+        (recur (+ i 1) (+ a (if (> sh 62) 0 (i64-shift-right p sh))))))))
+
+(defn- mvh! [f [:fn [[:i64 :i64 :i64] :i64]] w :i64 dt :i64 rows :i64 cols :i64 A :vector-i64 yo :i64 add :i64 n :i64 ts :i64 T :vector-i64 XS :vector-i64 ACC :vector-i64] :i64
+  (let [rb (row-bytes dt cols) nsb (quot cols 32)]
+    (loop [r 0]
+      (if (= r rows) 0
+        (let [row (+ w (* r rb))
+              z0 (loop [j 0] (if (= j n) 0 (let [z (vector-assoc! ACC j 0)] (recur (+ j 1)))))
+              u (loop [s 0]
+                  (if (= s nsb) 0
+                    (let [mx (dech! f dt row s T)
+                          v (if (= mx 0) 0
+                              (loop [j 0]
+                                (if (= j n) 0
+                                  (let [base (* j (xw))
+                                        sd (hdot T mx XS (+ base (* 32 s)))
+                                        ;; 2^(mx - 25) 2^(E - 156): E from the chunk's scale bits
+                                        ex (+ (- mx 25) (- (u64-shift-right (vector-at XS (+ base (+ (xsc) (quot s 8)))) 52) 1023))
+                                        t (f64-mul (i64-to-f64-rounded sd) (f64-from-bits (i64-shift-left (+ ex 1023) 52)))
+                                        z (vector-assoc! ACC j (f64-to-bits (f64-add (f64-from-bits (vector-at ACC j)) t)))]
+                                    (recur (+ j 1))))))]
+                      (recur (+ s 1)))))
+              wy (loop [j 0]
+                   (if (= j n) 0
+                     (let [yi (+ yo (+ (* j ts) r))
+                           a (f64-to-f32-rounded (f64-from-bits (vector-at ACC j)))
+                           z (vector-assoc! A yi (bits (if (= add 1) (f32-add (fl (vector-at A yi)) a) a)))]
+                       (recur (+ j 1)))))]
+          (recur (+ r 1)))))))
+
+;; Y (rows) = W X (cols) for n tokens: W at address w (dtype dt), token j's x at A xo + j ts, its y at A yo + j ts (add
+;; 1 adds into y). XS holds n tokens of xw words. A pass of more than 2 tokens goes through mvh! (f16 weights, as Metal's
+;; mm), with T (96 words) and ACC (n) as scratch.
+(defn mv! [f [:fn [[:i64 :i64 :i64] :i64]] w :i64 dt :i64 rows :i64 cols :i64 A :vector-i64 xo :i64 yo :i64 add :i64 n :i64 ts :i64 T :vector-i64 XS :vector-i64 ACC :vector-i64] :i64
+  (let [rb (row-bytes dt cols)
+        ok (if (or (= dt 8) (= dt 12) (= dt 13) (= dt 14)) 0
+             (let [w2 (b/wr-text f (vector-i64 0 0 0 (b/sym f "malloc")) "refused: a matrix dtype the CPU backend does not read\n")] (vector-at [0] 1)))
+        fx (loop [j 0] (if (= j n) 0 (let [z (fix! A (+ xo (* j ts)) cols XS (* j (xw)))] (recur (+ j 1)))))]
+    (if (> n 2) (mvh! f w dt rows cols A yo add n ts T XS ACC)
+    (loop [r 0]
+      (if (= r rows) 0
+        (let [row (+ w (* r rb))
+              u (loop [j 0]
+                  (if (= j n) 0
+                    (let [yi (+ yo (+ (* j ts) r))
+                          a (rdot f dt row cols XS (* j (xw)))
+                          z (vector-assoc! A yi (bits (if (= add 1) (f32-add (fl (vector-at A yi)) a) a)))]
+                      (recur (+ j 1)))))]
+          (recur (+ r 1))))))))
+
+;; row tk of the embedding matrix at address w (dtype dt, cols values per row) into A xo .. + cols
+(defn emb! [f [:fn [[:i64 :i64 :i64] :i64]] w :i64 dt :i64 cols :i64 tk :i64 A :vector-i64 xo :i64 T :vector-i64] :i64
+  (let [row (+ w (* tk (row-bytes dt cols)))]
+    (loop [s 0]
+      (if (= s (quot cols 32)) 0
+        (let [dd (dec! f dt row s T)
+              c0 (fl (vector-at T 32)) c1 (fl (vector-at T 33)) mn (fl (vector-at T 34))
+              u (loop [i 0]
+                  (if (= i 32) 0
+                    (let [z (vector-assoc! A (+ xo (+ (* 32 s) i)) (bits (f32-sub (f32-mul (if (< i 16) c0 c1) (fl (vector-at T i))) mn)))]
+                      (recur (+ i 1)))))]
+          (recur (+ s 1)))))))

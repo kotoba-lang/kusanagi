@@ -1,0 +1,29 @@
+(ns mb2
+  (:export [main]))
+(defn- now [] :i64
+  (let [t (+ (kxrt-b-state) 4304) r (kxrt-b-syscall 228 1 t 0 0 0 0)] (+ (* (kxrt-b-load64 t) 1000000000) (kxrt-b-load64 (+ t 8)))))
+(defn- fl [x :i64] :f32 (__r6-as :f32 x))
+(defn- digit [d :i64] :i64 (kxrt-b-store8 (+ (kxrt-b-state) 5000) (+ 48 d)))
+(defn- pr [n :i64] :i64
+  (let [z (loop [p 1000000000000 m n] (if (= p 0) 0 (let [d (quot m p) w (digit d) s (kxrt-b-syscall 1 2 (+ (kxrt-b-state) 5000) 1 0 0 0)] (recur (quot p 10) (- m (* d p))))))
+        y (kxrt-b-store8 (+ (kxrt-b-state) 5000) 10)]
+    (kxrt-b-syscall 1 2 (+ (kxrt-b-state) 5000) 1 0 0 0)))
+(def N 100000000)
+(defn- t-fadd [] :i64
+  (let [t0 (now) s (loop [i 0 acc (fl 0)] (if (= i N) acc (recur (+ i 1) (f32-add acc (fl 1065353216))))) t1 (now)] (- t1 t0)))
+(defn- t-fmul [] :i64
+  (let [t0 (now) s (loop [i 0 acc (fl 1065353216)] (if (= i N) acc (recur (+ i 1) (f32-mul acc (fl 1065353216))))) t1 (now)] (- t1 t0)))
+(defn- t-dadd [] :i64
+  (let [t0 (now) s (loop [i 0 acc 0.0] (if (= i N) acc (recur (+ i 1) (f64-add acc 1.0)))) t1 (now)] (- t1 t0)))
+(defn- t-dmul [] :i64
+  (let [t0 (now) s (loop [i 0 acc 1.0] (if (= i N) acc (recur (+ i 1) (f64-mul acc 1.0)))) t1 (now)] (- t1 t0)))
+(defn- t-vat [A :vector-i64] :i64
+  (let [t0 (now) s (loop [i 0 acc 0] (if (= i N) acc (recur (+ i 1) (+ acc (vector-at A (bit-and i 1048575)))))) t1 (now)] (- t1 t0)))
+(defn- t-imul [] :i64
+  (let [t0 (now) s (loop [i 0 acc 0] (if (= i N) acc (recur (+ i 1) (+ acc (* i 3))))) t1 (now)] (- t1 t0)))
+(defn- t-cvt [] :i64
+  (let [t0 (now) s (loop [i 0 acc 0] (if (= i N) acc (recur (+ i 1) (+ acc (__r6-as :i64 (i64-to-f32-rounded i)))))) t1 (now)] (- t1 t0)))
+(defn main [] :i64
+  (let [A (vector-alloc 1048576)
+        a (pr (t-fadd)) b (pr (t-fmul)) c (pr (t-dadd)) d (pr (t-dmul)) e (pr (t-vat A)) g (pr (t-imul)) h (pr (t-cvt))]
+    0))

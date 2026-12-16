@@ -1,0 +1,6 @@
+logit-debug.kotoba (bundled for x86_64-linux like the gate) on gad, build before the f16 prefill path (exact-weight prefill),
+ids = the code case's prompt ids + the oracle's first 4 tokens (248045,846,198,7734,264,12654,709,421,4523,279,307,7324,76938,1324,5199,7638,13,248046,198,248045,74455,198,248068,271,248069,271,71093,12305,198,727);
+logits x 1e6, truncated, at the last position:
+argmax 15336
+top 15336:23010690 53277:23009808 73111:22797232 307:21244726 615:18268376
+

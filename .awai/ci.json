@@ -29,6 +29,10 @@
         {
           "id": "cli-contract",
           "run": "node --test engine/tools/cli-contract.test.mts"
+        },
+        {
+          "id": "cpu-contract",
+          "run": "node --test engine/tools/cpu-contract.test.mts"
         }
       ]
     },

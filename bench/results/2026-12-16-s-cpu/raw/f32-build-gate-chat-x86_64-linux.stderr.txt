@@ -1,0 +1,25 @@
+greedy 4350 488 1118 1380
+cpu-ns platform x86_64-linux prompt-tokens 34 prompt 1585478725777 decode-steps 3 decode 286089936970
+	Command being timed: "./kusanagi-cpu-gate --model models/Qwen3.5-4B-Q4_K_M.gguf --digest models/model.sha256 --ids 248045,846,198,814,20139,1204,264,33828,25710,46966,1345,424,369,6992,13,9357,264,2342,2716,41228,364,264,21520,30501,13,248046,198,248045,74455,198,248068,271,248069,271 --steps 4"
+	User time (seconds): 1927.60
+	System time (seconds): 0.97
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 32:08.67
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2948352
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 737237
+	Voluntary context switches: 1
+	Involuntary context switches: 36212
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

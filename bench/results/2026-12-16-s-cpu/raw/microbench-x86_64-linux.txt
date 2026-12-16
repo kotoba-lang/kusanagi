@@ -1,0 +1,33 @@
+Amu x86_64-linux route-B2 per-operation cost on gad (x86_64, unloaded), 100,000,000 iterations each, nanoseconds
+for the loop (clock_gettime CLOCK_MONOTONIC). Built with bin/x86_64-linux/amu of kotoba-lang/amu 658080844:
+  amu compile microbench-N.kotoba --target x86_64-linux --output microbench-N --format b2
+
+microbench-1.kotoba (output lines in main's order)
+  integer loop (+ acc (bit-and i 15))                  53875758
+  plain function call                                  41529760
+  closure call [:fn [[:i64 :i64 :i64] :i64]]          728985705
+  kxrt-b-load64                                        63281185
+  2 vector-at + f32-mul + f32-add                    1152382438
+  vector-assoc!                                       104651692
+  i64-to-f32-rounded + f32-add                       1108106013
+
+microbench-2.kotoba
+  f32-add                                             612231919
+  f32-mul                                             561828541
+  f64-add                                             554881630
+  f64-mul                                             556026980
+  vector-at                                           103532887
+  integer multiply-add                                 43021946
+  i64-to-f32-rounded                                  578363206
+
+objdump -D -b binary -m i386:x86-64 of microbench-2 around its one f64-add site:
+    1503: 0f ae 1c 24          stmxcsr (%rsp)
+    1507: c7 44 24 04 80 1f 00 movl   $0x1f80,0x4(%rsp)
+    150f: 0f ae 54 24 04       ldmxcsr 0x4(%rsp)
+    1514: 48 8b 85 d0 ff ff ff mov    -0x30(%rbp),%rax
+    151b: 48 8b 8d c8 ff ff ff mov    -0x38(%rbp),%rcx
+    1522: 66 48 0f 6e c0       movq   %rax,%xmm0
+    1527: 66 48 0f 6e c9       movq   %rcx,%xmm1
+    152c: f2 0f 58 c1          addsd  %xmm1,%xmm0
+    1530: 66 48 0f 7e c0       movq   %xmm0,%rax
+    1535: 0f ae 14 24          ldmxcsr (%rsp)
