@@ -1,0 +1,33 @@
+(ns kusanagi.serve-vk
+  (:require [kusanagi.engine.base :as b]
+            [kusanagi.engine.plat :as plat]
+            [kusanagi.engine.cpu.cli :as cli]
+            [kusanagi.engine.model.q35vk :as q35]
+            [kusanagi.engine.srv.buf :as u]
+            [kusanagi.engine.srv.tok :as t]
+            [kusanagi.engine.srv.serve :as s])
+  (:export [main]))
+
+;; kusanagi-serve-vk: the engine's OpenAI-compatible server on 127.0.0.1 with the Vulkan backend on x86_64 Linux
+;; (s-vulkan, docs/engine-vulkan.md); the same server as kusanagi-serve (srv/serve.kotoba), the model computed by
+;; model/q35vk on the GPU. Built by Amu's tools/b2/95-flatten with the roots engine/src and engine/plat/linux-vk.
+;;   kusanagi-serve-vk --model FILE.gguf --digest FILE.sha256 --spv DIR [--port 18434] [--name qwen3.5-4b]
+;; The model is refused unless its SHA-256 equals the first 64 characters of the digest file (checked before any
+;; other read). DIR holds eng-K.spv (Amu's tools/b2/93-engine-dispatch `modules`).
+(defn main [] :i64
+  (let [f (plat/boot)
+        ac (cli/argc f) av (cli/argv f)
+        model (cli/flag f ac av "--model" "")
+        digest (cli/flag f ac av "--digest" "")
+        spv (cli/flag f ac av "--spv" "")
+        port (cli/digits f (cli/flag f ac av "--port" "18434") "--port")
+        name (cli/flag f ac av "--name" "qwen3.5-4b")
+        u0 (if (or (= (string-length model) 0) (= (string-length digest) 0) (= (string-length spv) 0))
+             (cli/die f "usage: kusanagi-serve-vk --model FILE.gguf --digest FILE.sha256 --spv DIR [--port 18434] [--name qwen3.5-4b]\n") 0)
+        u1 (if (or (< port 1024) (> port 65535)) (cli/die f "refused: --port outside 1024 .. 65535\n") 0)
+        S (s/init f name port)
+        M (q35/load f model digest spv)
+        T (t/build f S (q35/m-R M) (vector-at M 3) (q35/m-KI M) (vector-at M 5))
+        tk (u/s! S (u/k-tok) (__r6-as :i64 T))
+        l (s/listen! f S)]
+    (s/run f S T (q35/backend f M))))
