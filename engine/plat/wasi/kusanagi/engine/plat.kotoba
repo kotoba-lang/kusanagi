@@ -28,18 +28,19 @@
 (defn- name-list [] :string
   "malloc open pread lseek close write read fstat memcpy memset memcmp strlen mach_absolute_time mach_timebase_info time socket setsockopt bind listen accept signal _NSGetArgc _NSGetArgv ")
 
-;; 1 when the NUL-ended name at p equals the n bytes of s from i
+;; 1 when the NUL-ended name at p equals the n bytes of s from i. The table is read in place (string-code-point-at; its
+;; names are ASCII): the engine looks a name up once per chunk it reads, and a vector per lookup would use up the
+;; runtime's vector items before the weight arena is allocated
 (defn- name-at? [p :i64 s :string i :i64 n :i64] :bool
-  (let [v (vector-i64-from-bytes (string-to-utf8 s))]
-    (and (= (by (+ p n)) 0)
-         (loop [k 0] (if (= k n) true (if (= (by (+ p k)) (vector-at v (+ i k))) (recur (+ k 1)) false))))))
+  (and (= (by (+ p n)) 0)
+       (loop [k 0] (if (= k n) true (if (= (by (+ p k)) (string-code-point-at s (+ i k))) (recur (+ k 1)) false)))))
 
 ;; the id of the name at p: 2 + its index in name-list, or 0
 (defn- lookup [p :i64] :i64
-  (let [s (name-list) v (vector-i64-from-bytes (string-to-utf8 s)) n (vector-count v)]
+  (let [s (name-list) n (string-length s)]
     (loop [i 0 k 0 id 2]
       (cond (>= i n) 0
-            (= (vector-at v i) 32) (if (name-at? p s (- i k) k) id (recur (+ i 1) 0 (+ id 1)))
+            (= (string-code-point-at s i) 32) (if (name-at? p s (- i k) k) id (recur (+ i 1) 0 (+ id 1)))
             :else (recur (+ i 1) (+ k 1) id)))))
 
 ;; ---- memory ---------------------------------------------------------------------------------------------------
