@@ -7,6 +7,7 @@ import { positioningData as data } from "./data.mts";
 import { AREAS, GAP_SCORE, PRODUCTS, REVERSIBILITY, chainTo, computeGap, criticalPath, renderJson, renderMarkdown, splitSummary } from "./functions.mts";
 import { LINK_SPECS, MULTI_REF_SPECS, OBJECT_SPECS, type ObjectSpec } from "./schema.mts";
 import type { MigrationStep } from "./types.mts";
+import { libraryText, parseLibrary, sha256 } from "../../engine/tools/library.mts";
 
 const here = import.meta.dirname;
 const root = resolve(here, "..", "..");
@@ -211,6 +212,25 @@ describe("report", () => {
   it("adds no .sh or .mjs file to this package", () => {
     const files = execFileSync("git", ["ls-files", "--others", "--cached", "--exclude-standard", "."], { cwd: here, encoding: "utf8" }).split("\n");
     assert.deepEqual(files.filter((f) => /\.(sh|mjs)$/.test(f)), []);
+  });
+});
+
+describe("library manifest in the OaC", () => {
+  it("records engine/library.kotoba entry by entry, with its SHA-256", () => {
+    const text = libraryText();
+    const { entries } = parseLibrary(text);
+    assert.deepEqual(data.libraryModels.map((m) => m.libraryModelId), entries.map((e) => e.name));
+    for (const e of entries) {
+      const m = data.libraryModels.find((x) => x.libraryModelId === e.name)!;
+      assert.deepEqual(
+        [m.url, m.sha256, m.sizeBytes, m.format, m.quantization, m.license, m.licenseUrl, m.licenseSha256, m.engineRuns],
+        [e.url, e.sha256, e.size, e.format, e.quantization, e.license, e.licenseUrl, e.licenseSha256, e.runs],
+        e.name,
+      );
+      assert.equal(m.manifestSha256, sha256(text), `${e.name}: recorded from this manifest`);
+      assert.equal(m.manifestRef, "kotoba-lang/kusanagi:engine/library.kotoba");
+      assert.equal(m.status, "observed");
+    }
   });
 });
 

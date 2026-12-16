@@ -1,0 +1,533 @@
+{
+  "schema": "kusanagi-store-check.v1",
+  "observedAt": "2026-12-16T12:28:48.946Z",
+  "passed": true,
+  "acceptance": {
+    "library": true,
+    "config": true,
+    "libraryModel": "qwen2.5:0.5b",
+    "libraryDigest": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+    "configModel": "qwen3.5:4b",
+    "configDigest": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+  },
+  "manifestSha256": "6174a3d7a850b2e169090cd551c347d68c9e5edd8d153ead12761b40a3ada2a7",
+  "host": {
+    "cpu": "Apple M1 Max",
+    "cores": 10,
+    "memGiB": 32
+  },
+  "amu": "017ed41f3ee23c419534dc7f4383ea98f27acc0a",
+  "kusanagiSha256": "d5eb8940a50992f813ec65c22ae961267e5041b7eb00a48449ebce6b71674121",
+  "kusanagiDylibs": [
+    "/usr/lib/libSystem.B.dylib"
+  ],
+  "sources": {
+    "engine/cli.kotoba": "a3956d7e9ecb21f506bcb7ea1a491e0333a02d4a22dd96622d8dbfb291b9fa48",
+    "engine/library.kotoba": "6174a3d7a850b2e169090cd551c347d68c9e5edd8d153ead12761b40a3ada2a7",
+    "engine/src/kusanagi/cli/cmd.kotoba": "894e4d4d9c839bd636b6dc0bfbc80271fc638d689d5f1ecd87a93428b530008c",
+    "engine/src/kusanagi/cli/library.kotoba": "ebf3cf5fc32d71c58fb08964724719c0497445bcf66e0be3ec35945f61c9517c",
+    "engine/src/kusanagi/cli/modelfile.kotoba": "332ce0611c27de09078ebe3530beebd3cc06b173ced9580a91afe6d5e5cb1d8c",
+    "engine/src/kusanagi/cli/net.kotoba": "261c3cbb71d00c9d211eb03ebf2e62906e21cf71138802e5e4d7b00e5bd2f9b9",
+    "engine/src/kusanagi/cli/sform.kotoba": "6b2e3cfe51a4581467c17347833d55389a0eae54c9eb0c98cde7658a32b83901",
+    "engine/src/kusanagi/cli/store.kotoba": "48077a737a41654b6b9b84840c9317538e12cbca5f945a12dfe8db19a07141ee",
+    "engine/src/kusanagi/cli/sys.kotoba": "091ad23d79675645d7c05c0ee034ae571498e81ac1b4d1d61eb2ebbc4e8426ba"
+  },
+  "checks": [
+    {
+      "command": "library-check",
+      "args": [],
+      "exit": 0,
+      "ms": 0,
+      "checks": {
+        "qwen3.5:4b redirectToHttps": true,
+        "qwen3.5:4b digestMatches": true,
+        "qwen3.5:4b sizeMatches": true,
+        "qwen3.5:4b licenseFileMatches": true,
+        "qwen3.5:4b licenseIsNamed": true,
+        "qwen3.5:4b cardDeclaresLicense": true,
+        "qwen3.5:latest redirectToHttps": true,
+        "qwen3.5:latest digestMatches": true,
+        "qwen3.5:latest sizeMatches": true,
+        "qwen3.5:latest licenseFileMatches": true,
+        "qwen3.5:latest licenseIsNamed": true,
+        "qwen3.5:latest cardDeclaresLicense": true,
+        "qwen2.5:0.5b redirectToHttps": true,
+        "qwen2.5:0.5b digestMatches": true,
+        "qwen2.5:0.5b sizeMatches": true,
+        "qwen2.5:0.5b licenseFileMatches": true,
+        "qwen2.5:0.5b licenseIsNamed": true,
+        "qwen2.5:0.5b cardDeclaresLicense": true,
+        "qwen2.5:0.5b-instruct-q8_0 redirectToHttps": true,
+        "qwen2.5:0.5b-instruct-q8_0 digestMatches": true,
+        "qwen2.5:0.5b-instruct-q8_0 sizeMatches": true,
+        "qwen2.5:0.5b-instruct-q8_0 licenseFileMatches": true,
+        "qwen2.5:0.5b-instruct-q8_0 licenseIsNamed": true,
+        "qwen2.5:0.5b-instruct-q8_0 cardDeclaresLicense": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "qwen2.5:0.5b"
+      ],
+      "exit": 0,
+      "ms": 76426,
+      "checks": {
+        "exit0": true,
+        "steps": true,
+        "blob": true,
+        "blobDigest": true,
+        "manifestPinned": true,
+        "license": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "qwen2.5:0.5b"
+      ],
+      "exit": 0,
+      "ms": 28,
+      "checks": {
+        "exit0": true,
+        "arch": true,
+        "quant": true,
+        "license": true,
+        "digest": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "qwen2.5:0.5b",
+        "--license"
+      ],
+      "exit": 0,
+      "ms": 70,
+      "checks": {
+        "exit0": true,
+        "text": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "qwen2.5:0.5b",
+        "--template"
+      ],
+      "exit": 0,
+      "ms": 121,
+      "checks": {
+        "exit0": true,
+        "chatml": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "qwen2.5:0.5b",
+        "(tampered blob in the store)"
+      ],
+      "exit": 1,
+      "ms": 62643,
+      "checks": {
+        "exit1": true,
+        "refused": true,
+        "blobDeleted": true,
+        "noManifest": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "qwen2.5:0.5b",
+        "(restored blob, verify-only)"
+      ],
+      "exit": 0,
+      "ms": 79330,
+      "checks": {
+        "exit0": true,
+        "verified": true,
+        "manifest": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "tiny:tampered",
+        "($KUSANAGI_LIBRARY)"
+      ],
+      "exit": 1,
+      "ms": 1457,
+      "checks": {
+        "exit1": true,
+        "digestMismatch": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "tiny:plain",
+        "($KUSANAGI_LIBRARY)"
+      ],
+      "exit": 1,
+      "ms": 28,
+      "checks": {
+        "exit1": true,
+        "refused": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "tiny:nolicense",
+        "($KUSANAGI_LIBRARY)"
+      ],
+      "exit": 1,
+      "ms": 11,
+      "checks": {
+        "exit1": true,
+        "refused": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "tiny:ok",
+        "($KUSANAGI_LIBRARY)"
+      ],
+      "exit": 0,
+      "ms": 1149,
+      "checks": {
+        "exit0": true,
+        "blob": true
+      }
+    },
+    {
+      "command": "rm",
+      "args": [
+        "tiny:ok"
+      ],
+      "exit": 0,
+      "ms": 14,
+      "checks": {
+        "exit0": true,
+        "blobGone": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "qwen3.5:4b",
+        "(seeded; $KUSANAGI_LIBRARY redefines it)"
+      ],
+      "exit": 0,
+      "ms": 437108,
+      "checks": {
+        "exit0": true,
+        "builtinWins": true,
+        "license": true
+      }
+    },
+    {
+      "command": "create",
+      "args": [
+        "concise",
+        "-f",
+        "concise.kotoba"
+      ],
+      "exit": 0,
+      "ms": 572818,
+      "checks": {
+        "exit0": true,
+        "steps": true,
+        "sameBlob": true,
+        "config": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "concise"
+      ],
+      "exit": 0,
+      "ms": 177,
+      "checks": {
+        "exit0": true,
+        "arch": true,
+        "parameters": true,
+        "system": true,
+        "license": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "concise",
+        "--parameters"
+      ],
+      "exit": 0,
+      "ms": 44,
+      "checks": {
+        "exit0": true,
+        "text": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "concise",
+        "--system"
+      ],
+      "exit": 0,
+      "ms": 15,
+      "checks": {
+        "exit0": true,
+        "text": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "concise",
+        "--template"
+      ],
+      "exit": 0,
+      "ms": 61,
+      "checks": {
+        "exit0": true,
+        "think": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "concise",
+        "--modelfile"
+      ],
+      "exit": 0,
+      "ms": 14,
+      "checks": {
+        "exit0": true,
+        "header": true,
+        "fromBlob": true,
+        "sform": true
+      }
+    },
+    {
+      "command": "create",
+      "args": [
+        "concise:again",
+        "-f",
+        "(show --modelfile)"
+      ],
+      "exit": 0,
+      "ms": 612857,
+      "checks": {
+        "exit0": true,
+        "sameConfig": true,
+        "sameBlob": true
+      }
+    },
+    {
+      "command": "create",
+      "args": [
+        "child",
+        "-f",
+        "(from qwen3.5:4b)"
+      ],
+      "exit": 0,
+      "ms": 36,
+      "checks": {
+        "exit0": true,
+        "sameBlob": true,
+        "inheritsLicense": true
+      }
+    },
+    {
+      "command": "create",
+      "args": [
+        "bad",
+        "(template)"
+      ],
+      "exit": 1,
+      "ms": 45,
+      "checks": {
+        "exit1": true,
+        "msg": true,
+        "noModel": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "create",
+      "args": [
+        "bad",
+        "(temperature)"
+      ],
+      "exit": 1,
+      "ms": 21,
+      "checks": {
+        "exit1": true,
+        "msg": true,
+        "noModel": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "create",
+      "args": [
+        "bad",
+        "(no from)"
+      ],
+      "exit": 1,
+      "ms": 29,
+      "checks": {
+        "exit1": true,
+        "msg": true,
+        "noModel": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "create",
+      "args": [
+        "bad",
+        "(not S-form)"
+      ],
+      "exit": 1,
+      "ms": 37,
+      "checks": {
+        "exit1": true,
+        "msg": true,
+        "noModel": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "create",
+      "args": [
+        "bad",
+        "(unbalanced)"
+      ],
+      "exit": 1,
+      "ms": 33,
+      "checks": {
+        "exit1": true,
+        "msg": true,
+        "noModel": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "create",
+      "args": [
+        "bad",
+        "(not GGUF)"
+      ],
+      "exit": 1,
+      "ms": 24,
+      "checks": {
+        "exit1": true,
+        "msg": true,
+        "noModel": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "run",
+      "args": [
+        "concise",
+        "What is the capital of France?"
+      ],
+      "exit": 0,
+      "ms": 598285,
+      "checks": {
+        "exit0": true,
+        "paris": true,
+        "noThinking": true
+      }
+    },
+    {
+      "command": "v1-compare",
+      "args": [
+        "{\"model\":\"concise:latest\",\"messages\":[{\"role\":\"system\",\"content\":\"You are a concise assistant. Answer in as few words as possible.\"},{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"max_tokens\":16,\"chat_template_kwargs\":{\"enable_thinking\":false}}"
+      ],
+      "exit": 0,
+      "ms": 0,
+      "checks": {
+        "sameAsV1": true
+      }
+    },
+    {
+      "command": "run",
+      "args": [
+        "concise",
+        "--verbose",
+        "(a long answer)"
+      ],
+      "exit": 0,
+      "ms": 1681,
+      "checks": {
+        "exit0": true,
+        "sameAsV1": true,
+        "cappedAtNumPredict": true,
+        "verboseCounts": true
+      }
+    },
+    {
+      "command": "stop",
+      "args": [
+        "concise"
+      ],
+      "exit": 0,
+      "ms": 334,
+      "checks": {
+        "exit0": true
+      }
+    },
+    {
+      "command": "rm",
+      "args": [
+        "concise"
+      ],
+      "exit": 0,
+      "ms": 147,
+      "checks": {
+        "exit0": true,
+        "blobKept": true,
+        "configKept": true
+      }
+    },
+    {
+      "command": "rm",
+      "args": [
+        "concise:again",
+        "child",
+        "qwen3.5:4b",
+        "qwen2.5:0.5b"
+      ],
+      "exit": 0,
+      "ms": 222,
+      "checks": {
+        "exit0": true,
+        "empty": true
+      }
+    },
+    {
+      "command": "list",
+      "args": [
+        "(after rm)"
+      ],
+      "exit": 0,
+      "ms": 43,
+      "checks": {
+        "exit0": true,
+        "empty": true
+      }
+    }
+  ]
+}

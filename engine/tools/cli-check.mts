@@ -50,12 +50,15 @@ const kusanagi = join(bin, "kusanagi");
 const home = join(wk, "home");
 const tinyBody = await (await fetch(TINY_URL)).arrayBuffer();
 const tinyHex = sha(Buffer.from(tinyBody));
-const lib = join(wk, "library.txt");
+const lib = join(wk, "library.kotoba");
+// $KUSANAGI_LIBRARY: more entries in the S-form of engine/library.kotoba (s-model-store)
+const LIC = ' :license "apache-2.0" :license-url "https://huggingface.co/Qwen/Qwen3.5-4B/resolve/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a/LICENSE"';
 writeFileSync(lib, [
-  `tiny:ok ${TINY_URL} ${tinyHex} ${tinyBody.byteLength}`,
-  `tiny:tampered ${TINY_URL} ${"0".repeat(64)} ${tinyBody.byteLength}`,
-  `tiny:plain http://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/README.md ${tinyHex} ${tinyBody.byteLength}`,
-  `${MODEL} https://example.invalid/not-the-pinned-file ${"1".repeat(64)} 1`, // a built-in name cannot be redefined
+  '(library "test"',
+  `  (model "tiny:ok" :url "${TINY_URL}" :sha256 "${tinyHex}" :size ${tinyBody.byteLength}${LIC})`,
+  `  (model "tiny:tampered" :url "${TINY_URL}" :sha256 "${"0".repeat(64)}" :size ${tinyBody.byteLength}${LIC})`,
+  `  (model "tiny:plain" :url "http://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/README.md" :sha256 "${tinyHex}" :size ${tinyBody.byteLength}${LIC})`,
+  `  (model "${MODEL}" :url "https://example.invalid/not-the-pinned-file" :sha256 "${"1".repeat(64)}" :size 1${LIC}))`, // a built-in name cannot be redefined
   "",
 ].join("\n"));
 const env = { ...process.env, KUSANAGI_HOME: home, KUSANAGI_LIBRARY: lib, KUSANAGI_PORT: String(port) };
@@ -167,7 +170,7 @@ const tree = spawnSync("ps", ["-axo", "pid,ppid,comm"], { encoding: "utf8" }).st
 // ---- the binary ----
 const otool = spawnSync("otool", ["-L", kusanagi], { encoding: "utf8" }).stdout;
 const cliSha = sha(readFileSync(kusanagi));
-const sources = ["engine/cli.kotoba", ...readdirSync(join(repo, "engine/src/kusanagi/cli")).map((f) => `engine/src/kusanagi/cli/${f}`)];
+const sources = ["engine/cli.kotoba", "engine/library.kotoba", ...readdirSync(join(repo, "engine/src/kusanagi/cli")).map((f) => `engine/src/kusanagi/cli/${f}`)];
 const amuHead = spawnSync("git", ["-C", amu, "rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim();
 const passed = records.every((r) => Object.values(r.checks).every(Boolean));
 const commands = [...new Set(records.map((r) => r.command))];

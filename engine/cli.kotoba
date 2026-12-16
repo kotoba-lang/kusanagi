@@ -3,14 +3,15 @@
             [kusanagi.cli.cmd :as c])
   (:export [main]))
 
-;; kusanagi: the engine's command line (migration step s-cli, docs/engine-cli.md), Ollama's commands for the
+;; kusanagi: the engine's command line (migration steps s-cli and s-model-store, docs/engine-cli.md and
+;; docs/engine-model-store.md), Ollama's commands for the
 ;; kusanagi engine. Built by Amu selfhost next to kusanagi-serve, which `run` and `serve` start:
 ;;   bin/amu compile engine/cli.kotoba --source-path engine/src --runtime-profile amu-program-metal -o kusanagi
 ;;   kusanagi pull qwen3.5:4b && kusanagi run qwen3.5:4b "Hello"
 
 (defn- usage [] :string
   (s/cat4 "Usage:\n  kusanagi [flags]\n  kusanagi [command]\n\n"
-          "Available Commands:\n  serve       Start kusanagi-serve for a model\n  show        Show information for a model\n  run         Run a model\n  stop        Stop a running model\n  pull        Pull a model from the library\n  list        List models\n  ps          List running models\n  rm          Remove a model\n  help        Help about any command\n\n"
+          "Available Commands:\n  serve       Start kusanagi-serve for a model\n  create      Create a model from a model file\n  show        Show information for a model\n  run         Run a model\n  stop        Stop a running model\n  pull        Pull a model from the library\n  list        List models\n  ps          List running models\n  rm          Remove a model\n  help        Help about any command\n\n"
           "Flags:\n  -h, --help      help for kusanagi\n  -v, --version   Show version information\n\n"
           "Use \"kusanagi [command] --help\" for more information about a command.\n"))
 
@@ -22,7 +23,8 @@
     (s/eq? cmd "list") "List models\n\nUsage:\n  kusanagi list\n\nAliases:\n  list, ls\n"
     (s/eq? cmd "ps") "List running models\n\nUsage:\n  kusanagi ps\n"
     (s/eq? cmd "rm") "Remove a model\n\nUsage:\n  kusanagi rm MODEL [MODEL...]\n"
-    (s/eq? cmd "show") "Show information for a model\n\nUsage:\n  kusanagi show MODEL\n"
+    (s/eq? cmd "show") "Show information for a model\n\nUsage:\n  kusanagi show MODEL [flags]\n\nFlags:\n      --license      Show license of a model\n      --modelfile    Show model file of a model\n      --parameters   Show parameters of a model\n      --system       Show system message of a model\n      --template     Show the chat template of a model\n"
+    (s/eq? cmd "create") "Create a model from a model file\n\nUsage:\n  kusanagi create MODEL [flags]\n\nFlags:\n  -f, --file string   Name of the model file (default \"model.kotoba\")\n\nA model file is a Kotoba S-form: (model (from \"FILE.gguf\") (parameter :num_predict 64) (system \"...\")).\n"
     (s/eq? cmd "stop") "Stop a running model\n\nUsage:\n  kusanagi stop MODEL\n"
     :else (usage)))
 
@@ -57,6 +59,20 @@
   (if (= (s/line-count pos) 1) (s/line-at pos 0)
     (let [x (s/die f (s/cat3 "\"kusanagi " cmd "\" requires exactly 1 argument"))] "")))
 
+;; kusanagi create MODEL [-f FILE | --file FILE | --file=FILE]
+(defn- create-cmd [f [:fn [[:i64 :i64 :i64] :i64]] n :i64] :i64
+  (loop [i 2 file "" pos ""]
+    (if (>= i n)
+      (if (= (s/line-count pos) 1) (c/create f (s/line-at pos 0) (if (= (string-length file) 0) "model.kotoba" file))
+        (s/die f "\"kusanagi create\" requires exactly 1 argument"))
+      (let [a (s/arg f i)]
+        (cond
+          (or (s/eq? a "-f") (s/eq? a "--file"))
+          (if (>= (+ i 1) n) (s/die f (s/cat3 "flag needs an argument: " a "")) (recur (+ i 2) (s/arg f (+ i 1)) pos))
+          (s/starts? a "--file=") (recur (+ i 1) (s/sub a 7 (string-length a)) pos)
+          (s/starts? a "-") (s/die f (s/cat3 "unknown flag: " a " for \"kusanagi create\""))
+          :else (recur (+ i 1) file (s/cat3 pos a "\n")))))))
+
 (defn main [] :i64
   (let [f (__r6-as [:fn [[:i64 :i64 :i64] :i64]] (typed-cap-call :gpu/compute :string :string ""))
         n (s/argc f)
@@ -72,7 +88,11 @@
         (s/eq? cmd "pull") (let [k (check-flags f n cmd "")] (c/pull f (one-model f pos cmd)))
         (or (s/eq? cmd "list") (s/eq? cmd "ls")) (let [k (check-flags f n cmd "")] (c/list-models f))
         (s/eq? cmd "ps") (let [k (check-flags f n cmd "")] (c/ps f))
-        (s/eq? cmd "show") (let [k (check-flags f n cmd "")] (c/show f (one-model f pos cmd)))
+        (s/eq? cmd "show")
+        (let [k (check-flags f n cmd "--modelfile\n--parameters\n--template\n--system\n--license\n")
+              what (loop [i 2 w ""] (if (>= i n) w (let [a (s/arg f i)] (recur (+ i 1) (if (s/starts? a "--") (if (= (string-length w) 0) a (let [x (s/die f "only one of --modelfile, --parameters, --template, --system, --license")] "")) w)))))]
+          (c/show f (one-model f pos cmd) what))
+        (s/eq? cmd "create") (create-cmd f n)
         (s/eq? cmd "stop") (let [k (check-flags f n cmd "")] (c/stop f (one-model f pos cmd)))
         (s/eq? cmd "serve")
         (let [k (check-flags f n cmd "")]
@@ -88,5 +108,5 @@
             (let [words (loop [i 1 acc ""]
                           (if (= i (s/line-count pos)) acc
                             (recur (+ i 1) (if (= (string-length acc) 0) (s/line-at pos i) (s/cat3 acc " " (s/line-at pos i))))))]
-              (c/run f (s/line-at pos 0) words (bool-flag f n "--think" 1) (bool-flag f n "--hidethinking" 0) (bool-flag f n "--verbose" 0)))))
+              (c/run f (s/line-at pos 0) words (bool-flag f n "--think" -1) (bool-flag f n "--hidethinking" 0) (bool-flag f n "--verbose" 0)))))
         :else (s/die f (s/cat3 "unknown command \"" cmd "\" for \"kusanagi\"")))] 0))))

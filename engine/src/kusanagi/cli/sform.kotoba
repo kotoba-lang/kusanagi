@@ -1,0 +1,107 @@
+(ns kusanagi.cli.sform
+  (:require [kusanagi.cli.sys :as s]))
+
+;; A reader for the small Kotoba S-form subset the CLI reads at run time: the library manifest
+;; engine/library.kotoba and $KUSANAGI_LIBRARY, and model files for kusanagi create -f. It reads lists, strings
+;; with the escapes backslash-quote, backslash-backslash, backslash-n and backslash-t, and atoms: symbols,
+;; keywords, integers, true, false. A semicolon starts a comment to the end of the line. Anything else is an
+;; error: brackets, braces, reader macros, an unknown escape, an unterminated string or list.
+;;
+;; tokens gives a flat vector: element 0 the token count n, or -1 on an error with element 1 the byte offset,
+;; then n triples type, start, end as byte offsets into the input. Types: 1 open paren, 2 close paren, 3 string
+;; with start and end inside the quotes and the escapes still raw, 4 atom.
+;; Comments here avoid quote and paren characters: the Amu seed reader counts them inside comments.
+
+(defn bytes-of [text :string] :vector-i64 (vector-i64-from-bytes (string-to-utf8 text)))
+
+(defn- ws? [c :i64] :bool (or (= c 32) (= c 9) (= c 10) (= c 13) (= c 44)))
+(defn- delim? [c :i64] :bool (or (ws? c) (= c 40) (= c 41) (= c 34) (= c 59)))
+(defn- bad? [c :i64] :bool (or (= c 91) (= c 93) (= c 123) (= c 125) (= c 35) (= c 39) (= c 96) (= c 126) (= c 64)))
+
+(defn- err-at [i :i64] :vector-i64 (vector-i64 -1 i))
+
+(defn- push3 [o :vector-i64 t :i64 a :i64 e :i64] :vector-i64 (vector-conj (vector-conj (vector-conj o t) a) e))
+
+;; end of the string whose opening quote is at i-1: the index of the closing quote, or -1
+(defn- string-end [v :vector-i64 i :i64 n :i64] :i64
+  (loop [j i]
+    (cond (>= j n) -1
+          (= (vector-at v j) 34) j
+          (= (vector-at v j) 92)
+          (if (>= (+ j 1) n) -1
+            (let [c (vector-at v (+ j 1))] (if (or (= c 34) (= c 92) (= c 110) (= c 116)) (recur (+ j 2)) -1)))
+          :else (recur (+ j 1)))))
+
+(defn tokens [v :vector-i64] :vector-i64
+  (let [n (vector-count v)]
+    (loop [i 0 o (vector-i64 0) depth 0]
+      (if (>= i n)
+        (if (= depth 0) (let [z (vector-assoc! o 0 (quot (- (vector-count o) 1) 3))] o) (err-at n))
+        (let [c (vector-at v i)]
+          (cond
+            (ws? c) (recur (+ i 1) o depth)
+            (= c 59) (recur (loop [j i] (if (or (>= j n) (= (vector-at v j) 10)) j (recur (+ j 1)))) o depth)
+            (= c 40) (recur (+ i 1) (push3 o 1 i (+ i 1)) (+ depth 1))
+            (= c 41) (if (= depth 0) (err-at i) (recur (+ i 1) (push3 o 2 i (+ i 1)) (- depth 1)))
+            (= c 34) (let [e (string-end v (+ i 1) n)] (if (< e 0) (err-at i) (recur (+ e 1) (push3 o 3 (+ i 1) e) depth)))
+            (bad? c) (err-at i)
+            :else (let [e (loop [j i] (if (or (>= j n) (delim? (vector-at v j)) (bad? (vector-at v j))) j (recur (+ j 1))))]
+                    (recur e (push3 o 4 i e) depth))))))))
+
+(defn ok? [T :vector-i64] :bool (>= (vector-at T 0) 0))
+(defn count-of [T :vector-i64] :i64 (vector-at T 0))
+(defn error-offset [T :vector-i64] :i64 (vector-at T 1))
+(defn kind [T :vector-i64 k :i64] :i64 (if (< k (vector-at T 0)) (vector-at T (+ 1 (* 3 k))) 0))
+(defn- start [T :vector-i64 k :i64] :i64 (vector-at T (+ 2 (* 3 k))))
+(defn- end [T :vector-i64 k :i64] :i64 (vector-at T (+ 3 (* 3 k))))
+
+(defn- slice [v :vector-i64 a :i64 e :i64] :vector-i64
+  (loop [i a o (vector-alloc 0)] (if (>= i e) o (recur (+ i 1) (vector-conj o (vector-at v i))))))
+
+;; the text of an atom, or the decoded content of a string
+(defn text [v :vector-i64 T :vector-i64 k :i64] :string
+  (if (= (kind T k) 4) (s/bytes->string (slice v (start T k) (end T k)))
+    (let [e (end T k)]
+      (loop [i (start T k) o (vector-alloc 0)]
+        (if (>= i e) (s/bytes->string o)
+          (let [c (vector-at v i)]
+            (if (= c 92)
+              (let [d (vector-at v (+ i 1))]
+                (recur (+ i 2) (vector-conj o (cond (= d 110) 10 (= d 116) 9 :else d))))
+              (recur (+ i 1) (vector-conj o c)))))))))
+
+(defn tok-atom? [T :vector-i64 k :i64] :bool (= (kind T k) 4))
+(defn tok-str? [T :vector-i64 k :i64] :bool (= (kind T k) 3))
+(defn tok-list? [T :vector-i64 k :i64] :bool (= (kind T k) 1))
+;; 1 when token k is the atom a
+(defn atom-is? [v :vector-i64 T :vector-i64 k :i64 a :string] :bool (and (tok-atom? T k) (s/eq? (text v T k) a)))
+
+;; the token index just after the form that starts at k
+(defn next-form [T :vector-i64 k :i64] :i64
+  (if (not (tok-list? T k)) (+ k 1)
+    (loop [j (+ k 1) d 1]
+      (if (= d 0) j
+        (let [t (kind T j)] (recur (+ j 1) (cond (= t 1) (+ d 1) (= t 2) (- d 1) :else d)))))))
+
+;; the token index of the close paren of the list at k
+(defn list-end [T :vector-i64 k :i64] :i64 (- (next-form T k) 1))
+
+;; line and column, both from 1, of a byte offset as: line L, column C
+(defn where [v :vector-i64 off :i64] :string
+  (loop [i 0 l 1 c 1]
+    (if (or (>= i off) (>= i (vector-count v))) (s/cat4 "line " (string-from-i64 l) ", column " (string-from-i64 c))
+      (if (= (vector-at v i) 10) (recur (+ i 1) (+ l 1) 1) (recur (+ i 1) l (+ c 1))))))
+(defn where-tok [v :vector-i64 T :vector-i64 k :i64] :string (where v (start T k)))
+
+;; a string literal of s with backslash, quote, newline and tab escaped
+(defn quote-str [s :string] :string
+  (let [v (bytes-of s) n (vector-count v)]
+    (loop [i 0 o (vector-i64 34)]
+      (if (= i n) (s/bytes->string (vector-conj o 34))
+        (let [c (vector-at v i)]
+          (recur (+ i 1)
+                 (cond (= c 34) (vector-conj (vector-conj o 92) 34)
+                       (= c 92) (vector-conj (vector-conj o 92) 92)
+                       (= c 10) (vector-conj (vector-conj o 92) 110)
+                       (= c 9) (vector-conj (vector-conj o 92) 116)
+                       :else (vector-conj o c))))))))

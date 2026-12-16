@@ -88,6 +88,13 @@
     (:invariant "A placement or naming choice names the alternatives it rejected and the evidence it rests on.")
     (:meaning "decides"))
 
+  (class :positioning-gap/LibraryModel
+    (:extends [:kotoba/Resource])
+    (:primary-key :positioning-gap/libraryModelId)
+    (:required [:positioning-gap/libraryModelId :positioning-gap/url :positioning-gap/sha256 :positioning-gap/sizeBytes :positioning-gap/license :positioning-gap/licenseUrl :positioning-gap/licenseSha256 :positioning-gap/engineRuns :positioning-gap/manifestRef :positioning-gap/manifestSha256 :positioning-gap/evidenceRef :positioning-gap/status :positioning-gap/observedAt])
+    (:invariant "One per name:tag of engine/library.kotoba, equal to it field by field; url and licenseUrl are https and pinned to a commit; sha256 is the file's digest at that commit; only license-verified public sources are listed.")
+    (:meaning "pulls"))
+
   (relation :positioning-gap/requirementPositioning
     (:from :positioning-gap/PositioningRequirement)
     (:to :positioning-gap/TargetPositioning)

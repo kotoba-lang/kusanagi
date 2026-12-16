@@ -29,6 +29,14 @@
         {
           "id": "cli-contract",
           "run": "node --test engine/tools/cli-contract.test.mts"
+        },
+        {
+          "id": "library-generated",
+          "run": "node engine/tools/gen-library.mts --check"
+        },
+        {
+          "id": "store-contract",
+          "run": "node --test engine/tools/store-contract.test.mts"
         }
       ]
     },

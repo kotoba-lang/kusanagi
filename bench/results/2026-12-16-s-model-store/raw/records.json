@@ -1,0 +1,568 @@
+{
+  "records": [
+    {
+      "command": "library-check",
+      "args": [],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "ms": 0,
+      "checks": {
+        "qwen3.5:4b redirectToHttps": true,
+        "qwen3.5:4b digestMatches": true,
+        "qwen3.5:4b sizeMatches": true,
+        "qwen3.5:4b licenseFileMatches": true,
+        "qwen3.5:4b licenseIsNamed": true,
+        "qwen3.5:4b cardDeclaresLicense": true,
+        "qwen3.5:latest redirectToHttps": true,
+        "qwen3.5:latest digestMatches": true,
+        "qwen3.5:latest sizeMatches": true,
+        "qwen3.5:latest licenseFileMatches": true,
+        "qwen3.5:latest licenseIsNamed": true,
+        "qwen3.5:latest cardDeclaresLicense": true,
+        "qwen2.5:0.5b redirectToHttps": true,
+        "qwen2.5:0.5b digestMatches": true,
+        "qwen2.5:0.5b sizeMatches": true,
+        "qwen2.5:0.5b licenseFileMatches": true,
+        "qwen2.5:0.5b licenseIsNamed": true,
+        "qwen2.5:0.5b cardDeclaresLicense": true,
+        "qwen2.5:0.5b-instruct-q8_0 redirectToHttps": true,
+        "qwen2.5:0.5b-instruct-q8_0 digestMatches": true,
+        "qwen2.5:0.5b-instruct-q8_0 sizeMatches": true,
+        "qwen2.5:0.5b-instruct-q8_0 licenseFileMatches": true,
+        "qwen2.5:0.5b-instruct-q8_0 licenseIsNamed": true,
+        "qwen2.5:0.5b-instruct-q8_0 cardDeclaresLicense": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "qwen2.5:0.5b"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "pulling manifest\npulling 74a4da8c9fdb: 491 MB\nverifying sha256 digest\nwriting manifest\nsuccess\n",
+      "ms": 76426,
+      "checks": {
+        "exit0": true,
+        "steps": true,
+        "blob": true,
+        "blobDigest": true,
+        "manifestPinned": true,
+        "license": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "qwen2.5:0.5b"
+      ],
+      "exit": 0,
+      "stdout": "  Model\n    architecture        qwen2\n    parameters          630.1M\n    context length      32768\n    embedding length    896\n    quantization        Q4_K_M\n\n  Capabilities\n    completion\n\n  License\n    apache-2.0\n    https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/LICENSE\n\n  Engine\n    context length      512\n    digest              sha256:74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db\n\n",
+      "stderr": "",
+      "ms": 28,
+      "checks": {
+        "exit0": true,
+        "arch": true,
+        "quant": true,
+        "license": true,
+        "digest": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "qwen2.5:0.5b",
+        "--license"
+      ],
+      "exit": 0,
+      "stdout": "apache-2.0\nhttps://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/LICENSE\n",
+      "stderr": "",
+      "ms": 70,
+      "checks": {
+        "exit0": true,
+        "text": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "qwen2.5:0.5b",
+        "--template"
+      ],
+      "exit": 0,
+      "stdout": "{%- if tools %}\n    {{- '<|im_start|>system\\n' }}\n    {%- if messages[0]['role'] == 'system' %}\n        {{- messages[0]['content'] }}\n    {%- else %}\n        {{- 'You are Qwen, created by Alibaba Cloud. You are a helpful assistant.' }}\n    {%- endif %}\n    {{- \"\\n\\n# Tools\\n\\nYou may call one or more functions to assist with the user query.\\n\\nYou are provided with function signatures within <tools></tools> XML tags:\\n<tools>\" }}\n    {%- for tool in tools %}\n        {{- \"\\n\" }}\n        {{- tool | tojson }}\n    {%- endfor %}\n    {{- \"\\n</tools>\\n\\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\\n<tool_call>\\n{{\\\"name\\\": <function-name>, \\\"arguments\\\": <args-json-object>}}\\n</tool_call><|im_end|>\\n\" }}\n{%- else %}\n    {%- if messages[0]['role'] == 'system' %}\n        {{- '<|im_start|>system\\n' + messages[0]['content'] + '<|im_end|>\\n' }}\n    {%- else %}\n        {{- '<|im_start|>system\\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>\\n' }}\n    {%- endif %}\n{%- endif %}\n{%- for message in messages %}\n    {%- if (message.role == \"user\") or (message.role == \"system\" and not loop.first) or (message.role == \"assistant\" and not message.tool_calls) %}\n        {{- '<|im_start|>' + message.role + '\\n' + message.content + '<|im_end|>' + '\\n' }}\n    {%- elif message.role == \"assistant\" %}\n        {{- '<|im_start|>' + message.role }}\n        {%- if message.content %}\n            {{- '\\n' + message.content }}\n        {%- endif %}\n        {%- for tool_call in message.tool_calls %}\n            {%- if tool_call.function is defined %}\n                {%- set tool_call = tool_call.function %}\n            {%- endif %}\n            {{- '\\n<tool_call>\\n{\"name\": \"' }}\n            {{- tool_call.name }}\n            {{- '\", \"arguments\": ' }}\n            {{- tool_call.arguments | tojson }}\n            {{- '}\\n</tool_call>' }}\n        {%- endfor %}\n        {{- '<|im_end|>\\n' }}\n    {%- elif message.role == \"tool\" %}\n        {%- if (loop.index0 == 0) or (messages[loop.index0 - 1].role != \"tool\") %}\n            {{- '<|im_start|>user' }}\n        {%- endif %}\n        {{- '\\n<tool_response>\\n' }}\n        {{- message.content }}\n        {{- '\\n</tool_response>' }}\n        {%- if loop.last or (messages[loop.index0 + 1].role != \"tool\") %}\n            {{- '<|im_end|>\\n' }}\n        {%- endif %}\n    {%- endif %}\n{%- endfor %}\n{%- if add_generation_prompt %}\n    {{- '<|im_start|>assistant\\n' }}\n{%- endif %}\n",
+      "stderr": "",
+      "ms": 121,
+      "checks": {
+        "exit0": true,
+        "chatml": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "qwen2.5:0.5b",
+        "(tampered blob in the store)"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "pulling manifest\npulling 74a4da8c9fdb: 491 MB\nverifying sha256 digest\nError: digest mismatch, file must be downloaded again: expected sha256:74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db, got sha256:30a2bf3fb3336364e932e7f33c76c74a65876810e0851852046dee02dd010ce7\n",
+      "ms": 62643,
+      "checks": {
+        "exit1": true,
+        "refused": true,
+        "blobDeleted": true,
+        "noManifest": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "qwen2.5:0.5b",
+        "(restored blob, verify-only)"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "pulling manifest\npulling 74a4da8c9fdb: 491 MB\nverifying sha256 digest\nwriting manifest\nsuccess\n",
+      "ms": 79330,
+      "checks": {
+        "exit0": true,
+        "verified": true,
+        "manifest": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "tiny:tampered",
+        "($KUSANAGI_LIBRARY)"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "pulling manifest\npulling 000000000000: 4.8 KB\nverifying sha256 digest\nError: digest mismatch, file must be downloaded again: expected sha256:0000000000000000000000000000000000000000000000000000000000000000, got sha256:fa1fede7f775a20f111cc098c00900092020572ce78976970a5b0ad9ca211999\n",
+      "ms": 1457,
+      "checks": {
+        "exit1": true,
+        "digestMismatch": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "tiny:plain",
+        "($KUSANAGI_LIBRARY)"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "pulling manifest\nError: pull model manifest: \"tiny:plain\" is not in the kusanagi library\n",
+      "ms": 28,
+      "checks": {
+        "exit1": true,
+        "refused": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "tiny:nolicense",
+        "($KUSANAGI_LIBRARY)"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "pulling manifest\nError: pull model manifest: \"tiny:nolicense\" is not in the kusanagi library\n",
+      "ms": 11,
+      "checks": {
+        "exit1": true,
+        "refused": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "tiny:ok",
+        "($KUSANAGI_LIBRARY)"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "pulling manifest\npulling fa1fede7f775: 4.8 KB\nverifying sha256 digest\nwriting manifest\nsuccess\n",
+      "ms": 1149,
+      "checks": {
+        "exit0": true,
+        "blob": true
+      }
+    },
+    {
+      "command": "rm",
+      "args": [
+        "tiny:ok"
+      ],
+      "exit": 0,
+      "stdout": "deleted 'tiny:ok'\n",
+      "stderr": "",
+      "ms": 14,
+      "checks": {
+        "exit0": true,
+        "blobGone": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "qwen3.5:4b",
+        "(seeded; $KUSANAGI_LIBRARY redefines it)"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "pulling manifest\npulling 00fe7986ff5f: 2.7 GB\nverifying sha256 digest\nwriting manifest\nsuccess\n",
+      "ms": 437108,
+      "checks": {
+        "exit0": true,
+        "builtinWins": true,
+        "license": true
+      }
+    },
+    {
+      "command": "create",
+      "args": [
+        "concise",
+        "-f",
+        "concise.kotoba"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "gathering model components\ncopying file sha256:00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4 100%\nparsing GGUF\nusing existing layer sha256:00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4\ncreating new layer sha256:1ed67c32b23ab7f7c781dbf558aa78b9519421e18ebe9c58c747ec84c2ff5239\nwriting manifest\nsuccess\n",
+      "ms": 572818,
+      "checks": {
+        "exit0": true,
+        "steps": true,
+        "sameBlob": true,
+        "config": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "concise"
+      ],
+      "exit": 0,
+      "stdout": "  Model\n    architecture        qwen35\n    parameters          4.2B\n    context length      262144\n    embedding length    2560\n    quantization        Q4_K_M\n\n  Capabilities\n    completion\n    thinking\n\n  Parameters\n    num_predict         16\n    think               false\n\n  System\n    You are a concise assistant. Answer in as few words as possible.\n\n  License\n    Apache-2.0, see https://huggingface.co/Qwen/Qwen3.5-4B\n\n  Engine\n    context length      512\n    digest              sha256:00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4\n\n",
+      "stderr": "",
+      "ms": 177,
+      "checks": {
+        "exit0": true,
+        "arch": true,
+        "parameters": true,
+        "system": true,
+        "license": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "concise",
+        "--parameters"
+      ],
+      "exit": 0,
+      "stdout": "num_predict                    16\nthink                          false\n",
+      "stderr": "",
+      "ms": 44,
+      "checks": {
+        "exit0": true,
+        "text": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "concise",
+        "--system"
+      ],
+      "exit": 0,
+      "stdout": "You are a concise assistant. Answer in as few words as possible.\n",
+      "stderr": "",
+      "ms": 15,
+      "checks": {
+        "exit0": true,
+        "text": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "concise",
+        "--template"
+      ],
+      "exit": 0,
+      "stdout": "{%- set image_count = namespace(value=0) %}\n{%- set video_count = namespace(value=0) %}\n{%- macro render_content(content, do_vision_count, is_system_content=false) %}\n    {%- if content is string %}\n        {{- content }}\n    {%- elif content is iterable and content is not mapping %}\n        {%- for item in content %}\n            {%- if 'image' in item or 'image_url' in item or item.type == 'image' %}\n                {%- if is_system_content %}\n                    {{- raise_exception('System message cannot contain images.') }}\n                {%- endif %}\n                {%- if do_vision_count %}\n                    {%- set image_count.value = image_count.value + 1 %}\n                {%- endif %}\n                {%- if add_vision_id %}\n                    {{- 'Picture ' ~ image_count.value ~ ': ' }}\n                {%- endif %}\n                {{- '<|vision_start|><|image_pad|><|vision_end|>' }}\n            {%- elif 'video' in item or item.type == 'video' %}\n                {%- if is_system_content %}\n                    {{- raise_exception('System message cannot contain videos.') }}\n                {%- endif %}\n                {%- if do_vision_count %}\n                    {%- set video_count.value = video_count.value + 1 %}\n                {%- endif %}\n                {%- if add_vision_id %}\n                    {{- 'Video ' ~ video_count.value ~ ': ' }}\n                {%- endif %}\n                {{- '<|vision_start|><|video_pad|><|vision_end|>' }}\n            {%- elif 'text' in item %}\n                {{- item.text }}\n            {%- else %}\n                {{- raise_exception('Unexpected item type in content.') }}\n            {%- endif %}\n        {%- endfor %}\n    {%- elif content is none or content is undefined %}\n        {{- '' }}\n    {%- else %}\n        {{- raise_exception('Unexpected content type.') }}\n    {%- endif %}\n{%- endmacro %}\n{%- if not messages %}\n    {{- raise_exception('No messages provided.') }}\n{%- endif %}\n{%- if tools and tools is iterable and tools is not mapping %}\n    {{- '<|im_start|>system\\n' }}\n    {{- \"# Tools\\n\\nYou have access to the following functions:\\n\\n<tools>\" }}\n    {%- for tool in tools %}\n        {{- \"\\n\" }}\n        {{- tool | tojson }}\n    {%- endfor %}\n    {{- \"\\n</tools>\" }}\n    {{- '\\n\\nIf you choose to call a function ONLY reply in the following format with NO suffix:\\n\\n<tool_call>\\n<function=example_function_name>\\n<parameter=example_parameter_1>\\nvalue_1\\n</parameter>\\n<parameter=example_parameter_2>\\nThis is the value for the second parameter\\nthat can span\\nmultiple lines\\n</parameter>\\n</function>\\n</tool_call>\\n\\n<IMPORTANT>\\nReminder:\\n- Function calls MUST follow the specified format: an inner <function=...></function> block must be nested within <tool_call></tool_call> XML tags\\n- Required parameters MUST be specified\\n- You may provide optional reasoning for your function call in natural language BEFORE the function call, but NOT after\\n- If there is no function call available, answer the question like normal with your current knowledge and do not tell the user about function calls\\n</IMPORTANT>' }}\n    {%- if messages[0].role == 'system' %}\n        {%- set content = render_content(messages[0].content, false, true)|trim %}\n        {%- if content %}\n            {{- '\\n\\n' + content }}\n        {%- endif %}\n    {%- endif %}\n    {{- '<|im_end|>\\n' }}\n{%- else %}\n    {%- if messages[0].role == 'system' %}\n        {%- set content = render_content(messages[0].content, false, true)|trim %}\n        {{- '<|im_start|>system\\n' + content + '<|im_end|>\\n' }}\n    {%- endif %}\n{%- endif %}\n{%- set ns = namespace(multi_step_tool=true, last_query_index=messages|length - 1) %}\n{%- for message in messages[::-1] %}\n    {%- set index = (messages|length - 1) - loop.index0 %}\n    {%- if ns.multi_step_tool and message.role == \"user\" %}\n        {%- set content = render_content(message.content, false)|trim %}\n        {%- if not(content.startswith('<tool_response>') and content.endswith('</tool_response>')) %}\n            {%- set ns.multi_step_tool = false %}\n            {%- set ns.last_query_index = index %}\n        {%- endif %}\n    {%- endif %}\n{%- endfor %}\n{%- if ns.multi_step_tool %}\n    {{- raise_exception('No user query found in messages.') }}\n{%- endif %}\n{%- for message in messages %}\n    {%- set content = render_content(message.content, true)|trim %}\n    {%- if message.role == \"system\" %}\n        {%- if not loop.first %}\n            {{- raise_exception('System message must be at the beginning.') }}\n        {%- endif %}\n    {%- elif message.role == \"user\" %}\n        {{- '<|im_start|>' + message.role + '\\n' + content + '<|im_end|>' + '\\n' }}\n    {%- elif message.role == \"assistant\" %}\n        {%- set reasoning_content = '' %}\n        {%- if message.reasoning_content is string %}\n            {%- set reasoning_content = message.reasoning_content %}\n        {%- else %}\n            {%- if '</think>' in content %}\n                {%- set reasoning_content = content.split('</think>')[0].rstrip('\\n').split('<think>')[-1].lstrip('\\n') %}\n                {%- set content = content.split('</think>')[-1].lstrip('\\n') %}\n            {%- endif %}\n        {%- endif %}\n        {%- set reasoning_content = reasoning_content|trim %}\n        {%- if loop.index0 > ns.last_query_index %}\n            {{- '<|im_start|>' + message.role + '\\n<think>\\n' + reasoning_content + '\\n</think>\\n\\n' + content }}\n        {%- else %}\n            {{- '<|im_start|>' + message.role + '\\n' + content }}\n        {%- endif %}\n        {%- if message.tool_calls and message.tool_calls is iterable and message.tool_calls is not mapping %}\n            {%- for tool_call in message.tool_calls %}\n                {%- if tool_call.function is defined %}\n                    {%- set tool_call = tool_call.function %}\n                {%- endif %}\n                {%- if loop.first %}\n                    {%- if content|trim %}\n                        {{- '\\n\\n<tool_call>\\n<function=' + tool_call.name + '>\\n' }}\n                    {%- else %}\n                        {{- '<tool_call>\\n<function=' + tool_call.name + '>\\n' }}\n                    {%- endif %}\n                {%- else %}\n                    {{- '\\n<tool_call>\\n<function=' + tool_call.name + '>\\n' }}\n                {%- endif %}\n                {%- if tool_call.arguments is mapping %}\n                    {%- for args_name in tool_call.arguments %}\n                        {%- set args_value = tool_call.arguments[args_name] %}\n                        {{- '<parameter=' + args_name + '>\\n' }}\n                        {%- set args_value = args_value | tojson | safe if args_value is mapping or (args_value is sequence and args_value is not string) else args_value | string %}\n                        {{- args_value }}\n                        {{- '\\n</parameter>\\n' }}\n                    {%- endfor %}\n                {%- endif %}\n                {{- '</function>\\n</tool_call>' }}\n            {%- endfor %}\n        {%- endif %}\n        {{- '<|im_end|>\\n' }}\n    {%- elif message.role == \"tool\" %}\n        {%- if loop.previtem and loop.previtem.role != \"tool\" %}\n            {{- '<|im_start|>user' }}\n        {%- endif %}\n        {{- '\\n<tool_response>\\n' }}\n        {{- content }}\n        {{- '\\n</tool_response>' }}\n        {%- if not loop.last and loop.nextitem.role != \"tool\" %}\n            {{- '<|im_end|>\\n' }}\n        {%- elif loop.last %}\n            {{- '<|im_end|>\\n' }}\n        {%- endif %}\n    {%- else %}\n        {{- raise_exception('Unexpected message role.') }}\n    {%- endif %}\n{%- endfor %}\n{%- if add_generation_prompt %}\n    {{- '<|im_start|>assistant\\n' }}\n    {%- if enable_thinking is defined and enable_thinking is true %}\n        {{- '<think>\\n' }}\n    {%- else %}\n        {{- '<think>\\n\\n</think>\\n\\n' }}\n    {%- endif %}\n{%- endif %}\n",
+      "stderr": "",
+      "ms": 61,
+      "checks": {
+        "exit0": true,
+        "think": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "concise",
+        "--modelfile"
+      ],
+      "exit": 0,
+      "stdout": ";; Model file generated by kusanagi show\n;; To build a new model file based on this one, replace the from line with:\n;; (from \"concise:latest\")\n\n(model\n  (from \"/Volumes/Extreme SSD/261201-development/scratch/kusanagi-s-model-store/kusanagi-store-4UbVRR/home/models/blobs/sha256-00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4\")\n  (parameter :num_predict 16)\n  (parameter :think false)\n  (system \"You are a concise assistant. Answer in as few words as possible.\")\n  (license \"Apache-2.0, see https://huggingface.co/Qwen/Qwen3.5-4B\"))\n",
+      "stderr": "",
+      "ms": 14,
+      "checks": {
+        "exit0": true,
+        "header": true,
+        "fromBlob": true,
+        "sform": true
+      }
+    },
+    {
+      "command": "create",
+      "args": [
+        "concise:again",
+        "-f",
+        "(show --modelfile)"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "gathering model components\ncopying file sha256:00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4 100%\nparsing GGUF\nusing existing layer sha256:00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4\nusing existing layer sha256:1ed67c32b23ab7f7c781dbf558aa78b9519421e18ebe9c58c747ec84c2ff5239\nwriting manifest\nsuccess\n",
+      "ms": 612857,
+      "checks": {
+        "exit0": true,
+        "sameConfig": true,
+        "sameBlob": true
+      }
+    },
+    {
+      "command": "create",
+      "args": [
+        "child",
+        "-f",
+        "(from qwen3.5:4b)"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "gathering model components\nparsing GGUF\nusing existing layer sha256:00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4\ncreating new layer sha256:1feeb3f38a5d6107b2dd05304cb3bf84859cd10926ce8f0f9aa718f62bf19c85\nwriting manifest\nsuccess\n",
+      "ms": 36,
+      "checks": {
+        "exit0": true,
+        "sameBlob": true,
+        "inheritsLicense": true
+      }
+    },
+    {
+      "command": "create",
+      "args": [
+        "bad",
+        "(template)"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Error: invalid model file /Volumes/Extreme SSD/261201-development/scratch/kusanagi-s-model-store/kusanagi-store-4UbVRR/modelfiles/bad.kotoba: line 1, column 111: template is not supported: kusanagi-serve applies the chat template of the GGUF; kusanagi show --template prints it\n",
+      "ms": 45,
+      "checks": {
+        "exit1": true,
+        "msg": true,
+        "noModel": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "create",
+      "args": [
+        "bad",
+        "(temperature)"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Error: invalid model file /Volumes/Extreme SSD/261201-development/scratch/kusanagi-s-model-store/kusanagi-store-4UbVRR/modelfiles/bad.kotoba: line 1, column 111: parameter :temperature is not supported: kusanagi-serve decodes greedily\n",
+      "ms": 21,
+      "checks": {
+        "exit1": true,
+        "msg": true,
+        "noModel": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "create",
+      "args": [
+        "bad",
+        "(no from)"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Error: invalid model file /Volumes/Extreme SSD/261201-development/scratch/kusanagi-s-model-store/kusanagi-store-4UbVRR/modelfiles/bad.kotoba: a model file names its weights with exactly one from\n",
+      "ms": 29,
+      "checks": {
+        "exit1": true,
+        "msg": true,
+        "noModel": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "create",
+      "args": [
+        "bad",
+        "(not S-form)"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Error: invalid model file /Volumes/Extreme SSD/261201-development/scratch/kusanagi-s-model-store/kusanagi-store-4UbVRR/modelfiles/bad.kotoba: a model file is one model form\n",
+      "ms": 37,
+      "checks": {
+        "exit1": true,
+        "msg": true,
+        "noModel": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "create",
+      "args": [
+        "bad",
+        "(unbalanced)"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Error: invalid model file /Volumes/Extreme SSD/261201-development/scratch/kusanagi-s-model-store/kusanagi-store-4UbVRR/modelfiles/bad.kotoba: cannot read the S-form at line 1, column 110\n",
+      "ms": 33,
+      "checks": {
+        "exit1": true,
+        "msg": true,
+        "noModel": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "create",
+      "args": [
+        "bad",
+        "(not GGUF)"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "gathering model components\ncopying file sha256:73277b2845b2715a03e84da8cbc1e3f4de3a12a61d8c93ebef75f5039dbc9a6b 100%\nError: invalid file magic: /Volumes/Extreme SSD/261201-development/scratch/kusanagi-s-model-store/kusanagi-store-4UbVRR/modelfiles/concise.kotoba is not a GGUF file\n",
+      "ms": 24,
+      "checks": {
+        "exit1": true,
+        "msg": true,
+        "noModel": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "run",
+      "args": [
+        "concise",
+        "What is the capital of France?"
+      ],
+      "exit": 0,
+      "stdout": "Paris\n",
+      "stderr": "",
+      "ms": 598285,
+      "checks": {
+        "exit0": true,
+        "paris": true,
+        "noThinking": true
+      }
+    },
+    {
+      "command": "v1-compare",
+      "args": [
+        "{\"model\":\"concise:latest\",\"messages\":[{\"role\":\"system\",\"content\":\"You are a concise assistant. Answer in as few words as possible.\"},{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"max_tokens\":16,\"chat_template_kwargs\":{\"enable_thinking\":false}}"
+      ],
+      "exit": 0,
+      "stdout": "Paris",
+      "stderr": "",
+      "ms": 0,
+      "checks": {
+        "sameAsV1": true
+      }
+    },
+    {
+      "command": "run",
+      "args": [
+        "concise",
+        "--verbose",
+        "(a long answer)"
+      ],
+      "exit": 0,
+      "stdout": "1,2,3,4,5,6,7,8,\n",
+      "stderr": "total duration:       1627ms\nprompt eval count:    45 token(s)\nprompt eval duration: 109ms\nprompt eval rate:     412.84 tokens/s\neval count:           15 token(s)\neval duration:        1495ms\neval rate:            10.03 tokens/s\n",
+      "ms": 1681,
+      "checks": {
+        "exit0": true,
+        "sameAsV1": true,
+        "cappedAtNumPredict": true,
+        "verboseCounts": true
+      }
+    },
+    {
+      "command": "stop",
+      "args": [
+        "concise"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "ms": 334,
+      "checks": {
+        "exit0": true
+      }
+    },
+    {
+      "command": "rm",
+      "args": [
+        "concise"
+      ],
+      "exit": 0,
+      "stdout": "deleted 'concise:latest'\n",
+      "stderr": "",
+      "ms": 147,
+      "checks": {
+        "exit0": true,
+        "blobKept": true,
+        "configKept": true
+      }
+    },
+    {
+      "command": "rm",
+      "args": [
+        "concise:again",
+        "child",
+        "qwen3.5:4b",
+        "qwen2.5:0.5b"
+      ],
+      "exit": 0,
+      "stdout": "deleted 'concise:again'\ndeleted 'child:latest'\ndeleted 'qwen3.5:4b'\ndeleted 'qwen2.5:0.5b'\n",
+      "stderr": "",
+      "ms": 222,
+      "checks": {
+        "exit0": true,
+        "empty": true
+      }
+    },
+    {
+      "command": "list",
+      "args": [
+        "(after rm)"
+      ],
+      "exit": 0,
+      "stdout": "NAME                    ID              SIZE      MODIFIED\n",
+      "stderr": "",
+      "ms": 43,
+      "checks": {
+        "exit0": true,
+        "empty": true
+      }
+    }
+  ]
+}

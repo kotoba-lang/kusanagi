@@ -195,6 +195,29 @@ export interface RepoDecision {
   decidedAt: string;
 }
 
+/** One entry of the library manifest engine/library.kotoba (s-model-store), as the CLI pulls it. */
+export interface LibraryModel {
+  /** name:tag, as `kusanagi pull` takes it. */
+  libraryModelId: string;
+  url: string;
+  sha256: string;
+  sizeBytes: number;
+  format: string;
+  quantization: string;
+  license: string;
+  licenseUrl: string;
+  licenseSha256: string;
+  /** kusanagi-serve runs the file today. */
+  engineRuns: boolean;
+  /** repo:path of the manifest and the SHA-256 of the file this object was recorded from. */
+  manifestRef: string;
+  manifestSha256: string;
+  /** Where the entry was checked against its source (library-check.mts output). */
+  evidenceRef: string;
+  status: EvidenceStatus;
+  observedAt: string;
+}
+
 export interface PositioningData {
   asOf: string;
   positioning: TargetPositioning[];
@@ -208,4 +231,5 @@ export interface PositioningData {
   products: Product[];
   repoPlan: RepoPlanStep[];
   repoDecisions: RepoDecision[];
+  libraryModels: LibraryModel[];
 }

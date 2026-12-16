@@ -42,11 +42,12 @@ kusanagi rm qwen3.5:4b
 | `kusanagi ps` | The servers the CLI started that are alive and answer `/v1/models`: `NAME`, `ID`, `SIZE`, `PROCESSOR` (`100% GPU`), `CONTEXT` (512, the engine's context), `PORT`, `UNTIL` (`Forever`: there is no keep-alive timer). | Ollama's columns plus `PORT` (kusanagi runs one server process per model). |
 | `kusanagi stop MODEL` | Sends SIGTERM (then SIGKILL after 20 s) to the `kusanagi-serve` the CLI started for MODEL. Not running: `Error: couldn't find model "MODEL" to stop`. | Same message. |
 | `kusanagi rm MODEL...` | Stops MODEL if it runs, deletes its manifest and its blob unless another tag uses the same blob, prints `deleted 'MODEL'`. Missing: `Error: model 'MODEL' not found`. | Same. |
-| `kusanagi show MODEL` | From the GGUF header: architecture, parameters (sum of the tensor element counts), context length, embedding length, quantization; capabilities (`completion`, and `thinking` when the chat template has `<think>`); then the engine's context and the digest. | Same `Model` and `Capabilities` blocks, plus `Engine`. `--modelfile`, `--parameters`, `--template`, `--system`, `--license` arrive with `s-model-store` (`r-mm-config`). |
+| `kusanagi show MODEL` | From the GGUF header: architecture, parameters (sum of the tensor element counts), context length, embedding length, quantization; capabilities (`completion`, and `thinking` when the chat template has `<think>`); the model file's parameters, system message and license; then the engine's context and the digest. | Same `Model` and `Capabilities` blocks, plus `Engine`. `--modelfile`, `--parameters`, `--template`, `--system`, `--license`: [engine-model-store.md](engine-model-store.md). |
+| `kusanagi create MODEL -f FILE` | Builds MODEL from a Kotoba model file ([engine-model-store.md](engine-model-store.md), `s-model-store`). | `ollama create -f Modelfile`, with an S-form file. |
 
 Errors are printed as `Error: ...` on stderr with exit status 1, as Ollama does. `kusanagi --version` prints
-`kusanagi version is 0.1.0`. Not implemented: `create`, `cp`, `push`, `signin`, `signout`, `launch` (they need the
-model file and the library of `s-model-store`, or an account service the engine does not have).
+`kusanagi version is 0.1.0`. Not implemented: `cp`, `push`, `signin`, `signout`, `launch` (a registry or an account
+service the engine does not have).
 
 ## Where things live
 
@@ -55,7 +56,7 @@ model file and the library of `s-model-store`, or an account service the engine 
 | `$KUSANAGI_HOME` | default `~/.kusanagi` |
 | `$KUSANAGI_MODELS` | default `$KUSANAGI_HOME/models` |
 | `models/blobs/sha256-<hex>` | a model file, named by its SHA-256 |
-| `models/manifests/<name>/<tag>` | line 1 the blob's SHA-256 (so it is the `--digest` file `kusanagi-serve` checks before it reads the model), then `model`, `url`, `size`, `pulled` lines |
+| `models/manifests/<name>/<tag>` | line 1 the blob's SHA-256 (so it is the `--digest` file `kusanagi-serve` checks before it reads the model), then `model`, `size`, `pulled` lines; `url`, `license`, `license-url` for a pulled model; `from`, `config` (the model file blob) for a created one |
 | `run/<port>` | the `kusanagi-serve` the CLI started on that port: `pid`, `model`, `digest`, `started` |
 | `logs/serve-<port>.log` | that server's output |
 
@@ -64,19 +65,14 @@ The CLI signals a process only when `run/<port>` names it and its executable (`p
 127.0.0.1 only; there is no host setting. `$KUSANAGI_PORT` defaults to 18434 (`kusanagi-serve`'s default), and the
 fleet's ports (8788, 18230, 18236, 18237, 18497) are refused.
 
-## The library and the seam for s-model-store
+## The library
 
-The library is a list of entries `name:tag https-url sha256 size`. Today it is the built-in table in
-`engine/src/kusanagi/cli/store.kotoba` (`builtin-library`): `qwen3.5:4b` and `qwen3.5:latest`, both
-`unsloth/Qwen3.5-4B-GGUF` at commit `e87f176479d0855a907a41277aca2f8ee7a09523`, `Qwen3.5-4B-Q4_K_M.gguf`, sha256
-`00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4`, the only model the engine runs. An entry is
-used only when its URL is `https://` and its digest is 64 lowercase hex characters; the download is refused when a
-redirect leaves https.
-
-`$KUSANAGI_LIBRARY` may name a file with more entries in the same format. A built-in name cannot be redefined
-there (the first match wins). Step `s-model-store` replaces `library-text`, the one function every lookup goes
-through, with the digest-pinned library manifest and adds the Kotoba model file (`kusanagi create`, `show
---modelfile`); the store layout, `pull`'s verification and the other commands stay as they are.
+The library is the digest-pinned library manifest `engine/library.kotoba` (Kotoba S-form, embedded in the CLI),
+then the entries of the file `$KUSANAGI_LIBRARY` names, in the same form; a built-in name cannot be redefined
+there. Its entries, their checks against Hugging Face and the model file of `kusanagi create` are in
+[engine-model-store.md](engine-model-store.md) (step `s-model-store`). An entry is used only when its URL and
+license URL are `https://` and its digest is 64 lowercase hex characters; the download is refused when a redirect
+leaves https.
 
 ## Verification
 
@@ -84,7 +80,7 @@ through, with the digest-pinned library manifest and adds the Kotoba model file 
 runs every command of the Amu-built `kusanagi` in a fresh `KUSANAGI_HOME` on loopback port 18444:
 
 1. help, version, unknown commands and flags, `list` and `ps` on an empty store;
-2. `pull` of a digest-pinned public HTTPS file through `$KUSANAGI_LIBRARY`, `list`, `show`, `rm`; a tampered digest
+2. `pull` of a digest-pinned public HTTPS file through `$KUSANAGI_LIBRARY` (S-form entries), `list`, `show`, `rm`; a tampered digest
    and an `http://` entry are refused and leave no blob;
 3. the acceptance, `pull -> run -> rm` on `qwen3.5:4b`: `show` reads the GGUF header; `run` starts
    `kusanagi-serve`, answers, and equals the non-streamed `/v1` reply for the same prompt; `ps` lists it; a second
@@ -98,7 +94,7 @@ node engine/tools/cli-check.mts --amu $AMU --out bench/results/DATE-s-cli [--see
 
 `--seed-blob` clones an already downloaded model file into the fresh store, so `pull` takes its verify-only path.
 `engine/tools/cli-contract.test.mts` runs in CI (job `engine` in `.awai/ci.json`, on gad) without a Mac: it checks
-the commands, messages, loopback-only connect, https and digest pins, refused ports, the store layout and the seam,
+the commands, messages, loopback-only connect, https and digest pins, refused ports, the store layout and the library,
 and that the latest `bench/results/*-s-cli` record passed and matches its SHA256SUMS.
 
 Record: [bench/results/2026-12-16-s-cli](../bench/results/2026-12-16-s-cli/README.md).
