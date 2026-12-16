@@ -1,9 +1,9 @@
-(ns murakumo.serve-main
-  (:require [murakumo.engine.base :as b]
-            [murakumo.engine.model.qwen35 :as q35]
-            [murakumo.engine.srv.buf :as u]
-            [murakumo.engine.srv.tok :as t]
-            [murakumo.engine.srv.serve :as s])
+(ns kusanagi.serve-main
+  (:require [kusanagi.engine.base :as b]
+            [kusanagi.engine.model.qwen35 :as q35]
+            [kusanagi.engine.srv.buf :as u]
+            [kusanagi.engine.srv.tok :as t]
+            [kusanagi.engine.srv.serve :as s])
   (:export [main]))
 
 ;; kusanagi-serve: the engine's OpenAI-compatible server on 127.0.0.1 (E4, docs/engine-serve.md).

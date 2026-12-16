@@ -1,4 +1,4 @@
-(ns murakumo.spatial (:export [main]))
+(ns kusanagi.spatial (:export [main]))
 
 ;; One SDXL-style SpatialTransformer block in f32, composed from the single-kernel
 ;; slices as kernel.c (impl.h) does it:

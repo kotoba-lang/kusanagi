@@ -1,4 +1,4 @@
-(ns murakumo.unet-metal (:export [main]))
+(ns kusanagi.unet-metal (:export [main]))
 
 ;; Stage M, slice 11 (JUN-927, ADR-261106): an SDXL-shaped UNet (ComfyUI's SDXL configuration: model_channels 320, channel_mult (1, 2, 4), two ResBlocks per level,
 ;; transformer depths 0, 2, 10, middle 10, 2,816-wide label embedding, context 77 x 2048) at a latent of @LAT@ x @LAT@, run on the GPU with SYNTHETIC weights to time one UNet call

@@ -13,8 +13,8 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const read = (p: string) => readFileSync(root + p, "utf8");
 const entry = read("engine/serve.kotoba");
-const serve = read("engine/src/murakumo/engine/srv/serve.kotoba");
-const buf = read("engine/src/murakumo/engine/srv/buf.kotoba");
+const serve = read("engine/src/kusanagi/engine/srv/serve.kotoba");
+const buf = read("engine/src/kusanagi/engine/srv/buf.kotoba");
 const doc = read("docs/engine-serve.md");
 
 // Ports the fleet uses on the same hosts (docs/engine-serve.md); the engine's default must be none of them.
@@ -46,6 +46,16 @@ describe("kusanagi-serve contract", () => {
     assert.ok(buf.includes('"kusanagi-serve listening on http://127.0.0.1:"'));
     assert.ok(buf.includes('\\"owned_by\\":\\"kusanagi\\"'));
     assert.match(entry, /usage: kusanagi-serve --model FILE\.gguf --digest FILE\.sha256/);
+    // response ids
+    for (const id of ['"{\\"id\\":\\"chatcmpl-kusanagi-"', '"data: {\\"id\\":\\"chatcmpl-kusanagi-"', '"{\\"id\\":\\"cmpl-kusanagi-"', '"data: {\\"id\\":\\"cmpl-kusanagi-"'])
+      assert.ok(buf.includes(id), `id literal ${id}`);
+  });
+
+  it("has no murakumo name left in the engine (the network keeps that name)", () => {
+    for (const [name, text] of [["engine/serve.kotoba", entry], ["srv/serve.kotoba", serve], ["srv/buf.kotoba", buf]] as const)
+      assert.doesNotMatch(text, /murakumo/i, name);
+    assert.match(entry, /^\(ns kusanagi\.serve-main\b/);
+    assert.match(serve, /^\(ns kusanagi\.engine\.srv\.serve\b/);
   });
 
   it("documents the same build command as the entry", () => {
@@ -61,7 +71,7 @@ describe("kusanagi-serve contract", () => {
   });
 
   it("keeps the generated Unicode table in sync with its generator", (t) => {
-    const header = read("engine/src/murakumo/engine/ucd.kotoba").match(/Unicode (\d+\.\d+)/);
+    const header = read("engine/src/kusanagi/engine/ucd.kotoba").match(/Unicode (\d+\.\d+)/);
     assert.ok(header, "ucd.kotoba names its Unicode version");
     // The table comes from the JavaScript regex property tables, so only a runtime with the same Unicode version
     // can regenerate it byte for byte; others skip instead of reporting a false difference.

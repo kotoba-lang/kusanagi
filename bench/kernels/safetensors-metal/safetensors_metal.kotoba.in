@@ -1,4 +1,4 @@
-(ns murakumo.safetensors-metal (:export [main]))
+(ns kusanagi.safetensors-metal (:export [main]))
 
 ;; I3a, first slice (JUN-927, ADR-261106): read a safetensors file from a Kotoba program on the Metal route
 ;; (amu ADR 0405, profile amu-program-metal, which gives the program libSystem through dyld, so open / pread

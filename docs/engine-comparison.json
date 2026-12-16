@@ -1,5 +1,5 @@
 {
-  "schema": "murakumo.engine-comparison.v1",
+  "schema": "kusanagi.engine-comparison.v1",
   "scores": [
     {
       "engineId": "murakumo-fleet-splash",
@@ -2409,6 +2409,17 @@
     }
   ],
   "facts": [
+    {
+      "factId": "f-kusanagi-serve-check",
+      "category": "live",
+      "subject": "kusanagi-serve after the rename to kusanagi names",
+      "docsClaim": "docs/engine-serve.md: response ids chatcmpl-kusanagi-N / cmpl-kusanagi-N, namespace kusanagi.engine.*",
+      "observedValue": "Full serve-check passed before and after the rename on an M1 Max (loaded host): 7/7 cases equal the engine's greedy oracle, streamed equals non-streamed, prompt ids equal llama.cpp 0.7.0's, ids carry the kusanagi prefix after; tokens identical before and after. SHA256SUMS sha256 b799a53c239e269e2ecc8efdd457a5f222509dd19e9d887c0a2733c8a3359e55.",
+      "status": "observed",
+      "evidenceKind": "live-probe",
+      "evidenceRef": "kotoba-lang/kusanagi:bench/results/2026-12-16-serve-check/README.md",
+      "observedAt": "2026-12-16T09:58:27Z"
+    },
     {
       "factId": "f-live-path",
       "category": "live",

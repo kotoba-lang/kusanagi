@@ -1,4 +1,4 @@
-(ns murakumo.sampler-metal (:export [main]))
+(ns kusanagi.sampler-metal (:export [main]))
 
 ;; Stage M, slice 14 (JUN-927, ADR-261106): the sampling loop of an SDXL render on the Apple GPU, reached from
 ;; Amu selfhost through dyld (amu ADR 0405, profile amu-program-metal). What it contains, and what it does not:

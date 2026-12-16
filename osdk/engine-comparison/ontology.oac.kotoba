@@ -3,13 +3,13 @@
 ; Executable SSOT: schema.mts (properties) + data.mts (objects) + functions.mts (scores, tables).
 ; osdk.test.mts checks that every class and required property here matches schema.mts.
 
-(ontology lang.kotoba.murakumo.enginecomparison.ontology
+(ontology lang.kotoba.kusanagi.enginecomparison.ontology
   (:version 1)
   (:schema-version "kotoba/oac/v1")
   (:status :active-companion)
   (:as-of "2026-12-16")
-  (:authority "kotoba-lang/murakumo")
-  (:iri-base "https://kotoba-lang.github.io/murakumo/ns/engine-comparison#")
+  (:authority "kotoba-lang/kusanagi")
+  (:iri-base "https://kotoba-lang.github.io/kusanagi/ns/engine-comparison#")
 
   (class :engine-comparison/InferenceEngine
     (:extends [:kotoba/Resource])

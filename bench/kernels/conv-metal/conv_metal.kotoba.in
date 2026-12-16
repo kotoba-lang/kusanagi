@@ -1,4 +1,4 @@
-(ns murakumo.conv-metal (:export [main]))
+(ns kusanagi.conv-metal (:export [main]))
 
 ;; Stage M, slice 2 (JUN-927, ADR-261106): a 3 x 3 convolution (stride 1, padding 1,
 ;; NCHW, batch 1, no bias) as an implicit GEMM on the Apple GPU's matrix units,

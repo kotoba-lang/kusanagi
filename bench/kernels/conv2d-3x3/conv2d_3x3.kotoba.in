@@ -1,4 +1,4 @@
-(ns murakumo.conv2d-3x3 (:export [main]))
+(ns kusanagi.conv2d-3x3 (:export [main]))
 
 ;; 3x3 convolution, stride 1, zero padding 1, NCHW, batch 1, with bias, f32:
 ;; the workhorse of an SDXL UNet and VAE. Shape from run.sh (@CI@ in, @CO@ out

@@ -1,5 +1,5 @@
-(ns murakumo.engine.profile
-  (:require [murakumo.engine.base :as b]))
+(ns kusanagi.engine.profile
+  (:require [kusanagi.engine.base :as b]))
 
 ;; Model profiles (docs/engine-profiles.md): built from the GGUF at load time, refused outside the envelope the
 ;; kernels support. A profile is a vector: 24 slots per layer, then globals.

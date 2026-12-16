@@ -1,4 +1,4 @@
-(ns murakumo.engine.base)
+(ns kusanagi.engine.base)
 
 ;; Host base of the engine library (docs/engine-profiles.md): the boot-function wrappers (memory, C calls, dlsym,
 ;; Objective-C messages, stderr), the SHA-256 of the model file checked against the pinned digest before any other

@@ -6,7 +6,7 @@ One directory per run under `results/`, with its raw files, a `summary.json`
 from `summarize.py` and a README that names the host, its load, the engines'
 versions and argv. Method: [docs/benchmarks.md](../docs/benchmarks.md).
 
-| Run | Mac | Model | Best result (engine) | murakumo |
+| Run | Mac | Model | Best result (engine) | kusanagi (called murakumo before 2026-12-16) |
 | --- | --- | --- | --- | --- |
 | [2026-11-03-m1max](results/2026-11-03-m1max/README.md) | M1 Max, 32 GB, macOS 26.4 (loaded host) | Qwen2.5-0.5B-Instruct Q8_0 / MLX 8-bit | 249.4 tok/s (MLX) | Kotoba Q8_0 kernel via Amu selfhost Mac CLI: 2.472 ms, kernel bound 3.6 tok/s; no token route |
 | [2026-11-13-m1max](results/2026-11-13-m1max/README.md) | M1 Max, 32 GB, macOS 26.4 (loaded host) | Qwen2.5-0.5B-Instruct Q8_0 / MLX 8-bit | 250.8 tok/s (MLX) | not in this round |
@@ -24,6 +24,8 @@ versions and argv. Method: [docs/benchmarks.md](../docs/benchmarks.md).
 | [2026-11-17-qwen35-tree](results/2026-11-17-qwen35-tree/README.md) | same | Qwen3.5-4B Q4_K_M + DFlash drafter | — (build comparison only) | two-branch tree verify (not merged): lossless but no faster than a chain with blocks of 4 (16.1–16.4 ms/token on the chat prompt) |
 | [2026-11-17-qwen35-adapt](results/2026-11-17-qwen35-adapt/README.md) | same | Qwen3.5-4B Q4_K_M + DFlash drafter | — (build comparison only) | adaptive block 4/8 (not merged): no better than fixed blocks of 8 (11.4–12.9 ms/token with a think block) |
 | [2026-11-17-qwen35-mvs](results/2026-11-17-qwen35-mvs/README.md) | same | Qwen3.5-4B Q4_K_M | — (build comparison only) | small-batch matvec with weights in registers (not merged): 8-token pass 40.6–66.2 ms against 25.6 for `mm8` |
+| [2026-12-16-e4-serve](results/2026-12-16-e4-serve/README.md) | same | Qwen3.5-4B Q4_K_M | — (serve check, loaded host) | kusanagi-serve `/v1`: 7/7 cases equal the engine's greedy oracle, prompt ids equal llama.cpp's |
+| [2026-12-16-serve-check](results/2026-12-16-serve-check/README.md) | same | Qwen3.5-4B Q4_K_M | — (serve check, loaded host) | the E4 check before and after the kusanagi rename: token-identical, ids `chatcmpl-kusanagi-N` |
 
 | Tool | Does |
 | --- | --- |

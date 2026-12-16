@@ -1,5 +1,5 @@
 {
-  "schema": "murakumo.positioning-gap.v1",
+  "schema": "kusanagi.positioning-gap.v1",
   "gap": {
     "overallFitPct": 28.1,
     "observedOnlyFitPct": 28.9,
@@ -776,7 +776,7 @@
       "yamata": 5
     },
     "planByReversibility": {
-      "reversible": 8,
+      "reversible": 10,
       "reversible-with-cost": 2,
       "irreversible": 0
     },
@@ -789,10 +789,14 @@
       "rp-pointers",
       "rp-readmes",
       "rp-refs",
+      "rp-rename-ids",
       "rp-router-yamata",
+      "rp-router-names",
       "rp-verify-live"
     ],
-    "runnableNow": [],
+    "runnableNow": [
+      "rp-router-names"
+    ],
     "ownerGated": []
   },
   "asOf": "2026-12-16T08:43:00Z",
@@ -1273,12 +1277,30 @@
       "observedAt": "2026-12-16T08:43:00Z"
     },
     {
-      "factId": "f-engine-src",
-      "subject": "Engine sources",
-      "observedValue": "engine/src/murakumo/engine/ is 17 .kotoba files (base, metal, profile, ucd, kernels/{attn,head,norm,quant,dflash,deltanet}, model/qwen35, srv/{buf,json,tok,chat,serve}); kernels on the path are hand-written MSL until E7.",
+      "factId": "f-engine-renamed",
+      "subject": "Engine identifiers",
+      "observedValue": "The engine's own names say kusanagi: response ids chatcmpl-kusanagi-N (/v1/chat/completions) and cmpl-kusanagi-N (/v1/completions), Kotoba namespaces kusanagi.engine.* and kusanagi.serve-main (sources at engine/src/kusanagi/engine/), bench harness namespaces kusanagi.*, and the two ontologies lang.kotoba.kusanagi.{positioninggap,enginecomparison}.ontology (authority kotoba-lang/kusanagi). The built kusanagi-serve holds no 'murakumo' bytes. A git grep of main in kotoba-lang/murakumo, network-awai/app-itonami-yamata (incl. orca-gateway), cloud-murakumo, cloud-murakumo-{api,app,site,cli,installer,ipfs-gateway,market-intel,market-analyst} and app-murakumo found no code that parses the old id prefix or imports the old namespace, so no dual-name window was kept.",
       "status": "observed",
       "evidenceKind": "repo-history",
-      "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/engine/src/murakumo/engine/ ; https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/docs/engine-plan.md (E7)",
+      "evidenceRef": "kotoba-lang/kusanagi:engine/tools/serve-contract.test.mts ; kotoba-lang/kusanagi:bench/results/2026-12-16-serve-check/README.md",
+      "observedAt": "2026-12-16T08:43:00Z"
+    },
+    {
+      "factId": "f-engine-serve-check",
+      "subject": "Engine serve-check after the rename",
+      "observedValue": "After the rename (engine sources kusanagi.engine.*, amu 017ed41f, the pinned Qwen3.5-4B Q4_K_M) the full serve-check passed: on the 7 cases streamed and not streamed the tokens equal the engine's greedy oracle, every stream equals its non-streamed answer, the prompt ids equal llama.cpp's, and every response id is chatcmpl-kusanagi-N or cmpl-kusanagi-N; prompt ids, tokens and replies are identical to the run before the rename.",
+      "status": "observed",
+      "evidenceKind": "live-probe",
+      "evidenceRef": "kotoba-lang/kusanagi:bench/results/2026-12-16-serve-check/README.md (SHA256SUMS sha256 b799a53c239e269e2ecc8efdd457a5f222509dd19e9d887c0a2733c8a3359e55)",
+      "observedAt": "2026-12-16T08:43:00Z"
+    },
+    {
+      "factId": "f-engine-src",
+      "subject": "Engine sources",
+      "observedValue": "engine/src/kusanagi/engine/ (namespace kusanagi.engine.*, renamed from murakumo.engine.* on 2026-12-16, f-engine-renamed) is 17 .kotoba files (base, metal, profile, ucd, kernels/{attn,head,norm,quant,dflash,deltanet}, model/qwen35, srv/{buf,json,tok,chat,serve}); kernels on the path are hand-written MSL until E7.",
+      "status": "observed",
+      "evidenceKind": "repo-history",
+      "evidenceRef": "kotoba-lang/kusanagi:engine/src/kusanagi/engine/ (was https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/engine/src/murakumo/engine/) ; https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/docs/engine-plan.md (E7)",
       "observedAt": "2026-12-16T08:43:00Z"
     },
     {
@@ -2983,8 +3005,24 @@
       "evidenceRef": "git grep of main on 2026-12-16: no reference to the moved paths in network-awai/cloud-murakumo, cloud-murakumo-api, app-murakumo, awai-os or app-itonami-yamata; the remaining ones are inside kotoba-lang/murakumo (README, experiments/ced_moe, docs/assets/brand, one ADR link) and were retargeted by murakumo#737; AWAI-4491 updated and closed"
     },
     {
-      "planStepId": "rp-router-yamata",
+      "planStepId": "rp-rename-ids",
       "ordinal": 9,
+      "title": "Rename the engine's identifiers: id prefix chatcmpl-/cmpl-kusanagi, namespace kusanagi.engine.*, bench harness namespaces, ontology ids",
+      "repo": "kotoba-lang/kusanagi",
+      "action": "rename",
+      "dependsOn": [
+        "rp-move-engine"
+      ],
+      "reversibility": "reversible",
+      "rollback": "git revert of the rename PR (no consumer parses the old names, f-engine-renamed)",
+      "gate": "rp-move-engine merged; no consumer of the old names in owned repositories",
+      "requiresOwner": false,
+      "status": "done",
+      "evidenceRef": "f-engine-renamed ; f-engine-serve-check"
+    },
+    {
+      "planStepId": "rp-router-yamata",
+      "ordinal": 10,
       "title": "Move tools/fleet-router to network-awai/app-itonami-yamata (item 1183, not this task)",
       "repo": "network-awai/app-itonami-yamata",
       "action": "move-with-history",
@@ -2999,8 +3037,24 @@
       "evidenceRef": "network-awai/app-itonami-yamata (kotoba-lang/murakumo#732)"
     },
     {
+      "planStepId": "rp-router-names",
+      "ordinal": 11,
+      "title": "Give the router-only network names yamata names (x-murakumo-route, -route-prefer, -prefix-key, -prefix-affinity, -attempts headers; MURAKUMO_ROUTER_*, MURAKUMO_MAX_*, MURAKUMO_LONG_BODY_BYTES, MURAKUMO_UPSTREAM_TIMEOUT_MS, MURAKUMO_MCP_*, MURAKUMO_QWEN4_* envs; cloud.murakumo.inference.router and cloud.murakumo.qwen4-mcp-http LaunchAgents), with a dual-name window",
+      "repo": "network-awai/app-itonami-yamata",
+      "action": "rename",
+      "dependsOn": [
+        "rp-router-yamata"
+      ],
+      "reversibility": "reversible",
+      "rollback": "keep reading the murakumo names during the window; git revert per repository",
+      "gate": "the yamata owner's plan for the live router (the dan-lan router and :18236 gateway are live; rp-verify-live after each step)",
+      "requiresOwner": false,
+      "status": "not-started",
+      "evidenceRef": "d-network-names"
+    },
+    {
       "planStepId": "rp-verify-live",
-      "ordinal": 10,
+      "ordinal": 12,
       "title": "Verify the dan-lan router and the :18236 Orca gateway still answer after each step",
       "repo": "dan-lan, 21mbp",
       "action": "verify-live",
@@ -3110,6 +3164,23 @@
         "f-engine-src"
       ],
       "reason": "Zero new .sh/.mjs is enforced from the first commit; the legacy set is visible, counted and only allowed to go down (r-ops-policy).",
+      "evidenceStatus": "observed",
+      "status": "accepted",
+      "decidedAt": "2026-12-16T08:43:00Z"
+    },
+    {
+      "decisionId": "d-network-names",
+      "subject": "Which murakumo names stay after the engine took the name kusanagi",
+      "chosen": "Names that mean the murakumo network stay murakumo: x-murakumo-* headers of the gateway and fleet (x-murakumo-node, -job-id, -tier, -hardware-class, -sub, -owner-payout, -kekkai-gate, -input-tokens, -ttft-budget-ms, -cold-wait-ms, -caller-stream, -route-head, -affinity, -head, -required-context, -queue-ms), MURAKUMO_* fleet and node envs, com.murakumo.* and cloud.murakumo.{bootstrap,route,node} LaunchAgents, murakumo.cloud hosts, the murakumo.engine-comparison.probe.v1 and murakumo.kernel-bench.q8_0-matvec.v1 schemas of recorded raw data, and every record written before the split. Router-only names in yamata move to yamata names later (rp-router-names).",
+      "alternatives": [
+        "Rename every murakumo string (would rename the network and break live headers, envs and LaunchAgents)",
+        "Rename the router names now (the router is live on dan-lan; its owner moves them with a dual-name window)"
+      ],
+      "evidence": [
+        "f-engine-renamed",
+        "git grep of network-awai/app-itonami-yamata and kotoba-lang/murakumo main, 2026-12-16"
+      ],
+      "reason": "Owner naming 2026-12-16: kusanagi = engine, murakumo = network, yamata = router. Only the engine's own identifiers were the engine's.",
       "evidenceStatus": "observed",
       "status": "accepted",
       "decidedAt": "2026-12-16T08:43:00Z"

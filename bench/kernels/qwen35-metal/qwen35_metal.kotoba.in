@@ -1,5 +1,5 @@
-(ns murakumo.qwen35-metal
-  (:require [murakumo.engine.model.qwen35 :as q35])
+(ns kusanagi.qwen35-metal
+  (:require [kusanagi.engine.model.qwen35 :as q35])
   (:export [main]))
 
 ;; AWAI-2938: Qwen3.5-4B greedy decode on the Apple GPU through the engine library (engine/src, docs/engine-profiles.md),

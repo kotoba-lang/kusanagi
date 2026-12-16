@@ -1,4 +1,4 @@
-(ns murakumo.resblock (:export [main]))
+(ns kusanagi.resblock (:export [main]))
 
 ;; An SDXL-style ResBlock in f32 composed from the single-kernel slices, as
 ;; kernel.c (impl.h) does it:

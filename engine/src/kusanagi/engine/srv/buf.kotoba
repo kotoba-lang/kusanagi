@@ -1,5 +1,5 @@
-(ns murakumo.engine.srv.buf
-  (:require [murakumo.engine.base :as b]))
+(ns kusanagi.engine.srv.buf
+  (:require [kusanagi.engine.base :as b]))
 
 ;; Memory, buffers and literal text of the engine's HTTP server (E4, docs/engine-serve.md).
 ;; Nothing here allocates after startup. Amu's vector heap is never reclaimed, and a string literal allocates each
@@ -81,7 +81,7 @@
 ;; the codepoints of a text segment and their byte offsets (vector handles)
 (defn k-cp [] :i64 53)
 (defn k-bo [] :i64 54)
-;; the Unicode class ranges (vector handle, murakumo.engine.ucd)
+;; the Unicode class ranges (vector handle, kusanagi.engine.ucd)
 (defn k-ucd [] :i64 55)
 ;; the streamed field of the current chunk (0 reasoning, 1 content) and whether the chunk has started
 (defn k-cfield [] :i64 56)
@@ -185,7 +185,7 @@
     (= k 60) "{\"id\":\""
     (= k 61) ",\"owned_by\":\"kusanagi\"}"
     (= k 62) "{\"status\":\"ok\"}"
-    (= k 63) "{\"id\":\"chatcmpl-murakumo-"
+    (= k 63) "{\"id\":\"chatcmpl-kusanagi-"
     (= k 64) "\",\"object\":\"chat.completion\",\"created\":"
     (= k 65) ",\"model\":\""
     (= k 66) "\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\""
@@ -200,7 +200,7 @@
     (= k 75) ",\"predicted_ms\":"
     (= k 76) ",\"ttft_ms\":"
     (= k 77) "}}"
-    (= k 78) "data: {\"id\":\"chatcmpl-murakumo-"
+    (= k 78) "data: {\"id\":\"chatcmpl-kusanagi-"
     (= k 79) "\",\"object\":\"chat.completion.chunk\",\"created\":"
     (= k 80) "\",\"choices\":[{\"index\":0,\"delta\":{"
     (= k 81) "\"role\":\"assistant\",\"content\":\""
@@ -244,13 +244,13 @@
     (= k 119) " prompt-ids"
     (= k 120) "/v1/completions"
     (= k 121) "prompt"
-    (= k 122) "data: {\"id\":\"cmpl-murakumo-"
+    (= k 122) "data: {\"id\":\"cmpl-kusanagi-"
     (= k 123) "\",\"object\":\"text_completion\",\"created\":"
     (= k 124) "\",\"choices\":[{\"index\":0,"
     (= k 125) "\"text\":\""
     (= k 126) "\",\"logprobs\":null,\"finish_reason\":null}]}\n\n"
     (= k 127) "\"text\":\"\",\"logprobs\":null,\"finish_reason\":\""
-    (= k 128) "{\"id\":\"cmpl-murakumo-"
+    (= k 128) "{\"id\":\"cmpl-kusanagi-"
     (= k 129) "\",\"logprobs\":null,\"finish_reason\":\""
     (= k 130) "prompt must be a string"
     (= k 131) "\"}],\"usage\":{\"prompt_tokens\":"

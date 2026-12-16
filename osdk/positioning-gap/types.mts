@@ -162,7 +162,7 @@ export interface MigrationStep {
 }
 
 export type Reversibility = "reversible" | "reversible-with-cost" | "irreversible";
-export type RepoPlanAction = "decide" | "create-repo" | "move-with-history" | "pointer" | "register-ci" | "readme" | "retarget-refs" | "verify-live" | "tracking";
+export type RepoPlanAction = "decide" | "create-repo" | "move-with-history" | "pointer" | "register-ci" | "readme" | "retarget-refs" | "verify-live" | "tracking" | "rename";
 
 /** One step of the repository split, with how to undo it. */
 export interface RepoPlanStep {

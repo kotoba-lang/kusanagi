@@ -1,4 +1,4 @@
-(ns murakumo.sha256-metal (:export [main]))
+(ns kusanagi.sha256-metal (:export [main]))
 
 ;; SHA-256 (FIPS 180-4) of a file, in Kotoba, on the Metal route (amu ADR 0405, profile amu-program-metal, which
 ;; gives the program libSystem through dyld, so open / pread are ordinary C calls). The file is @PATH@. It is read

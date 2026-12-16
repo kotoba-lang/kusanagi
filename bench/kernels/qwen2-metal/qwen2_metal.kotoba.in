@@ -1,4 +1,4 @@
-(ns murakumo.qwen2-metal (:export [main]))
+(ns kusanagi.qwen2-metal (:export [main]))
 
 ;; E1 (AWAI-2851, engine-plan): Qwen2.5-0.5B Q8_0 greedy decode on the Apple GPU from a Kotoba program built by
 ;; `bin/amu compile --runtime-profile amu-program-metal` (amu ADR 0405). The program checks the GGUF file's SHA-256

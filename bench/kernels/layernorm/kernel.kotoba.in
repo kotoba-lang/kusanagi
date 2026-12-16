@@ -1,4 +1,4 @@
-(ns murakumo.layernorm (:export [main]))
+(ns kusanagi.layernorm (:export [main]))
 
 ;; LayerNorm over the last axis with affine, f32: the norm in every transformer
 ;; block of a SpatialTransformer. x is [@R@, @N@]. Per row: mean, biased

@@ -459,5 +459,5 @@ export function renderMarkdown(data: PositioningData): string {
 }
 
 export function renderJson(data: PositioningData): string {
-  return `${JSON.stringify({ schema: "murakumo.positioning-gap.v1", gap: computeGap(data), split: splitSummary(data), ...data }, null, 2)}\n`;
+  return `${JSON.stringify({ schema: "kusanagi.positioning-gap.v1", gap: computeGap(data), split: splitSummary(data), ...data }, null, 2)}\n`;
 }

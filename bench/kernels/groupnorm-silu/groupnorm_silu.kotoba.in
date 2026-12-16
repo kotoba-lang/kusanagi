@@ -1,4 +1,4 @@
-(ns murakumo.groupnorm-silu (:export [main]))
+(ns kusanagi.groupnorm-silu (:export [main]))
 
 ;; GroupNorm (affine) followed by SiLU on one [C, HW] f32 tensor: the op that
 ;; opens every SDXL UNet and VAE ResBlock. Shape and group count come from

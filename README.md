@@ -41,7 +41,7 @@ The server binds `127.0.0.1` only. It serves `GET /v1/models`, `POST /v1/chat/co
 
 | Path | What |
 | --- | --- |
-| [`engine/`](engine/) | The engine: Kotoba sources (`engine/src/murakumo/engine/`, namespace kept from before the split), the server entry `engine/serve.kotoba`, and test tools |
+| [`engine/`](engine/) | The engine: Kotoba sources (`engine/src/kusanagi/engine/`, namespace `kusanagi.engine.*`), the server entry `engine/serve.kotoba`, and test tools |
 | [`bench/`](bench/) | Benchmark runs (`results/`), published records with raw data and sha256 (`published/`), oracles, and the hand-written MSL kernels the engine still loads until E7 (`kernels/`) |
 | [`osdk/`](osdk/) | Ontologies: the [target positioning and its gap](docs/positioning-gap.md) and the [engine comparison](docs/engine-comparison.md). The docs are generated from them |
 | [`docs/`](docs/) | [The plan](docs/engine-plan.md), [engine profiles](docs/engine-profiles.md), [the server](docs/engine-serve.md), [how we measure](docs/benchmarks.md), [the roadmap](docs/inference-roadmap.md) |

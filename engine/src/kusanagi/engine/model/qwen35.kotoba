@@ -1,8 +1,8 @@
-(ns murakumo.engine.model.qwen35
-  (:require [murakumo.engine.base :as b]
-            [murakumo.engine.metal :as m]
-            [murakumo.engine.kernels :as k]
-            [murakumo.engine.profile :as pr]))
+(ns kusanagi.engine.model.qwen35
+  (:require [kusanagi.engine.base :as b]
+            [kusanagi.engine.metal :as m]
+            [kusanagi.engine.kernels :as k]
+            [kusanagi.engine.profile :as pr]))
 
 ;; Qwen3.5 (qwen35) on the Metal route, decode one token per command buffer (AWAI-2938 slice 2/3): the step encoder
 ;; walks the profile's layers and picks each matvec's kernel from that tensor's dtype (docs/engine-profiles.md).
@@ -278,7 +278,7 @@
         t (loop [i 0 acc " h"] (if (= i 6) acc (recur (+ i 1) (string-concat acc (string-concat " " (string-from-i64 (bit-and (b/peek f (+ ac (* 4 (+ (oH) i)))) 4294967295)))))))]
     (b/wr-text f R (string-concat s (string-concat t "\n")))))
 
-;; the pipelines in kernel-id order (murakumo.engine.kernels)
+;; the pipelines in kernel-id order (kusanagi.engine.kernels)
 (defn pipelines [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 dev :i64 lib :i64 errp :i64] :vector-i64
   (vector-i64 (m/pipeline f R dev lib errp "mv_q8_0") (m/pipeline f R dev lib errp "mvk_q4_k")
               (m/pipeline f R dev lib errp "mvk_q5_k") (m/pipeline f R dev lib errp "mv_q6_k")
