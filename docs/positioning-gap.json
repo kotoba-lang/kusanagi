@@ -393,7 +393,6 @@
         "critical": false,
         "evidenceStatus": "observed",
         "blockingStepIds": [
-          "amu-wasm-float",
           "amu-wgsl",
           "s-wasm-browser"
         ],
@@ -413,7 +412,7 @@
           "amu-wasm-wasi",
           "s-wasm-wasi"
         ],
-        "earliestMetDay": 14
+        "earliestMetDay": 11
       },
       {
         "requirementId": "r-wasm-webview",
@@ -543,7 +542,7 @@
         "s-cuda"
       ],
       "lengthDays": 35,
-      "remainingEffortDays": 187,
+      "remainingEffortDays": 184,
       "schedule": [
         {
           "stepId": "s-record",
@@ -604,18 +603,18 @@
         {
           "stepId": "amu-wasm-float",
           "earliestStart": 0,
-          "earliestFinish": 3,
-          "slack": 19,
+          "earliestFinish": 0,
+          "slack": 22,
           "critical": false,
           "drivenBy": null
         },
         {
           "stepId": "amu-wasm-wasi",
-          "earliestStart": 3,
-          "earliestFinish": 9,
-          "slack": 21,
+          "earliestStart": 0,
+          "earliestFinish": 6,
+          "slack": 24,
           "critical": false,
-          "drivenBy": "amu-wasm-float"
+          "drivenBy": null
         },
         {
           "stepId": "amu-android",
@@ -779,9 +778,9 @@
         },
         {
           "stepId": "s-wasm-wasi",
-          "earliestStart": 9,
-          "earliestFinish": 14,
-          "slack": 21,
+          "earliestStart": 6,
+          "earliestFinish": 11,
+          "slack": 24,
           "critical": false,
           "drivenBy": "amu-wasm-wasi"
         },
@@ -1678,10 +1677,19 @@
     {
       "factId": "f-amu-wasm-float",
       "subject": "Amu Wasm floating point",
-      "observedValue": "Both Amu wasm32 emitters refuse floating-point SIR (seed/81 xw-check-float and the standalone check): a program whose first float operation is i64-to-f32-rounded is refused by `bin/amu compile X --target wasm32` with E7101 detail 8 (the SIR unary op) and by the full compiler's `--target wasm32-browser` with E7101 detail 36 (UOP-I64-TO-F32). The engine's arithmetic is f32 and f64, so no engine path reaches Wasm until Amu lowers BOP/CC/UOP float SIR to Wasm f32/f64 instructions (observed 2026-12-16 with bin/amu and seed/bootstrap/aarch64-macos/amu-full-root.macho at amu 658080844).",
+      "observedValue": "Since amu 8f8ccef3a (kotoba-lang/amu#1943, ADR 0413) both wasm32 emitters (seed/81: --target wasm32 and --target wasm32-browser) lower floating-point SIR to Wasm f32/f64 instructions; f64/f32 -> i64 traps outside [-2^63, 2^63) as on aarch64 (JUN-846). scripts/seed/wasm32-float.test.mts gives the native result for every float op over an edge-value grid, 55/55 on aarch64-macos (wasmtime) and on x86_64-linux gad (Node WebAssembly), in Amu's .awai/ci.json job wasm32. Before it both emitters refused float SIR with E7101.",
       "status": "observed",
       "evidenceKind": "repo-history",
-      "evidenceRef": "https://github.com/kotoba-lang/amu/blob/658080844/seed/81-wasm32.kotoba",
+      "evidenceRef": "https://github.com/kotoba-lang/amu/blob/8f8ccef3a/docs/adr/0413-wasm32-lowers-floating-point-sir.md ; https://github.com/kotoba-lang/amu/pull/1943",
+      "observedAt": "2026-12-16T12:20:00Z"
+    },
+    {
+      "factId": "f-amu-x86-f2i-saturates",
+      "subject": "Amu x86_64-linux f64 -> i64",
+      "observedValue": "The x86_64-linux static route (seed/70) saturates f64-to-i64-truncating (NaN gives 0, out-of-range values INT64_MIN / INT64_MAX), while aarch64 and the wasm32 routes trap there (JUN-846) and x86_64-linux traps for f32-to-i64-truncating. The engine's CPU path on x86_64-linux therefore differs from aarch64 and Wasm on out-of-range conversions (observed 2026-12-16 on gad with bin/x86_64-linux/amu at amu 8f8ccef3a).",
+      "status": "observed",
+      "evidenceKind": "repo-history",
+      "evidenceRef": "https://github.com/kotoba-lang/amu/pull/1943",
       "observedAt": "2026-12-16T12:20:00Z"
     },
     {
@@ -2025,11 +2033,10 @@
         "f-amu-wasm-project"
       ],
       "blockingStepIds": [
-        "amu-wasm-float",
         "amu-wgsl",
         "s-wasm-browser"
       ],
-      "note": "Amu emits browser Wasm, but without floating point; WGSL covers one kernel family."
+      "note": "Amu emits browser Wasm with floating point (ADR 0413); WGSL covers one kernel family, and the engine's modules need one bundled source (E7107)."
     },
     {
       "assessmentId": "gap:r-wasm-wasi",
@@ -2712,7 +2719,7 @@
       "dependsOn": [],
       "effortDays": 3,
       "effortStatus": "hypothesis",
-      "status": "not-started",
+      "status": "done",
       "requiresOwner": false,
       "acceptance": "f32 and f64 programs compiled with --target wasm32 and --target wasm32-browser give the same results under wasmtime as the native build (f-amu-wasm-float closed)."
     },
