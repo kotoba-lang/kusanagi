@@ -12,6 +12,10 @@
         {
           "id": "policy-unit",
           "run": "node --test scripts/ci/policy.test.mts"
+        },
+        {
+          "id": "import-unit",
+          "run": "node --test scripts/import-from-murakumo.test.mts"
         }
       ]
     }
