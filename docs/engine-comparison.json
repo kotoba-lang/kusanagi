@@ -2077,7 +2077,7 @@
       "productId": "kusanagi",
       "name": "Kotoba Metal engine (Amu selfhost)",
       "languageRuntime": "Kotoba compiled by Amu selfhost (bin/amu), hand-written MSL kernels",
-      "repoPath": "kotoba-lang/murakumo:engine/ + bench/kernels/",
+      "repoPath": "kotoba-lang/kusanagi:engine/ + bench/kernels/ (kotoba-lang/murakumo until 2026-12-16, moved with history)",
       "firstCommit": "32e2c52c",
       "firstCommitAt": "2026-11-03T00:00:00Z",
       "lastCommit": "ab32b3f6",

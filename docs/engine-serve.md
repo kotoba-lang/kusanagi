@@ -7,9 +7,10 @@ JSON reader, tokenizer and chat template are part of that same program. No Node,
 third-party engine is on the serving path (KOTOBA-262): the process is the Amu-built Mach-O alone, linked only to
 `/usr/lib/libSystem.B.dylib`, and it reaches sockets through `dlsym` the same way it reaches Metal (amu ADR 0405).
 
-The engine is being renamed **kusanagi** (owner decision, 2026-12-16; the network keeps the name murakumo). The new
-user-facing names use it: the binary `kusanagi-serve`, its banner and `owned_by` in `/v1/models`. The sources stay
-in `engine/` of this repository until the split moves them to `kotoba-lang/kusanagi`.
+The engine is named **kusanagi** (owner decision, 2026-12-16; the network keeps the name murakumo). The user-facing
+names use it: the binary `kusanagi-serve`, its banner and `owned_by` in `/v1/models`. The sources moved from
+kotoba-lang/murakumo to `engine/` of this repository with their history on 2026-12-16; the Kotoba namespace
+`murakumo.engine.*` is unchanged.
 
 ## Build and run
 

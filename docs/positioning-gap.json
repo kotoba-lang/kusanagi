@@ -793,11 +793,13 @@
       "rp-verify-live"
     ],
     "runnableNow": [
-      "rp-readmes"
+      "rp-pointers",
+      "rp-readmes",
+      "rp-refs"
     ],
     "ownerGated": []
   },
-  "asOf": "2026-12-16T06:40:00Z",
+  "asOf": "2026-12-16T08:45:00Z",
   "positioning": [
     {
       "positioningId": "kusanagi-2026-12",
@@ -806,7 +808,7 @@
       "referenceProduct": "Ollama",
       "referenceVersion": "v0.40.22 (2026-12-05)",
       "ownerDirectiveRef": "owner direction 2026-12-16 (codex:murakumo-positioning-gap, item 1175): 'murakumo のポジショニングを改めて整理して, 基本的には 推論 engine, ollama に近い立場で, kotoba, amu selfhost が望ましい, また実行環境が amu 対応 hw に加えて amu 経由からの wasm も対応'; renamed to kusanagi by owner decision 2026-12-16 (codex:murakumo-kusanagi-split, item 1185, final): split Murakumo into three named parts after 天叢雲剣 / 草薙剣 / 八岐大蛇 — kusanagi = the inference engine, murakumo = the network, yamata = the router",
-      "decidedAt": "2026-12-16T06:40:00Z",
+      "decidedAt": "2026-12-16T08:45:00Z",
       "fleetPlacement": "The fleet is not part of kusanagi. The network (murakumo: murakumo.cloud, api.murakumo.cloud /v1, fleet control plane, node CLI and enrollment, fleet ontology) stays in kotoba-lang/murakumo, network-awai/cloud-murakumo and network-awai/app-murakumo; the router (yamata: fleet router, dan-lan supervisor, backend profiles) moves to network-awai/app-itonami-yamata. Fleet nodes run kusanagi as one backend among others; kusanagi never depends on murakumo or yamata.",
       "fleetPlacementStatus": "accepted"
     }
@@ -1143,7 +1145,7 @@
       "name": "CLI pull / run / serve / ls / ps / rm / stop / create",
       "behavior": "One binary: `ollama pull gemma4`, `ollama run gemma4`, `ollama serve`, `ollama ls`, `ollama ps`, `ollama rm`, `ollama stop`, `ollama create -f Modelfile`.",
       "docRef": "https://github.com/ollama/ollama/blob/v0.40.22/docs/cli.mdx",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "status": "observed"
     },
     {
@@ -1152,7 +1154,7 @@
       "name": "Modelfile",
       "behavior": "Declarative model config: FROM (model, GGUF file or Safetensors dir), PARAMETER, TEMPLATE, SYSTEM, ADAPTER, LICENSE, MESSAGE.",
       "docRef": "https://github.com/ollama/ollama/blob/v0.40.22/docs/modelfile.mdx",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "status": "observed"
     },
     {
@@ -1161,7 +1163,7 @@
       "name": "Model library",
       "behavior": "Models are pulled by name:tag from the ollama.com library and pushed back with `ollama push`; digests identify layers.",
       "docRef": "https://github.com/ollama/ollama/blob/v0.40.22/docs/api.md#pull-a-model",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "status": "observed"
     },
     {
@@ -1170,7 +1172,7 @@
       "name": "Native /api",
       "behavior": "/api/generate, /api/chat, /api/embed, /api/tags, /api/show, /api/pull, /api/push, /api/create, /api/copy, /api/delete, /api/ps, /api/version on localhost:11434, streaming NDJSON.",
       "docRef": "https://github.com/ollama/ollama/blob/v0.40.22/docs/api.md",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "status": "observed"
     },
     {
@@ -1179,7 +1181,7 @@
       "name": "OpenAI-compatible /v1",
       "behavior": "/v1/chat/completions, /v1/completions, /v1/models, /v1/embeddings and /v1/responses on the same local server.",
       "docRef": "https://github.com/ollama/ollama/blob/v0.40.22/docs/api/openai-compatibility.mdx",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "status": "observed"
     },
     {
@@ -1188,7 +1190,7 @@
       "name": "GGUF and Safetensors import",
       "behavior": "`FROM ./model.gguf` imports a single-file GGUF without re-quantizing; Safetensors directories import too.",
       "docRef": "https://github.com/ollama/ollama/blob/v0.40.22/docs/import.mdx",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "status": "observed"
     },
     {
@@ -1197,7 +1199,7 @@
       "name": "Automatic GPU offload",
       "behavior": "The scheduler fits layers to free GPU memory and spills the rest to CPU; `ollama ps` shows the split (for example 100% GPU or 48%/52% CPU/GPU).",
       "docRef": "https://github.com/ollama/ollama/blob/v0.40.22/docs/faq.mdx#how-can-i-tell-if-my-model-was-loaded-onto-the-gpu",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "status": "observed"
     },
     {
@@ -1206,7 +1208,7 @@
       "name": "GPU backends",
       "behavior": "NVIDIA CUDA, AMD ROCm, Vulkan (enabled by default on Linux/Windows), Apple Metal; README names llama.cpp as the supported backend.",
       "docRef": "https://github.com/ollama/ollama/blob/v0.40.22/docs/gpu.mdx; https://github.com/ollama/ollama/blob/v0.40.22/README.md#supported-backends",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "status": "observed"
     },
     {
@@ -1215,7 +1217,7 @@
       "name": "One-step install, local server",
       "behavior": "Installers for macOS, Windows, Linux (curl | sh) and Docker; the server listens on 127.0.0.1:11434 by default.",
       "docRef": "https://github.com/ollama/ollama/blob/v0.40.22/README.md#download; https://github.com/ollama/ollama/blob/v0.40.22/docs/faq.mdx",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "status": "observed"
     },
     {
@@ -1224,7 +1226,7 @@
       "name": "Versioned releases",
       "behavior": "Tagged GitHub releases with per-platform artifacts (latest v0.40.22, 2026-12-05).",
       "docRef": "https://github.com/ollama/ollama/releases/tag/v0.40.22",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "status": "observed"
     }
   ],
@@ -1236,7 +1238,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/README.md",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-live-path",
@@ -1245,7 +1247,7 @@
       "status": "observed",
       "evidenceKind": "live-probe",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/docs/engine-comparison.md#current-state",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-engine-serve-v1",
@@ -1253,8 +1255,8 @@
       "observedValue": "The Amu-built engine binary (kusanagi-serve) serves /v1/chat/completions (SSE streaming), /v1/completions, /v1/models and /health on 127.0.0.1 with its own Kotoba tokenizer and Qwen3.5 chat template; on 7 prompts streamed and not streamed its tokens equal the engine's greedy oracle and its prompt ids equal llama.cpp's. Greedy only, context 512, one request at a time, no /v1/embeddings.",
       "status": "observed",
       "evidenceKind": "live-probe",
-      "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/docs/engine-serve.md ; bench/results/2026-12-16-e4-serve/README.md",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "evidenceRef": "kotoba-lang/kusanagi:docs/engine-serve.md ; kotoba-lang/kusanagi:bench/results/2026-12-16-e4-serve/README.md",
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-engine-serve-process",
@@ -1263,7 +1265,16 @@
       "status": "observed",
       "evidenceKind": "live-probe",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/bench/results/2026-12-16-e4-serve/raw/results.json (processTree)",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
+    },
+    {
+      "factId": "f-split-moved",
+      "subject": "Engine repository",
+      "observedValue": "engine/, bench/, osdk/ and the engine docs (engine-plan, engine-profiles, engine-serve, inference-roadmap, benchmarks, media-generation-roadmap, positioning-gap and engine-comparison .md/.json, README poster SVGs) are in kotoba-lang/kusanagi with their history: the import of kotoba-lang/murakumo@d621dcf4 kept 123 commits (12 on engine/, the last the E4 commit e377b37) and 2,101 files, 31 of them frozen .sh/.mjs under bench/kernels. kusanagi-serve built there with amu 017ed41f is byte-identical to the build from murakumo main (sha256 3a3dcf08c0b8…, only libSystem linked).",
+      "status": "observed",
+      "evidenceKind": "repo-history",
+      "evidenceRef": "kotoba-lang/kusanagi:scripts/import-from-murakumo.mts ; git log -- engine/ in kotoba-lang/kusanagi",
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-engine-src",
@@ -1272,7 +1283,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/engine/src/murakumo/engine/ ; https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/docs/engine-plan.md (E7)",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-engine-gguf",
@@ -1281,7 +1292,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/README.md#benchmarks ; bench/published/index.json",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-engine-families",
@@ -1290,7 +1301,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/engine/src/murakumo/engine/model/ ; docs/engine-plan.md (E6)",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-engine-metal-only",
@@ -1299,7 +1310,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/engine/src/murakumo/engine/metal.kotoba",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-engine-built-by-amu",
@@ -1308,7 +1319,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/README.md ; bench/results/2026-11-15-e2-decode/README.md",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-engine-oracle-gate",
@@ -1317,7 +1328,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/README.md#benchmarks ; docs/engine-plan.md (E1)",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-no-model-cli",
@@ -1326,7 +1337,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/README.md#quick-start ; src/murakumo/",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-no-native-api",
@@ -1335,7 +1346,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/tools/fleet-router/router.mts",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-infer-registry",
@@ -1344,7 +1355,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/infer.edn ; README.md",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-no-offload",
@@ -1353,7 +1364,7 @@
       "status": "hypothesis",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/engine/src/murakumo/engine/metal.kotoba",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-fleet-in-repo",
@@ -1362,7 +1373,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/src/murakumo/ ; https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/hermes/ ; https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/macos-client/",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-cloud-has-gateway",
@@ -1371,7 +1382,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "network-awai/cloud-murakumo#374 ; https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/docs/engine-comparison.md#implementation-variants",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-yamata-live",
@@ -1380,7 +1391,7 @@
       "status": "observed",
       "evidenceKind": "live-probe",
       "evidenceRef": "https://github.com/network-awai/app-itonami-yamata/pull/1 ; https://github.com/network-awai/awai-os/pull/1190",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-sh-mjs",
@@ -1389,7 +1400,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "git ls-files '*.sh' '*.mjs' | wc -l at b03c2d8a",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-no-release",
@@ -1398,7 +1409,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/docs/engine-comparison.md#rows",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-published-bench",
@@ -1407,7 +1418,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/bench/published/index.json",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-cloud-consumes-murakumo",
@@ -1416,7 +1427,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "network-awai/cloud-murakumo:deps.edn ; packages/api/deps.edn ; docs/runbook-node-cli-economy-release.md (main, read 2026-12-16)",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-engine-small",
@@ -1425,7 +1436,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "du / git log -- engine at 6da6f5ae",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-splash-dependency",
@@ -1434,7 +1445,7 @@
       "status": "observed",
       "evidenceKind": "live-probe",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/docs/engine-comparison.md#rows",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-amu-native-hosts",
@@ -1443,7 +1454,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/README.md ; https://github.com/kotoba-lang/amu/blob/f2ff59a2e/native-product.json",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-amu-aarch64-linux",
@@ -1452,7 +1463,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/docs/adr/0367-seed-targets-linux-and-aiueos.md",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-amu-metal",
@@ -1461,7 +1472,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/docs/adr/0405-macos-programs-reach-metal-through-dyld.md",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-amu-spirv",
@@ -1470,7 +1481,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/docs/adr/0372-gpu-kernels-compile-through-amu-selfhost.md ; 0374",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-amu-vulkan-exec",
@@ -1479,7 +1490,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/docs/adr/0374-where-gpu-execution-lives-after-the-platform-linked-refusal.md ; 0375-gpu-execution-goes-through-amu-selfhost.md",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-amu-cuda",
@@ -1488,7 +1499,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/docs/adr/0355-gpu-vendor-target-dispatch.md ; 0372",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-amu-wgsl",
@@ -1497,7 +1508,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/docs/adr/0379-wgsl-comes-from-the-verified-spirv-modules.md",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-amu-wasm",
@@ -1506,7 +1517,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/README.md ; https://github.com/kotoba-lang/amu/blob/f2ff59a2e/docs/adr/0036-component-model-first-wasi-capabilities.md",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-amu-android",
@@ -1515,7 +1526,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/commit/3c429a746 ; https://github.com/kotoba-lang/amu/commit/07d040a65",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     },
     {
       "factId": "f-amu-rocm",
@@ -1524,7 +1535,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/docs/adr/0355-gpu-vendor-target-dispatch.md",
-      "observedAt": "2026-12-16T06:40:00Z"
+      "observedAt": "2026-12-16T08:45:00Z"
     }
   ],
   "assessments": [
@@ -1939,7 +1950,7 @@
   "targets": [
     {
       "status": "observed",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "targetId": "t-metal-macos-arm64",
       "kind": "hw",
       "name": "Apple silicon GPU (Metal)",
@@ -1956,7 +1967,7 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "targetId": "t-metal-m4-fleet",
       "kind": "hw",
       "name": "Mac mini M4 fleet nodes (Metal)",
@@ -1973,7 +1984,7 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "targetId": "t-cpu-aarch64-macos",
       "kind": "hw",
       "name": "CPU aarch64 macOS",
@@ -1990,7 +2001,7 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "targetId": "t-cpu-x86_64-linux",
       "kind": "hw",
       "name": "CPU x86_64 Linux",
@@ -2007,7 +2018,7 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "targetId": "t-cpu-aarch64-linux",
       "kind": "hw",
       "name": "CPU aarch64 Linux",
@@ -2024,7 +2035,7 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "targetId": "t-vulkan-linux",
       "kind": "hw",
       "name": "Vulkan on Linux (AMD RADV / Intel ANV)",
@@ -2041,7 +2052,7 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "targetId": "t-cuda",
       "kind": "hw",
       "name": "NVIDIA CUDA",
@@ -2058,7 +2069,7 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "targetId": "t-rocm",
       "kind": "hw",
       "name": "AMD ROCm / HIP",
@@ -2075,7 +2086,7 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "targetId": "t-android-awai",
       "kind": "hw",
       "name": "Awai OS (Android 17 Cuttlefish, Bionic)",
@@ -2092,7 +2103,7 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "targetId": "t-wasm-browser",
       "kind": "wasm",
       "name": "Browser wasm32 + WebGPU",
@@ -2109,7 +2120,7 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "targetId": "t-wasm-wasi",
       "kind": "wasm",
       "name": "WASI component (wasmtime, CPU)",
@@ -2126,7 +2137,7 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T06:40:00Z",
+      "observedAt": "2026-12-16T08:45:00Z",
       "targetId": "t-wasm-webview",
       "kind": "wasm",
       "name": "Awai OS WebView 157",
@@ -2147,10 +2158,10 @@
       "componentId": "c-kotoba-engine",
       "productId": "kusanagi",
       "name": "Kotoba Metal engine",
-      "repoPath": "kotoba-lang/murakumo:engine/",
+      "repoPath": "kotoba-lang/kusanagi:engine/ (was kotoba-lang/murakumo:engine/)",
       "languageRuntime": "Kotoba (Amu selfhost)",
       "disposition": "move",
-      "destination": "kotoba-lang/kusanagi:engine/ (with history)",
+      "destination": "kotoba-lang/kusanagi:engine/ (moved with history, f-split-moved)",
       "reason": "It is the engine the positioning is about; kusanagi is its name now.",
       "migrationStepId": "s-split-kusanagi"
     },
@@ -2158,10 +2169,10 @@
       "componentId": "c-bench",
       "productId": "kusanagi",
       "name": "Engine benchmarks, published records and oracle",
-      "repoPath": "kotoba-lang/murakumo:bench/ (results/, published/, oracle/, summarize.py, poster.py)",
+      "repoPath": "kotoba-lang/kusanagi:bench/ (results/, published/, oracle/, summarize.py, poster.py; was kotoba-lang/murakumo:bench/)",
       "languageRuntime": "records + Python tools",
       "disposition": "move",
-      "destination": "kotoba-lang/kusanagi:bench/ (with history)",
+      "destination": "kotoba-lang/kusanagi:bench/ (moved with history, f-split-moved)",
       "reason": "Every number is a measurement of the engine (AWAI-18 records); the README poster is drawn from them.",
       "migrationStepId": "s-split-kusanagi"
     },
@@ -2169,10 +2180,10 @@
       "componentId": "c-hand-msl",
       "productId": "kusanagi",
       "name": "Hand-written MSL kernels",
-      "repoPath": "kotoba-lang/murakumo:bench/kernels/",
+      "repoPath": "kotoba-lang/kusanagi:bench/kernels/ (was kotoba-lang/murakumo:bench/kernels/)",
       "languageRuntime": "MSL text + .sh gates",
       "disposition": "retire",
-      "destination": "moves to kotoba-lang/kusanagi:bench/kernels/ with bench/, then replaced by Amu KIR v2 emission (E7)",
+      "destination": "moved to kotoba-lang/kusanagi:bench/kernels/ with bench/ (31 .sh/.mjs frozen); replaced by Amu KIR v2 emission (E7)",
       "reason": "The engine path must be Kotoba-only; until E7 the engine build still reads them, so they move with the engine.",
       "migrationStepId": "s-kernels-amu"
     },
@@ -2180,10 +2191,10 @@
       "componentId": "c-engine-docs",
       "productId": "kusanagi",
       "name": "Engine docs",
-      "repoPath": "kotoba-lang/murakumo:docs/{engine-plan,engine-profiles,inference-roadmap,benchmarks,media-generation-roadmap}.md, docs/assets/header-{light,dark}.svg",
+      "repoPath": "kotoba-lang/kusanagi:docs/{engine-plan,engine-profiles,engine-serve,inference-roadmap,benchmarks,media-generation-roadmap}.md, docs/assets/header-{light,dark}.svg (was kotoba-lang/murakumo:docs/)",
       "languageRuntime": "Markdown + SVG",
       "disposition": "move",
-      "destination": "kotoba-lang/kusanagi:docs/ (same paths, with history)",
+      "destination": "kotoba-lang/kusanagi:docs/ (same paths, moved with history)",
       "reason": "They plan and measure the engine; paths are kept so links resolve after one repo swap.",
       "migrationStepId": "s-split-kusanagi"
     },
@@ -2191,10 +2202,10 @@
       "componentId": "c-osdk-ontologies",
       "productId": "kusanagi",
       "name": "Engine comparison and positioning ontologies (with this split)",
-      "repoPath": "kotoba-lang/murakumo:osdk/ + docs/{positioning-gap,engine-comparison}.{md,json}",
+      "repoPath": "kotoba-lang/kusanagi:osdk/ + docs/{positioning-gap,engine-comparison}.{md,json} (was kotoba-lang/murakumo:osdk/)",
       "languageRuntime": "TypeScript (@osdk/maker) + Kotoba OaC",
       "disposition": "move",
-      "destination": "kotoba-lang/kusanagi:osdk/ (with history)",
+      "destination": "kotoba-lang/kusanagi:osdk/ (moved with history; generated here, CI job awai-vm/osdk)",
       "reason": "They describe the engine and its gap; murakumo keeps a pointer to the split tables.",
       "migrationStepId": "s-split-kusanagi"
     },
@@ -2807,7 +2818,7 @@
         "signed per-target releases (s-release)"
       ],
       "ownerDirectiveRef": "owner decision 2026-12-16 (codex:murakumo-kusanagi-split, item 1185, final): split Murakumo into three named parts after 天叢雲剣 / 草薙剣 / 八岐大蛇 — kusanagi = the inference engine, murakumo = the network, yamata = the router",
-      "decidedAt": "2026-12-16T06:40:00Z",
+      "decidedAt": "2026-12-16T08:45:00Z",
       "status": "accepted"
     },
     {
@@ -2828,7 +2839,7 @@
         "murakumo node CLI"
       ],
       "ownerDirectiveRef": "owner decision 2026-12-16 (codex:murakumo-kusanagi-split, item 1185, final): split Murakumo into three named parts after 天叢雲剣 / 草薙剣 / 八岐大蛇 — kusanagi = the inference engine, murakumo = the network, yamata = the router",
-      "decidedAt": "2026-12-16T06:40:00Z",
+      "decidedAt": "2026-12-16T08:45:00Z",
       "status": "accepted"
     },
     {
@@ -2844,7 +2855,7 @@
         "dan-lan router (private origin of api.murakumo.cloud)"
       ],
       "ownerDirectiveRef": "owner decision 2026-12-16 (codex:murakumo-kusanagi-split, item 1185, final): split Murakumo into three named parts after 天叢雲剣 / 草薙剣 / 八岐大蛇 — kusanagi = the inference engine, murakumo = the network, yamata = the router; repository created by item 1183",
-      "decidedAt": "2026-12-16T06:40:00Z",
+      "decidedAt": "2026-12-16T08:45:00Z",
       "status": "accepted"
     }
   ],
@@ -2924,8 +2935,8 @@
       "rollback": "history stays in kotoba-lang/murakumo; revert the removal there and archive kusanagi",
       "gate": "the E4 PR of item 1182 (engine/ in kotoba-lang/murakumo) is merged and no open PR touches engine/ or bench/",
       "requiresOwner": false,
-      "status": "gated",
-      "evidenceRef": "kotoba-lang/kusanagi:scripts/import-from-murakumo.mts (kusanagi#1); dry run at 704ed798: 2,085 files, 120 commits (11 on engine/), policy and both osdk checks pass; E4 work on branch murakumo/e4-serve-v1 still unpushed"
+      "status": "done",
+      "evidenceRef": "kotoba-lang/murakumo#736 merged (d621dcf4), no open PR on engine/ or bench/; import of d621dcf4 into kotoba-lang/kusanagi with a merge commit (not squashed, so the 123 imported commits stay): f-split-moved"
     },
     {
       "planStepId": "rp-pointers",
@@ -2940,7 +2951,7 @@
       "rollback": "git revert of the removal commit",
       "gate": "rp-move-engine merged in kusanagi",
       "requiresOwner": false,
-      "status": "gated",
+      "status": "in-progress",
       "evidenceRef": "kotoba-lang/murakumo"
     },
     {
@@ -2972,8 +2983,8 @@
       "rollback": "git revert per repository",
       "gate": "rp-move-engine merged",
       "requiresOwner": false,
-      "status": "gated",
-      "evidenceRef": "references to kotoba-lang/murakumo engine/ and bench/ paths"
+      "status": "in-progress",
+      "evidenceRef": "git grep of main on 2026-12-16: no reference to the moved paths in network-awai/cloud-murakumo, cloud-murakumo-api, app-murakumo, awai-os or app-itonami-yamata; the remaining ones are inside kotoba-lang/murakumo (README, experiments/ced_moe, docs/assets/brand, one ADR link) and go with rp-pointers; AWAI-4491 retargeted"
     },
     {
       "planStepId": "rp-router-yamata",
@@ -3025,7 +3036,7 @@
       "reason": "The engine is the small part (11 sources) and the network is the large, live part that other repositories pin by name; moving the small part keeps every murakumo link, pin and install path working.",
       "evidenceStatus": "observed",
       "status": "accepted",
-      "decidedAt": "2026-12-16T06:40:00Z"
+      "decidedAt": "2026-12-16T08:45:00Z"
     },
     {
       "decisionId": "d-control-plane-home",
@@ -3042,7 +3053,7 @@
       "reason": "cloud-murakumo consumes this code as a library (:local/root in deps.edn and packages/api/deps.edn, overridden by its :mirror alias) and install.sh ships the node CLI from this repo; moving it would fold a library into its consumer and re-point every pin, for no gain once the engine has left.",
       "evidenceStatus": "observed",
       "status": "accepted",
-      "decidedAt": "2026-12-16T06:40:00Z"
+      "decidedAt": "2026-12-16T08:45:00Z"
     },
     {
       "decisionId": "d-router-home",
@@ -3057,7 +3068,7 @@
       "reason": "The router is its own product (yamata).",
       "evidenceStatus": "observed",
       "status": "accepted",
-      "decidedAt": "2026-12-16T06:40:00Z"
+      "decidedAt": "2026-12-16T08:45:00Z"
     },
     {
       "decisionId": "d-license",
@@ -3073,7 +3084,7 @@
       "reason": "Owner-gate rule: an owned app takes the license of the public apps in its org.",
       "evidenceStatus": "observed",
       "status": "accepted",
-      "decidedAt": "2026-12-16T06:40:00Z"
+      "decidedAt": "2026-12-16T08:45:00Z"
     },
     {
       "decisionId": "d-adr-keys",
@@ -3088,7 +3099,7 @@
       "reason": "Owner-gate rule: ADRs are keyed by repo:path and never renumbered; none of the existing ones is about the Kotoba engine.",
       "evidenceStatus": "observed",
       "status": "accepted",
-      "decidedAt": "2026-12-16T06:40:00Z"
+      "decidedAt": "2026-12-16T08:45:00Z"
     },
     {
       "decisionId": "d-legacy-sh",
@@ -3099,13 +3110,13 @@
         "Port all 41 to .mts before the move (blocks the split on unrelated work)"
       ],
       "evidence": [
-        "import dry run of kotoba-lang/murakumo@704ed798 into kusanagi: 31 .sh/.mjs files, all under bench/kernels (kotoba-lang/kusanagi#1)",
+        "import dry run of kotoba-lang/murakumo@704ed798 into kusanagi: 31 .sh/.mjs files, all under bench/kernels (kotoba-lang/kusanagi#1); the import of d621dcf4 froze the same 31 (f-split-moved)",
         "f-engine-src"
       ],
       "reason": "Zero new .sh/.mjs is enforced from the first commit; the legacy set is visible, counted and only allowed to go down (r-ops-policy).",
       "evidenceStatus": "observed",
       "status": "accepted",
-      "decidedAt": "2026-12-16T06:40:00Z"
+      "decidedAt": "2026-12-16T08:45:00Z"
     },
     {
       "decisionId": "d-ci",
@@ -3120,7 +3131,7 @@
       "reason": "Owner direction for this task; the watch list is repository-agnostic.",
       "evidenceStatus": "observed",
       "status": "accepted",
-      "decidedAt": "2026-12-16T06:40:00Z"
+      "decidedAt": "2026-12-16T08:45:00Z"
     }
   ]
 }

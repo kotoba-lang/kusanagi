@@ -1,4 +1,6 @@
-# murakumo bench
+# kusanagi bench
+
+Runs before 2026-12-16 call this engine "murakumo"; they are kept as recorded (their hashes are published).
 
 One directory per run under `results/`, with its raw files, a `summary.json`
 from `summarize.py` and a README that names the host, its load, the engines'

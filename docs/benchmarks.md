@@ -10,11 +10,11 @@ that produced it.
 - Numbers other projects publish, which we have not run: [Other engines, as published](#other-engines-as-published).
 - Capability, maturity and implementation lineage against Splash, Strata, llama.cpp and vLLM, generated from an OSDK ontology: [engine-comparison.md](engine-comparison.md) (source: [osdk/engine-comparison](../osdk/engine-comparison/)).
 - External agent results, including task runtime, API cost, and provider throughput:
-  [Long-running agent benchmarks, 2026-11-25](agent-benchmarks-2026-11-25.md).
+  [Long-running agent benchmarks, 2026-11-25](https://github.com/kotoba-lang/murakumo/blob/main/docs/agent-benchmarks-2026-11-25.md).
 - Published CLI resource and performance data for 45 Orca catalog entries:
-  [Orca agent CLI comparison, 2026-11-25](orca-agent-cli-comparison-2026-11-25.md).
+  [Orca agent CLI comparison, 2026-11-25](https://github.com/kotoba-lang/murakumo/blob/main/docs/orca-agent-cli-comparison-2026-11-25.md).
 - Published quality, memory, and inference results for two open-weight models:
-  [Inkling 2 Mini and Ternary Bonsai 2.5 27B, 2026-11-25](inkling-bonsai-comparison-2026-11-25.md).
+  [Inkling 2 Mini and Ternary Bonsai 2.5 27B, 2026-11-25](https://github.com/kotoba-lang/murakumo/blob/main/docs/inkling-bonsai-comparison-2026-11-25.md).
 
 ## How we measure
 
