@@ -78,9 +78,9 @@ export function device() {
   return { device: (vk.stdout ?? "").match(/deviceName\s*=\s*(.+)/)?.[1]?.trim() ?? "unknown", driver: (vk.stdout ?? "").match(/driverInfo\s*=\s*(.+)/)?.[1]?.trim() ?? "unknown" };
 }
 
-/** run kusanagi-run-vk on ids for steps picks with MARGINS 1: greedy and the top-2 of every pick */
-export function margins(runImg: string, model: string, digest: string, spv: string, ids: number[], steps: number) {
-  const z = spawnSync(runImg, [model, digest, spv, ids.join(","), String(steps), "32", "1"], { env: ENV, encoding: "utf8", timeout: 1_800_000 });
+/** run kusanagi-run-vk on ids for steps picks with MARGINS 1 (prompt passes of pass tokens): greedy and the top-2 of every pick */
+export function margins(runImg: string, model: string, digest: string, spv: string, ids: number[], steps: number, pass = 16) {
+  const z = spawnSync(runImg, [model, digest, spv, ids.join(","), String(steps), "32", "1", String(pass)], { env: ENV, encoding: "utf8", timeout: 1_800_000 });
   const greedy = (z.stderr.match(/^greedy ([0-9 ]+)$/m)?.[1] ?? "").split(" ").filter(Boolean).map(Number);
   const top2 = [...z.stderr.matchAll(/^top2 (\d+) (\d+) (-?\d+) (\d+) (-?\d+)$/gm)].map((m) => ({ pos: Number(m[1]), first: Number(m[2]), firstLogit: f32(Number(m[3])), second: Number(m[4]), secondLogit: f32(Number(m[5])) }));
   return { exit: z.status, greedy, top2, stderr: z.stderr };

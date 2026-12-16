@@ -1,0 +1,8 @@
+b2: fatal signal 4 at 0x42e223
+b2:   fault address 0x42e223, rsp 0x7ffe17d81c00
+b2:   rdi 0x46176 rsi 0x4 rdx 0x2562079d
+b2:   frame 0x46256c
+b2:   frame 0x4627bb
+b2:   frame 0x46545f
+b2:   frame 0x489288
+b2:   frame 0x40100c

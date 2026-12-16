@@ -8,12 +8,18 @@
 ;; Qwen3.5 (qwen35) on the Vulkan route (migration step s-vulkan): greedy decode, one token per command buffer. The
 ;; model file, its pinned digest, the profile and the arena layout are qwen35.kotoba's (the same GGUF walk, the same
 ;; arena offsets and state slots), and every dispatch carries the P fields qwen35.kotoba's step encoder gives the same
-;; kernel; only the grids are the Vulkan kernels' (kusanagi.engine.vk). The prompt goes one token per pass (the
-;; single-token kernels: mv, emb, rms1, swiglu, dnf, qkr, attd, argmax), so a token at position p reads state slot
-;; p mod 3 and writes p + 1 mod 3, as the Metal route's one-token passes do.
+;; kernel; only the grids are the Vulkan kernels' (kusanagi.engine.vk). Decode is one token per pass (the single-token
+;; kernels: mv, emb, rms1, swiglu, dnf, qkr, attd, argmax). The prompt goes in passes of up to nb tokens (the route's
+;; max-pass: 16 on Vulkan, 1 on WebGPU), as the
+;; Metal route's: the matvecs are mm (the weights read once for the pass's tokens), the Gated DeltaNet of more than two
+;; tokens is dnfn (one dispatch), and rms1, swiglu, qkr and attd take the tokens as workgroups y. A pass of n tokens
+;; reads state slot s and writes s + 1 .. s + n (one or two tokens: token j reads s + j) or s + 1 (more), as Metal's.
 
-;; the kernel ids the plan dispatches
-(defn kernel-ids [] :vector-i64 (vector-i64 0 1 2 3 4 5 6 7 8 9 10 11 12 13))
+;; the kernel ids the plan dispatches: 0..13 the single-token kernels, and 21..24 mm and 26 dnfn on a route that takes
+;; more than one token per pass
+(defn kernel-ids [] :vector-i64 (if (> (v/max-pass) 1) (vector-i64 0 1 2 3 4 5 6 7 8 9 10 11 12 13 21 22 23 24 26) (vector-i64 0 1 2 3 4 5 6 7 8 9 10 11 12 13)))
+;; the most tokens of a pass
+(defn nb [] :i64 (v/max-pass))
 
 ;; slot s of layer l in the profile
 (defn- at [P :vector-i64 l :i64 s :i64] :i64 (vector-at P (pr/ps l s)))
@@ -33,57 +39,83 @@
             (let [n (if (< (- rows r0) mg) (- rows r0) mg)
                   d (v/disp! f R V (k/k-mv dt) n 1 (p16 (+ woff (* r0 rb)) n cols 1 (if (= add 1) 2 0) xo (+ yo r0) (q/ts)))]
               (recur (+ r0 n) d))))))))
+;; mv for the n tokens of a pass (token j's x at xo + j ts, its y at yo + j ts): up to two tokens mv per token, more mm (kernel 21 + the
+;; mv kernel's dtype index; field d the token count; a workgroup per 16 rows)
+(defn- mvn [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 woff :i64 dt :i64 rows :i64 cols :i64 xo :i64 yo :i64 add :i64 n :i64] :i64
+  (if (= n 1) (mv f R V woff dt rows cols xo yo add)
+    (if (= n 2) (let [u (mv f R V woff dt rows cols xo yo add)] (mv f R V woff dt rows cols (+ xo (q/ts)) (+ yo (q/ts)) add))
+      (v/disp! f R V (+ 21 (k/k-mv dt)) (quot (+ rows 15) 16) 1 (p16 woff rows cols n (if (= add 1) 2 0) xo yo (q/ts))))))
 
 (defn- rms [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 w :i64 xo :i64 yo :i64 eps :i64] :i64
   (v/disp! f R V (k/k-rms1) 1 1 (p16 w (q/ts) 2560 0 0 xo yo eps)))
+(defn- rmsn [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 w :i64 xo :i64 yo :i64 eps :i64 n :i64] :i64
+  (v/disp! f R V (k/k-rms1) 1 n (p16 w (q/ts) 2560 0 0 xo yo eps)))
 
-;; layer l for the token at pos (state slot sr read, sr + 1 written)
-(defn- layer! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 P :vector-i64 l :i64 pos :i64 sr :i64] :i64
+;; layer l for the n tokens at pos .. (state slot sr read; written as the header says)
+(defn- layer! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 P :vector-i64 l :i64 pos :i64 sr :i64 n :i64] :i64
   (let [g (pr/gbase)
         eps (vector-at P (+ g 3))
         base (vector-at P (+ g 4))
         ord (vector-at P (pr/ps l 3))
         sw (rem (+ sr 1) 3)
-        r1 (rms f R V (at P l 0) (q/oX) (q/oH) eps)
+        r1 (rmsn f R V (at P l 0) (q/oX) (q/oH) eps n)
         body (if (= (at P l 2) 0)
-               (let [a (mv f R V (at P l 10) (at P l 11) 8192 2560 (q/oH) (q/oQ) 0)
-                     c (mv f R V (at P l 12) (at P l 13) 4096 2560 (q/oH) (q/oZ) 0)
-                     d (mv f R V (at P l 14) (at P l 15) 32 2560 (q/oH) (q/oAB) 0)
-                     e (mv f R V (at P l 16) (at P l 17) 32 2560 (q/oH) (+ (q/oAB) 32) 0)
-                     dn (v/disp! f R V (k/k-dnf) 32 1
-                                 (vector-i64 (at P l 19) (at P l 20) (at P l 18) (q/oAB) (+ (q/oSSM sr) (* ord 524288)) (q/oY)
-                                             (+ (q/oCONV sr) (* ord 24576)) (+ (q/oCONV sw) (* ord 24576))
-                                             (at P l 21) (q/oZ) eps (q/oQ) (+ (q/oSSM sw) (* ord 524288)) 0 0 0))]
-                 (mv f R V (at P l 22) (at P l 23) 2560 4096 (q/oY) (q/oX) 1))
+               (let [a (mvn f R V (at P l 10) (at P l 11) 8192 2560 (q/oH) (q/oQ) 0 n)
+                     c (mvn f R V (at P l 12) (at P l 13) 4096 2560 (q/oH) (q/oZ) 0 n)
+                     d (mvn f R V (at P l 14) (at P l 15) 32 2560 (q/oH) (q/oAB) 0 n)
+                     e (mvn f R V (at P l 16) (at P l 17) 32 2560 (q/oH) (+ (q/oAB) 32) 0 n)
+                     dn (if (> n 2)
+                          (v/disp! f R V (k/k-dnfn) 32 1
+                                   (vector-i64 (at P l 19) (at P l 20) (at P l 18) (q/oAB) (+ (q/oSSM sr) (* ord 524288)) (q/oY)
+                                               (+ (q/oCONV sr) (* ord 24576)) (+ (q/oCONV sw) (* ord 24576))
+                                               (at P l 21) (q/oZ) eps (q/oQ) (+ (q/oSSM sw) (* ord 524288)) (q/ts) n 0))
+                          ;; one or two tokens: token j reads slot sr + j and writes sr + j + 1
+                          (loop [j 0]
+                            (if (= j n) 0
+                              (let [r (rem (+ sr j) 3) w (rem (+ sr (+ j 1)) 3) o (* j (q/ts))
+                                    u (v/disp! f R V (k/k-dnf) 32 1
+                                               (vector-i64 (at P l 19) (at P l 20) (at P l 18) (+ (q/oAB) o) (+ (q/oSSM r) (* ord 524288)) (+ (q/oY) o)
+                                                           (+ (q/oCONV r) (* ord 24576)) (+ (q/oCONV w) (* ord 24576))
+                                                           (at P l 21) (+ (q/oZ) o) eps (+ (q/oQ) o) (+ (q/oSSM w) (* ord 524288)) 0 0 0))]
+                                (recur (+ j 1))))))]
+                 (mvn f R V (at P l 22) (at P l 23) 2560 4096 (q/oY) (q/oX) 1 n))
                (let [kc (+ (q/oKC) (* ord (* (q/tmax) 1024)))
                      vc (+ (q/oVC) (* ord (* (q/tmax) 1024)))
-                     a (mv f R V (at P l 10) (at P l 11) 8192 2560 (q/oH) (q/oQ) 0)
-                     c (mv f R V (at P l 12) (at P l 13) 1024 2560 (q/oH) (q/oK) 0)
-                     d (mv f R V (at P l 14) (at P l 15) 1024 2560 (q/oH) (q/oV) 0)
-                     qk (v/disp! f R V (k/k-qkr) 20 1
+                     a (mvn f R V (at P l 10) (at P l 11) 8192 2560 (q/oH) (q/oQ) 0 n)
+                     c (mvn f R V (at P l 12) (at P l 13) 1024 2560 (q/oH) (q/oK) 0 n)
+                     d (mvn f R V (at P l 14) (at P l 15) 1024 2560 (q/oH) (q/oV) 0 n)
+                     qk (v/disp! f R V (k/k-qkr) 20 n
                                  (vector-i64 (at P l 16) (at P l 17) pos (q/oQ) (q/oK) (q/oV) kc vc base eps (q/ts) 0 0 0 0 0))
-                     ad (v/disp! f R V (k/k-attd) 16 1 (p16 0 (q/ts) (+ pos 1) (q/oQ) 0 (q/oY) kc vc))]
-                 (mv f R V (at P l 22) (at P l 23) 2560 4096 (q/oY) (q/oX) 1)))
-        r2 (rms f R V (at P l 1) (q/oX) (q/oH) eps)
-        g4 (mv f R V (at P l 4) (at P l 5) 9216 2560 (q/oH) (q/oFG) 0)
-        g5 (mv f R V (at P l 6) (at P l 7) 9216 2560 (q/oH) (q/oFU) 0)
-        sg (v/disp! f R V (k/k-swiglu) 144 1 (p16 0 (q/ts) 9216 0 (q/oFU) (q/oFG) (q/oG2) 0))]
-    (mv f R V (at P l 8) (at P l 9) 2560 9216 (q/oG2) (q/oX) 1)))
+                     ad (v/disp! f R V (k/k-attd) 16 n (p16 0 (q/ts) (+ pos 1) (q/oQ) 0 (q/oY) kc vc))]
+                 (mvn f R V (at P l 22) (at P l 23) 2560 4096 (q/oY) (q/oX) 1 n)))
+        r2 (rmsn f R V (at P l 1) (q/oX) (q/oH) eps n)
+        g4 (mvn f R V (at P l 4) (at P l 5) 9216 2560 (q/oH) (q/oFG) 0 n)
+        g5 (mvn f R V (at P l 6) (at P l 7) 9216 2560 (q/oH) (q/oFU) 0 n)
+        sg (v/disp! f R V (k/k-swiglu) 144 n (p16 0 (q/ts) 9216 0 (q/oFU) (q/oFG) (q/oG2) 0))]
+    (mvn f R V (at P l 8) (at P l 9) 2560 9216 (q/oG2) (q/oX) 1 n)))
 
-;; the token tk (negative: the arena's argmax word oTOK + (-1 - tk)) at pos through the model, reading state slot sr
-;; and writing sr + 1; with head 1 also the head: its argmax lands in word oTOK and in the position log at pos
-(defn- step! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 P :vector-i64 tk :i64 pos :i64 sr :i64 nl :i64 head :i64] :i64
+;; n tokens toks at pos .. through the model, reading state slot sr (n of 1: a token tk, negative for the arena's
+;; argmax word oTOK + (-1 - tk)); with head 1 the last token, j = n - 1, also goes through the head: its argmax lands
+;; in word oTOK + j, as Metal's head token j, and in the position log at pos + n - 1
+(defn- pass! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 P :vector-i64 toks :vector-i64 n :i64 pos :i64 sr :i64 nl :i64 head :i64] :i64
   (let [g (pr/gbase)
         bg (v/begin! f R V)
-        e0 (v/disp! f R V (k/k-emb (vector-at P (+ g 1))) 10 1
-                    (p16 (vector-at P g) (if (< tk 0) 0 tk) 2560 (if (< tk 0) 1 0) (+ (q/oTOK) (- -1 tk)) 0 (q/oX) 0))
-        ly (loop [l 0] (if (= l nl) 0 (let [u (layer! f R V P l pos sr)] (recur (+ l 1)))))
+        e0 (loop [j 0]
+             (if (= j n) 0
+               (let [tk (vector-at toks j)
+                     u (v/disp! f R V (k/k-emb (vector-at P (+ g 1))) 10 1
+                                (p16 (vector-at P g) (if (< tk 0) 0 tk) 2560 (if (< tk 0) 1 0) (+ (q/oTOK) (- -1 tk)) 0 (+ (q/oX) (* j (q/ts))) 0))]
+                 (recur (+ j 1)))))
+        ly (loop [l 0] (if (= l nl) 0 (let [u (layer! f R V P l pos sr n)] (recur (+ l 1)))))
+        o (* (- n 1) (q/ts))
         hh (if (= head 1)
-             (let [fr (rms f R V (vector-at P (+ g 2)) (q/oX) (q/oH) (vector-at P (+ g 3)))
-                   hd (mv f R V (vector-at P g) (vector-at P (+ g 1)) (pr/q35-vocab) 2560 (q/oH) (q/oLG) 0)]
-               (v/disp! f R V (k/k-argmax) 1 1 (p16 0 (q/ts) (pr/q35-vocab) 0 pos (q/oLG) (q/oTOK) (q/oLOG))))
+             (let [fr (rms f R V (vector-at P (+ g 2)) (+ (q/oX) o) (+ (q/oH) o) (vector-at P (+ g 3)))
+                   hd (mv f R V (vector-at P g) (vector-at P (+ g 1)) (pr/q35-vocab) 2560 (+ (q/oH) o) (q/oLG) 0)]
+               (v/disp! f R V (k/k-argmax) 1 1 (p16 0 (q/ts) (pr/q35-vocab) 0 (+ pos (- n 1)) (q/oLG) (+ (q/oTOK) (- n 1)) (q/oLOG))))
              0)]
     (v/run! f R V)))
+;; the state slot after a pass of n tokens from slot s
+(defn slot-after [s :i64 n :i64] :i64 (rem (+ s (if (> n 2) 1 n)) 3))
 
 ;; an f32's bits as an integer with the floats' order
 (defn- fkey [b :i64] :i64 (if (= (bit-and b 2147483648) 0) b (- 0 (bit-and b 2147483647))))
@@ -153,22 +185,36 @@
         z (v/zero-a! f R V 0 (* 4 (q/arena-floats)))]
     (vector-i64 (__r6-as :i64 V) (__r6-as :i64 P) (__r6-as :i64 R) fbuf (__r6-as :i64 KI) nk)))
 
-;; load, then the prompt ids one token per pass and steps greedy tokens; prints `greedy ...` and `q35vk-ns ...` (margins
-;; 1: also each pick's top2!; the timings then include the host scans). Token at position p reads state slot p mod 3.
-(defn run [f [:fn [[:i64 :i64 :i64] :i64]] path :string expect :string spv :string ids :vector-i64 steps :i64 nl :i64 margins :i64] :i64
+;; load, then the prompt ids in passes of up to pn tokens (1 .. nb) and steps greedy tokens; prints `greedy ...`,
+;; `q35vk-passes N:NS ...` (each prompt pass's tokens and nanoseconds) and `q35vk-ns ...` (margins 1: also each pick's
+;; top2!; the timings then include the host scans)
+(defn run [f [:fn [[:i64 :i64 :i64] :i64]] path :string expect :string spv :string ids :vector-i64 steps :i64 nl :i64 margins :i64 pn :i64] :i64
   (let [M (load f path expect spv)
         V (m-V M) P (m-P M) R (m-R M)
         np (vector-count ids)
         u8 (if (or (= np 0) (> (+ np steps) (q/tmax))) (let [w (b/wr-text f R "refused: no prompt, or prompt and steps exceed the KV cache\n")] (vector-at [0] 1)) 0)
+        u9 (if (or (< pn 1) (> pn (nb))) (let [w (b/wr-text f R "refused: tokens per prompt pass must be 1 .. the route's max-pass\n")] (vector-at [0] 1)) 0)
         out (vector-alloc steps)
         t0 (v/now-ns f V)
-        pp (loop [i 0] (if (= i np) 0 (let [u (step! f R V P (vector-at ids i) i (rem i 3) nl 1)] (recur (+ i 1)))))
+        ;; the prompt: passes of up to pn tokens, the head only on the last token of the last pass
+        pp (loop [i 0 sl 0 lg "q35vk-passes"]
+             (if (>= i np) (let [w (b/wr-text f R (string-concat lg "\n"))] sl)
+               (let [n (if (>= (- np i) pn) pn (- np i))
+                     tv (vector-alloc n)
+                     fl (loop [j 0] (if (= j n) 0 (let [z (vector-assoc! tv j (vector-at ids (+ i j)))] (recur (+ j 1)))))
+                     ta (v/now-ns f V)
+                     u (pass! f R V P tv n i sl nl (if (>= (+ i n) np) 1 0))
+                     tb (v/now-ns f V)]
+                 (recur (+ i n) (slot-after sl n)
+                        (string-concat lg (string-concat " " (string-concat (string-from-i64 n) (string-concat ":" (string-from-i64 (- tb ta))))))))))
         t1 (v/now-ns f V)
         m0 (if (= margins 1) (top2! f R V (- np 1)) 0)
         o0 (vector-assoc! out 0 (v/arena-u32 f V (+ (q/oLOG) (- np 1))))
         gen (loop [s 1]
               (if (>= s steps) 0
-                (let [u (step! f R V P -1 (+ np (- s 1)) (rem (+ np (- s 1)) 3) nl 1)
+                ;; the previous pick as a negative token, as the server sends it: the last prompt pass's head token j
+                ;; left its argmax in word oTOK + j (token -1 - j), a one-token pass in word oTOK (token -1)
+                (let [u (pass! f R V P (vector-i64 (if (= s 1) (- 0 (- np (* pn (quot (- np 1) pn)))) -1)) 1 (+ np (- s 1)) (rem (+ pp (- s 1)) 3) nl 1)
                       a (vector-assoc! out s (v/arena-u32 f V (+ (q/oLOG) (+ np (- s 1)))))
                       m (if (= margins 1) (top2! f R V (+ np (- s 1))) 0)]
                   (recur (+ s 1)))))
@@ -184,21 +230,23 @@
     0))
 
 ;; ---- the server's backend function (srv/serve.kotoba generate!) ------------------------------------------------
-;; be (op a b) as srv/serve.kotoba gives it: 0 zero the conv and delta-rule state slots  1 a pass of one token (a the
-;; token vector's handle; b packs n = 1, pos, slot and h0: the head runs when h0 is 0), computed and waited for at once
-;; 2 wait (nothing left to wait for)  3 the argmax logged at position a  4 tmax  5 the tokens a pass takes: 1
+;; be (op a b) as srv/serve.kotoba gives it: 0 zero the conv and delta-rule state slots  1 a pass of n tokens (a the
+;; token vector's handle; b packs n (1 .. 16), pos, slot and h0: the last token goes through the head when h0 is n - 1,
+;; no token when h0 is n; another h0 is refused), computed and waited for at once  2 wait (nothing left to wait for)
+;; 3 the argmax logged at position a  4 tmax  5 the tokens a pass takes: nb
 (defn- be-op [f [:fn [[:i64 :i64 :i64] :i64]] M :vector-i64 o :i64 a :i64 b :i64] :i64
   (cond
-    (= o 1) (let [n (bit-and b 255) R (m-R M)
-                  u (if (= n 1) 0 (let [w (b/wr-text f R "refused: the Vulkan backend takes one token per pass\n")] (vector-at [0] 1)))
-                  z (step! f R (m-V M) (m-P M) (vector-at (__r6-as :vector-i64 a) 0) (bit-and (u64-shift-right b 8) 65535)
-                           (bit-and (u64-shift-right b 24) 255) 32 (if (= (bit-and (u64-shift-right b 32) 255) 0) 1 0))]
+    (= o 1) (let [n (bit-and b 255) R (m-R M) h0 (bit-and (u64-shift-right b 32) 255)
+                  u (if (and (>= n 1) (<= n (nb))) 0 (let [w (b/wr-text f R "refused: the backend takes 1 .. the route's max-pass tokens per pass\n")] (vector-at [0] 1)))
+                  u2 (if (or (= h0 n) (= h0 (- n 1))) 0 (let [w (b/wr-text f R "refused: the Vulkan backend's head takes the last token of a pass only\n")] (vector-at [0] 1)))
+                  z (pass! f R (m-V M) (m-P M) (__r6-as :vector-i64 a) n (bit-and (u64-shift-right b 8) 65535)
+                           (bit-and (u64-shift-right b 24) 255) 32 (if (= h0 n) 0 1))]
               1)
     (= o 2) 0
     (= o 3) (v/arena-u32 f (m-V M) (+ (q/oLOG) a))
     (= o 0) (v/zero-a! f (m-R M) (m-V M) (* 4 (q/oCONV 0)) (* 4 (- (q/oM) (q/oCONV 0))))
     (= o 4) (q/tmax)
-    (= o 5) 1
+    (= o 5) (nb)
     :else (vector-at [0] 1)))
 (defn backend [f [:fn [[:i64 :i64 :i64] :i64]] M :vector-i64] [:fn [[:i64 :i64 :i64] :i64]]
   (let [mh (__r6-as :i64 M) fh (__r6-as :i64 f)]

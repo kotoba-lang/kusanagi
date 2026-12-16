@@ -1,0 +1,6 @@
+{
+ "case": "gate-chat",
+ "runs": 40,
+ "equal": 40,
+ "failed": []
+}

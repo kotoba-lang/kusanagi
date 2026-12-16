@@ -1,0 +1,1853 @@
+{
+ "host": {
+  "hostname": "gad",
+  "kernel": "7.0.0-38-generic",
+  "cpu": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S",
+  "cpus": 32,
+  "memBytes": 96633135104,
+  "device": "Radeon 8060S Graphics (RADV GFX1151)",
+  "driver": "Mesa 25.2.8-0ubuntu0.24.04.2"
+ },
+ "environment": {
+  "PATH": "/usr/bin:/bin",
+  "VK_DRIVER_FILES": "/usr/share/vulkan/icd.d/radeon_icd.json",
+  "MESA_SHADER_CACHE_DISABLE": "true"
+ },
+ "pass": 1,
+ "model": {
+  "path": "/root/github/workspaces/claude/kusanagi-s-cpu/models/Qwen3.5-4B-Q4_K_M.gguf",
+  "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+ },
+ "oracle": {
+  "path": "bench/results/2026-12-16-e4-serve/raw/results.json",
+  "sha256": "3b39273951abbc69db83f3030024ab56ff902f158ea5ec5042ac9cd0bfc141ca"
+ },
+ "amu": {
+  "rev": "b2ed26d981fd3839659fc7d23eb5e4477ba591f3",
+  "compiler": {
+   "bytes": 5578152,
+   "sha256": "7d8d7f97c73232b83bcb9f0fef569cc3a4c7c078047ed4a404e399d78bcbf87b"
+  },
+  "sources": {
+   "tools/b2/00-base.kotoba": {
+    "bytes": 7636,
+    "sha256": "645b87aa3ddf4f5a67f1dee3de26c1cdf399827143555c7071474d4557474363"
+   },
+   "tools/b2/01-arch-x86_64.kotoba": {
+    "bytes": 8196,
+    "sha256": "b9ff01c58c3ece95739484829b2eb8f97d01524e142cad02280b857770de581d"
+   },
+   "tools/b2/10-string.kotoba": {
+    "bytes": 13101,
+    "sha256": "3d03e8375204fe42b762b519d5c3dd60c345a2eb04e77d27cc8ce9c9e77f496d"
+   },
+   "tools/b2/20-printf.kotoba": {
+    "bytes": 28289,
+    "sha256": "ae64f9f7051a48dc0d9fd535c931ec4b01cb5b9ec8ce9ad733386108462b0688"
+   },
+   "tools/b2/30-malloc.kotoba": {
+    "bytes": 3330,
+    "sha256": "37b6132933e0b08f56151ce883f51be83466cedc4e46573421e5c2f157a6b5f7"
+   },
+   "tools/b2/40-stdio.kotoba": {
+    "bytes": 12861,
+    "sha256": "6557ebc1e82174a1e1469d7ab6de29db9f6e4e6051ec4a38cf6033fad0778a54"
+   },
+   "tools/b2/50-elf.kotoba": {
+    "bytes": 41433,
+    "sha256": "3b67879c3ca138e0ac768c857ad0c69ec3a60f59a61b9f87dc27c6313e218dc3"
+   },
+   "tools/b2/60-fault.kotoba": {
+    "bytes": 3503,
+    "sha256": "ae854bf409f43f5c7fe2b53aafdd8cff86b402b0e1d5b112c5bae530b94445f6"
+   },
+   "tools/b2/70-init.kotoba": {
+    "bytes": 1930,
+    "sha256": "51d4c286682bebe71aea5c61b298b84af9f3558dde22ed5c73648b007ec8c9df"
+   },
+   "tools/b2/80-libc-icd-x86_64.kotoba": {
+    "bytes": 49015,
+    "sha256": "fa4a1cad17289b5b2d5f69520428990ad9bfbe734e8a4ac8d8030bf3bb770c33"
+   },
+   "tools/b2/85-boot.kotoba": {
+    "bytes": 1555,
+    "sha256": "2b49b6897ab866cb9801eed1396bdf86b544b554cbd4635f602980f1e0bc0b81"
+   },
+   "tools/b2/95-flatten.kotoba": {
+    "bytes": 18845,
+    "sha256": "9de4212edb5f1b7833d912aac8d2619507276cace09675e1abf2063c824f17e8"
+   },
+   "tools/b2/92-dispatch.kotoba": {
+    "bytes": 12431,
+    "sha256": "821777c33d47a512a141ad8b997450fae86cb3f49c79ecf26b281094f6aa986b"
+   },
+   "tools/b2/93-engine-dispatch.kotoba": {
+    "bytes": 15813,
+    "sha256": "1ced5a08b30eefe739fb39b7f378ab4ff99656299eedd1a0af268d2548168e66"
+   },
+   "tools/spirv_encode.kotoba": {
+    "bytes": 6820,
+    "sha256": "8cd7c07844a5d8c4166fd9320eab79322b726c96c5bfb616153fc83d3b19a2c6"
+   },
+   "tools/gpu_kernel_kir2.kotoba": {
+    "bytes": 25558,
+    "sha256": "0aace4520c211594857931dc6127a95c37a66df855c7f4f3468a7d025483035d"
+   },
+   "tools/gpu_kernels_v2.kotoba": {
+    "bytes": 212627,
+    "sha256": "2c2d189c8438cc35b27cd8094fbe8e6227b36040da3fe0df7907b2ed8dc3a6c1"
+   },
+   "tools/spirv_to_wgsl.kotoba": {
+    "bytes": 20890,
+    "sha256": "e8fe8e6314ff74056c3e8f5f47864040e983ab5fcd575f05d7582f893abfeba3"
+   }
+  }
+ },
+ "sources": {
+  "engine/run-vk.kotoba": {
+   "bytes": 2751,
+   "sha256": "25e1ce987b583e204cdac59d89e2c70fd8def5b9cddce8f78b05944620272db9"
+  },
+  "engine/gpu/vulkan/kusanagi/engine/vk.kotoba": {
+   "bytes": 19096,
+   "sha256": "ca78b6c6f202aab1e6fb5c9edec61874025bca8ba2325ebb76347f79a29cb169"
+  },
+  "engine/src/kusanagi/engine/model/q35vk.kotoba": {
+   "bytes": 18176,
+   "sha256": "5b3d6bc5cabe222952064e8d646461dc9791f4cb5b476fe07486a2ab33f77e9f"
+  },
+  "engine/src/kusanagi/engine/base.kotoba": {
+   "bytes": 23441,
+   "sha256": "1d8acbbd159f05842493a68c1a92fad3b08f87bc905d8b766a163333b0995f5a"
+  },
+  "engine/src/kusanagi/engine/profile.kotoba": {
+   "bytes": 16645,
+   "sha256": "424dd1d2eccd0fa2ff7d071bcde19544137d4147cef7b81f04b48e6036857755"
+  },
+  "engine/src/kusanagi/engine/model/qwen35.kotoba": {
+   "bytes": 54409,
+   "sha256": "0977c8afdc936c5d99f7af8f22853c8831835d5878edf7e6a58bfa4f36cf06a2"
+  }
+ },
+ "harness": {
+  "engine/tools/vulkan-check.mts": {
+   "bytes": 7929,
+   "sha256": "ed7bd9b2b924d5ea82d061e62f6c3548c19d8b0a6166d1aa972d5e107e7997bf"
+  },
+  "engine/tools/vulkan-build.mts": {
+   "bytes": 6950,
+   "sha256": "f791ddd1e4ca829259ab706d37d68a32d96a357093896b5f91d91ba51a4ca2b5"
+  }
+ },
+ "image": {
+  "bytes": 707960,
+  "sha256": "dfd12166e769b3b7f7d5324592700ff2d6bf44dee76a97566b76ce4bd518a533"
+ },
+ "unit": {
+  "bytes": 411434,
+  "sha256": "cee2a4e98df61cef61d92ba061b271733e594dcd2c8cd826a69132307d063bce"
+ },
+ "modules": {
+  "eng-0.spv": {
+   "bytes": 27528,
+   "sha256": "25a675e2bc17ac6e98f3a7c5a187b9f6b6e230e86e86e059230748d4ac3cd9e0"
+  },
+  "eng-1.spv": {
+   "bytes": 27528,
+   "sha256": "c829f873e10031b642192690c5d0f71750980f0325ef86e0aeb3f140ae816e11"
+  },
+  "eng-10.spv": {
+   "bytes": 10468,
+   "sha256": "fb3573e9e932cefae00dda1284e9f12ddf39f9b4baf1f9a9c5b418b453cad60c"
+  },
+  "eng-11.spv": {
+   "bytes": 4452,
+   "sha256": "386ff22a8218b397af5e4f67b931f052a8c0e0e79b5ea6c6d5d930f39a5e5e57"
+  },
+  "eng-12.spv": {
+   "bytes": 5528,
+   "sha256": "39797dabfe8d9b6bbe09b0ffbf2b8c56845788904481107c7a9fcdb98df00655"
+  },
+  "eng-13.spv": {
+   "bytes": 3908,
+   "sha256": "8420a720945fdb1e3e4ada2112706a5e34622fcbf7d13b01fd1a90b1a929e53e"
+  },
+  "eng-18.spv": {
+   "bytes": 27528,
+   "sha256": "92de6cc7b8ecf6da1ccedbfb6cd407b87efacad4092f6d6f7210885d2b05419a"
+  },
+  "eng-2.spv": {
+   "bytes": 27528,
+   "sha256": "7355b12e8a6535c3381be1e421a4c9de67fc56c851f303c1536aa3647981802e"
+  },
+  "eng-21.spv": {
+   "bytes": 32608,
+   "sha256": "70c71f432ce43aeef10c4fa647827b420c7d9055152c3aa4bdf73c4ea812fc06"
+  },
+  "eng-22.spv": {
+   "bytes": 39728,
+   "sha256": "ff09000419b2665054732e808b86709d5a7fe40b55e3e53d9801c0aa6157e1a2"
+  },
+  "eng-23.spv": {
+   "bytes": 41904,
+   "sha256": "867b7ab057f31943deb4c03a299f70308f4e960eb3a46d4fd15f4a6f686157f5"
+  },
+  "eng-24.spv": {
+   "bytes": 38928,
+   "sha256": "a3c7e1ee93c4e086efeecf7aa286bb1ed5878dcbd5e906afa649272ab9c10f02"
+  },
+  "eng-26.spv": {
+   "bytes": 87960,
+   "sha256": "362c9363bed69537bff8d94f4d07d94caab68b613252927b3690e106f1037d8f"
+  },
+  "eng-3.spv": {
+   "bytes": 27544,
+   "sha256": "f577fd0a8252cc2ff3fd6a5ecc6cc94424b6d82183a7231f188a81ba7a4c8ede"
+  },
+  "eng-4.spv": {
+   "bytes": 95040,
+   "sha256": "4e301091787b35598538788183189b01f8521da8e2796c50e918aac2e0b49c3b"
+  },
+  "eng-5.spv": {
+   "bytes": 95040,
+   "sha256": "ce1d5249c497fd01852b094d173351b3b5c2caa966c8de2e32db4773ebf1cbb6"
+  },
+  "eng-6.spv": {
+   "bytes": 95040,
+   "sha256": "2255aca10723c302beffd113e11af4369d83fa5d493357264af3835c2d166dfe"
+  },
+  "eng-7.spv": {
+   "bytes": 95056,
+   "sha256": "ec9340cf3b551931984fa95f68b6dc03b9aff7cc627b959312c8a6f4260c19a9"
+  },
+  "eng-8.spv": {
+   "bytes": 3520,
+   "sha256": "7bd7538228eff7ebddcb9a7428cf8404b8d3329c8abe5dd86f4ea3da55f0a8b7"
+  },
+  "eng-9.spv": {
+   "bytes": 2116,
+   "sha256": "83990d51f46caf8b75ba6d6a8ecff2301e7ef9b7c5f8aa097db496ac74fdbc73"
+  }
+ },
+ "results": [
+  {
+   "name": "gate-chat",
+   "tag": "gate-chat",
+   "exit": 0,
+   "promptTokens": 34,
+   "steps": 32,
+   "greedy": [
+    4350,
+    488,
+    1118,
+    1380,
+    310,
+    11538,
+    264,
+    12591,
+    11,
+    424,
+    10751,
+    1040,
+    488,
+    2224,
+    14537,
+    10488,
+    310,
+    2426,
+    494,
+    15218,
+    888,
+    13,
+    1394,
+    15192,
+    2047,
+    11,
+    1179,
+    1245,
+    11,
+    4313,
+    310,
+    7915
+   ],
+   "equalsOracle": true,
+   "oraclePrefix": 32,
+   "promptNs": 783301997,
+   "decodeSteps": 31,
+   "decodeNs": 816515265,
+   "passes": [
+    {
+     "tokens": 1,
+     "ns": 24375669
+    },
+    {
+     "tokens": 1,
+     "ns": 22172727
+    },
+    {
+     "tokens": 1,
+     "ns": 22647496
+    },
+    {
+     "tokens": 1,
+     "ns": 23007630
+    },
+    {
+     "tokens": 1,
+     "ns": 26759642
+    },
+    {
+     "tokens": 1,
+     "ns": 23107115
+    },
+    {
+     "tokens": 1,
+     "ns": 23177992
+    },
+    {
+     "tokens": 1,
+     "ns": 22775389
+    },
+    {
+     "tokens": 1,
+     "ns": 22498601
+    },
+    {
+     "tokens": 1,
+     "ns": 22542410
+    },
+    {
+     "tokens": 1,
+     "ns": 22590448
+    },
+    {
+     "tokens": 1,
+     "ns": 22473243
+    },
+    {
+     "tokens": 1,
+     "ns": 22660834
+    },
+    {
+     "tokens": 1,
+     "ns": 22003104
+    },
+    {
+     "tokens": 1,
+     "ns": 21710827
+    },
+    {
+     "tokens": 1,
+     "ns": 21652499
+    },
+    {
+     "tokens": 1,
+     "ns": 22096620
+    },
+    {
+     "tokens": 1,
+     "ns": 22452994
+    },
+    {
+     "tokens": 1,
+     "ns": 22883055
+    },
+    {
+     "tokens": 1,
+     "ns": 24606668
+    },
+    {
+     "tokens": 1,
+     "ns": 24168127
+    },
+    {
+     "tokens": 1,
+     "ns": 23672420
+    },
+    {
+     "tokens": 1,
+     "ns": 22539431
+    },
+    {
+     "tokens": 1,
+     "ns": 22623246
+    },
+    {
+     "tokens": 1,
+     "ns": 22560429
+    },
+    {
+     "tokens": 1,
+     "ns": 22561979
+    },
+    {
+     "tokens": 1,
+     "ns": 22803818
+    },
+    {
+     "tokens": 1,
+     "ns": 22915743
+    },
+    {
+     "tokens": 1,
+     "ns": 23189641
+    },
+    {
+     "tokens": 1,
+     "ns": 23180871
+    },
+    {
+     "tokens": 1,
+     "ns": 22651755
+    },
+    {
+     "tokens": 1,
+     "ns": 23429401
+    },
+    {
+     "tokens": 1,
+     "ns": 22346689
+    },
+    {
+     "tokens": 1,
+     "ns": 26052934
+    }
+   ],
+   "wallNs": 61394339414,
+   "divergence": null
+  },
+  {
+   "name": "capital",
+   "tag": "capital",
+   "exit": 0,
+   "promptTokens": 24,
+   "steps": 2,
+   "greedy": [
+    57590,
+    248046
+   ],
+   "equalsOracle": true,
+   "oraclePrefix": 2,
+   "promptNs": 549890590,
+   "decodeSteps": 1,
+   "decodeNs": 25691023,
+   "passes": [
+    {
+     "tokens": 1,
+     "ns": 24019957
+    },
+    {
+     "tokens": 1,
+     "ns": 21961957
+    },
+    {
+     "tokens": 1,
+     "ns": 22645628
+    },
+    {
+     "tokens": 1,
+     "ns": 22368450
+    },
+    {
+     "tokens": 1,
+     "ns": 22690715
+    },
+    {
+     "tokens": 1,
+     "ns": 22495984
+    },
+    {
+     "tokens": 1,
+     "ns": 22612959
+    },
+    {
+     "tokens": 1,
+     "ns": 21953018
+    },
+    {
+     "tokens": 1,
+     "ns": 23295569
+    },
+    {
+     "tokens": 1,
+     "ns": 22690516
+    },
+    {
+     "tokens": 1,
+     "ns": 22790991
+    },
+    {
+     "tokens": 1,
+     "ns": 22432128
+    },
+    {
+     "tokens": 1,
+     "ns": 22778212
+    },
+    {
+     "tokens": 1,
+     "ns": 22814850
+    },
+    {
+     "tokens": 1,
+     "ns": 22313212
+    },
+    {
+     "tokens": 1,
+     "ns": 22623409
+    },
+    {
+     "tokens": 1,
+     "ns": 23799077
+    },
+    {
+     "tokens": 1,
+     "ns": 22441996
+    },
+    {
+     "tokens": 1,
+     "ns": 22660057
+    },
+    {
+     "tokens": 1,
+     "ns": 23472721
+    },
+    {
+     "tokens": 1,
+     "ns": 23900042
+    },
+    {
+     "tokens": 1,
+     "ns": 22730443
+    },
+    {
+     "tokens": 1,
+     "ns": 22440547
+    },
+    {
+     "tokens": 1,
+     "ns": 25677383
+    }
+   ],
+   "wallNs": 60474277430,
+   "divergence": null
+  },
+  {
+   "name": "system-ja",
+   "tag": "system-ja",
+   "exit": 0,
+   "promptTokens": 38,
+   "steps": 7,
+   "greedy": [
+    161607,
+    110161,
+    14876,
+    115197,
+    36298,
+    1710,
+    248046
+   ],
+   "equalsOracle": true,
+   "oraclePrefix": 7,
+   "promptNs": 889487850,
+   "decodeSteps": 6,
+   "decodeNs": 157268463,
+   "passes": [
+    {
+     "tokens": 1,
+     "ns": 24760647
+    },
+    {
+     "tokens": 1,
+     "ns": 22570013
+    },
+    {
+     "tokens": 1,
+     "ns": 22603701
+    },
+    {
+     "tokens": 1,
+     "ns": 22337044
+    },
+    {
+     "tokens": 1,
+     "ns": 21465752
+    },
+    {
+     "tokens": 1,
+     "ns": 21998798
+    },
+    {
+     "tokens": 1,
+     "ns": 21885573
+    },
+    {
+     "tokens": 1,
+     "ns": 21942221
+    },
+    {
+     "tokens": 1,
+     "ns": 22622781
+    },
+    {
+     "tokens": 1,
+     "ns": 22559104
+    },
+    {
+     "tokens": 1,
+     "ns": 22613891
+    },
+    {
+     "tokens": 1,
+     "ns": 22042456
+    },
+    {
+     "tokens": 1,
+     "ns": 22064385
+    },
+    {
+     "tokens": 1,
+     "ns": 22023477
+    },
+    {
+     "tokens": 1,
+     "ns": 23000664
+    },
+    {
+     "tokens": 1,
+     "ns": 23809468
+    },
+    {
+     "tokens": 1,
+     "ns": 22826512
+    },
+    {
+     "tokens": 1,
+     "ns": 23261093
+    },
+    {
+     "tokens": 1,
+     "ns": 23482873
+    },
+    {
+     "tokens": 1,
+     "ns": 23525261
+    },
+    {
+     "tokens": 1,
+     "ns": 24185661
+    },
+    {
+     "tokens": 1,
+     "ns": 23180296
+    },
+    {
+     "tokens": 1,
+     "ns": 24802194
+    },
+    {
+     "tokens": 1,
+     "ns": 24360154
+    },
+    {
+     "tokens": 1,
+     "ns": 24618962
+    },
+    {
+     "tokens": 1,
+     "ns": 23589708
+    },
+    {
+     "tokens": 1,
+     "ns": 24207240
+    },
+    {
+     "tokens": 1,
+     "ns": 23854446
+    },
+    {
+     "tokens": 1,
+     "ns": 24612973
+    },
+    {
+     "tokens": 1,
+     "ns": 25468825
+    },
+    {
+     "tokens": 1,
+     "ns": 25270684
+    },
+    {
+     "tokens": 1,
+     "ns": 23130248
+    },
+    {
+     "tokens": 1,
+     "ns": 24496338
+    },
+    {
+     "tokens": 1,
+     "ns": 22830631
+    },
+    {
+     "tokens": 1,
+     "ns": 23050802
+    },
+    {
+     "tokens": 1,
+     "ns": 24021729
+    },
+    {
+     "tokens": 1,
+     "ns": 23885755
+    },
+    {
+     "tokens": 1,
+     "ns": 26026431
+    }
+   ],
+   "wallNs": 60848077054,
+   "divergence": null
+  },
+  {
+   "name": "code",
+   "tag": "code",
+   "exit": 0,
+   "promptTokens": 26,
+   "steps": 48,
+   "greedy": [
+    71093,
+    12305,
+    198,
+    727,
+    15336,
+    1393,
+    25,
+    514,
+    8,
+    1411,
+    514,
+    25,
+    198,
+    262,
+    4071,
+    198,
+    262,
+    3301,
+    279,
+    307,
+    7324,
+    76938,
+    1324,
+    5199,
+    7638,
+    13,
+    198,
+    1031,
+    262,
+    27929,
+    25,
+    426,
+    7,
+    15,
+    8,
+    283,
+    220,
+    15,
+    11,
+    426,
+    7,
+    16,
+    8,
+    283,
+    220,
+    16,
+    11,
+    426
+   ],
+   "equalsOracle": false,
+   "oraclePrefix": 4,
+   "promptNs": 607945915,
+   "decodeSteps": 47,
+   "decodeNs": 1230083237,
+   "passes": [
+    {
+     "tokens": 1,
+     "ns": 25218228
+    },
+    {
+     "tokens": 1,
+     "ns": 22615273
+    },
+    {
+     "tokens": 1,
+     "ns": 22639412
+    },
+    {
+     "tokens": 1,
+     "ns": 22597963
+    },
+    {
+     "tokens": 1,
+     "ns": 23341880
+    },
+    {
+     "tokens": 1,
+     "ns": 23601820
+    },
+    {
+     "tokens": 1,
+     "ns": 23740843
+    },
+    {
+     "tokens": 1,
+     "ns": 22852032
+    },
+    {
+     "tokens": 1,
+     "ns": 23354410
+    },
+    {
+     "tokens": 1,
+     "ns": 23229775
+    },
+    {
+     "tokens": 1,
+     "ns": 22939048
+    },
+    {
+     "tokens": 1,
+     "ns": 23006495
+    },
+    {
+     "tokens": 1,
+     "ns": 22737487
+    },
+    {
+     "tokens": 1,
+     "ns": 23079963
+    },
+    {
+     "tokens": 1,
+     "ns": 23475975
+    },
+    {
+     "tokens": 1,
+     "ns": 22794575
+    },
+    {
+     "tokens": 1,
+     "ns": 23174538
+    },
+    {
+     "tokens": 1,
+     "ns": 23005546
+    },
+    {
+     "tokens": 1,
+     "ns": 23697295
+    },
+    {
+     "tokens": 1,
+     "ns": 23363880
+    },
+    {
+     "tokens": 1,
+     "ns": 23713344
+    },
+    {
+     "tokens": 1,
+     "ns": 23089612
+    },
+    {
+     "tokens": 1,
+     "ns": 23617529
+    },
+    {
+     "tokens": 1,
+     "ns": 23400958
+    },
+    {
+     "tokens": 1,
+     "ns": 22829354
+    },
+    {
+     "tokens": 1,
+     "ns": 26348129
+    }
+   ],
+   "wallNs": 61494894737,
+   "divergence": {
+    "step": 4,
+    "pos": 29,
+    "engine": 15336,
+    "engineLogit": 23.010704040527344,
+    "oracle": 53277,
+    "secondId": 53277,
+    "secondLogit": 23.00981330871582,
+    "margin": 0.0008907318115234375,
+    "nearTie": true,
+    "prefixEqual": true
+   }
+  },
+  {
+   "name": "multi-turn",
+   "tag": "multi-turn",
+   "exit": 0,
+   "promptTokens": 41,
+   "steps": 8,
+   "greedy": [
+    7525,
+    803,
+    369,
+    2972,
+    32,
+    22891,
+    159034,
+    248046
+   ],
+   "equalsOracle": true,
+   "oraclePrefix": 8,
+   "promptNs": 963146578,
+   "decodeSteps": 7,
+   "decodeNs": 185906729,
+   "passes": [
+    {
+     "tokens": 1,
+     "ns": 24829149
+    },
+    {
+     "tokens": 1,
+     "ns": 24596469
+    },
+    {
+     "tokens": 1,
+     "ns": 24912455
+    },
+    {
+     "tokens": 1,
+     "ns": 24409387
+    },
+    {
+     "tokens": 1,
+     "ns": 23078025
+    },
+    {
+     "tokens": 1,
+     "ns": 23722697
+    },
+    {
+     "tokens": 1,
+     "ns": 23021028
+    },
+    {
+     "tokens": 1,
+     "ns": 24290082
+    },
+    {
+     "tokens": 1,
+     "ns": 23967237
+    },
+    {
+     "tokens": 1,
+     "ns": 22641335
+    },
+    {
+     "tokens": 1,
+     "ns": 22539280
+    },
+    {
+     "tokens": 1,
+     "ns": 22680593
+    },
+    {
+     "tokens": 1,
+     "ns": 22199284
+    },
+    {
+     "tokens": 1,
+     "ns": 22883654
+    },
+    {
+     "tokens": 1,
+     "ns": 22350947
+    },
+    {
+     "tokens": 1,
+     "ns": 22546999
+    },
+    {
+     "tokens": 1,
+     "ns": 22793748
+    },
+    {
+     "tokens": 1,
+     "ns": 22541949
+    },
+    {
+     "tokens": 1,
+     "ns": 22882085
+    },
+    {
+     "tokens": 1,
+     "ns": 24230885
+    },
+    {
+     "tokens": 1,
+     "ns": 22773479
+    },
+    {
+     "tokens": 1,
+     "ns": 23669110
+    },
+    {
+     "tokens": 1,
+     "ns": 24262914
+    },
+    {
+     "tokens": 1,
+     "ns": 24104300
+    },
+    {
+     "tokens": 1,
+     "ns": 22706202
+    },
+    {
+     "tokens": 1,
+     "ns": 22519030
+    },
+    {
+     "tokens": 1,
+     "ns": 21880519
+    },
+    {
+     "tokens": 1,
+     "ns": 22074469
+    },
+    {
+     "tokens": 1,
+     "ns": 22051261
+    },
+    {
+     "tokens": 1,
+     "ns": 22055321
+    },
+    {
+     "tokens": 1,
+     "ns": 22104719
+    },
+    {
+     "tokens": 1,
+     "ns": 22651504
+    },
+    {
+     "tokens": 1,
+     "ns": 24880326
+    },
+    {
+     "tokens": 1,
+     "ns": 23287736
+    },
+    {
+     "tokens": 1,
+     "ns": 23086666
+    },
+    {
+     "tokens": 1,
+     "ns": 24465165
+    },
+    {
+     "tokens": 1,
+     "ns": 23335005
+    },
+    {
+     "tokens": 1,
+     "ns": 24687915
+    },
+    {
+     "tokens": 1,
+     "ns": 24842629
+    },
+    {
+     "tokens": 1,
+     "ns": 24379919
+    },
+    {
+     "tokens": 1,
+     "ns": 29616909
+    }
+   ],
+   "wallNs": 60233096815,
+   "divergence": null
+  },
+  {
+   "name": "thinking",
+   "tag": "thinking",
+   "exit": 0,
+   "promptTokens": 19,
+   "steps": 48,
+   "greedy": [
+    90700,
+    8340,
+    25,
+    271,
+    16,
+    13,
+    220,
+    2972,
+    2014,
+    53983,
+    279,
+    5952,
+    64700,
+    561,
+    1156,
+    369,
+    9859,
+    3315,
+    279,
+    1324,
+    220,
+    18,
+    24,
+    16,
+    369,
+    264,
+    9944,
+    1324,
+    13,
+    271,
+    17,
+    13,
+    220,
+    2972,
+    34167,
+    12159,
+    5447,
+    64700,
+    357,
+    9944,
+    1324,
+    369,
+    264,
+    5629,
+    1324,
+    6826,
+    1056,
+    220
+   ],
+   "equalsOracle": true,
+   "oraclePrefix": 48,
+   "promptNs": 432578341,
+   "decodeSteps": 47,
+   "decodeNs": 1224500190,
+   "passes": [
+    {
+     "tokens": 1,
+     "ns": 24867518
+    },
+    {
+     "tokens": 1,
+     "ns": 22566379
+    },
+    {
+     "tokens": 1,
+     "ns": 22682604
+    },
+    {
+     "tokens": 1,
+     "ns": 22402747
+    },
+    {
+     "tokens": 1,
+     "ns": 22629837
+    },
+    {
+     "tokens": 1,
+     "ns": 22728883
+    },
+    {
+     "tokens": 1,
+     "ns": 22759250
+    },
+    {
+     "tokens": 1,
+     "ns": 22526831
+    },
+    {
+     "tokens": 1,
+     "ns": 22262243
+    },
+    {
+     "tokens": 1,
+     "ns": 22522981
+    },
+    {
+     "tokens": 1,
+     "ns": 22261853
+    },
+    {
+     "tokens": 1,
+     "ns": 22000264
+    },
+    {
+     "tokens": 1,
+     "ns": 22858336
+    },
+    {
+     "tokens": 1,
+     "ns": 22857907
+    },
+    {
+     "tokens": 1,
+     "ns": 22558270
+    },
+    {
+     "tokens": 1,
+     "ns": 21981315
+    },
+    {
+     "tokens": 1,
+     "ns": 22645576
+    },
+    {
+     "tokens": 1,
+     "ns": 22160977
+    },
+    {
+     "tokens": 1,
+     "ns": 25147516
+    }
+   ],
+   "wallNs": 60686234346,
+   "divergence": null
+  },
+  {
+   "name": "completion",
+   "tag": "completion",
+   "exit": 0,
+   "promptTokens": 7,
+   "steps": 24,
+   "greedy": [
+    2438,
+    11,
+    5983,
+    11,
+    321,
+    6105,
+    13,
+    3095,
+    1439,
+    7736,
+    513,
+    10539,
+    303,
+    5951,
+    23484,
+    1313,
+    11,
+    781,
+    7936,
+    4022,
+    3000,
+    13,
+    1061,
+    24057
+   ],
+   "equalsOracle": true,
+   "oraclePrefix": 24,
+   "promptNs": 167154972,
+   "decodeSteps": 23,
+   "decodeNs": 602924314,
+   "passes": [
+    {
+     "tokens": 1,
+     "ns": 25319730
+    },
+    {
+     "tokens": 1,
+     "ns": 22935824
+    },
+    {
+     "tokens": 1,
+     "ns": 22693125
+    },
+    {
+     "tokens": 1,
+     "ns": 23484890
+    },
+    {
+     "tokens": 1,
+     "ns": 22683155
+    },
+    {
+     "tokens": 1,
+     "ns": 22929995
+    },
+    {
+     "tokens": 1,
+     "ns": 26975697
+    }
+   ],
+   "wallNs": 59604373135,
+   "divergence": null
+  }
+ ],
+ "timing": [
+  {
+   "name": "gate-chat",
+   "tag": "gate-chat-rep1",
+   "exit": 0,
+   "promptTokens": 34,
+   "steps": 32,
+   "greedy": [
+    4350,
+    488,
+    1118,
+    1380,
+    310,
+    11538,
+    264,
+    12591,
+    11,
+    424,
+    10751,
+    1040,
+    488,
+    2224,
+    14537,
+    10488,
+    310,
+    2426,
+    494,
+    15218,
+    888,
+    13,
+    1394,
+    15192,
+    2047,
+    11,
+    1179,
+    1245,
+    11,
+    4313,
+    310,
+    7915
+   ],
+   "equalsOracle": true,
+   "oraclePrefix": 32,
+   "promptNs": 769396390,
+   "decodeSteps": 31,
+   "decodeNs": 822658048,
+   "passes": [
+    {
+     "tokens": 1,
+     "ns": 23667833
+    },
+    {
+     "tokens": 1,
+     "ns": 21719499
+    },
+    {
+     "tokens": 1,
+     "ns": 22371610
+    },
+    {
+     "tokens": 1,
+     "ns": 22347881
+    },
+    {
+     "tokens": 1,
+     "ns": 22386309
+    },
+    {
+     "tokens": 1,
+     "ns": 22343541
+    },
+    {
+     "tokens": 1,
+     "ns": 22402509
+    },
+    {
+     "tokens": 1,
+     "ns": 22324852
+    },
+    {
+     "tokens": 1,
+     "ns": 22355671
+    },
+    {
+     "tokens": 1,
+     "ns": 22438137
+    },
+    {
+     "tokens": 1,
+     "ns": 22050374
+    },
+    {
+     "tokens": 1,
+     "ns": 22360000
+    },
+    {
+     "tokens": 1,
+     "ns": 22126021
+    },
+    {
+     "tokens": 1,
+     "ns": 22552652
+    },
+    {
+     "tokens": 1,
+     "ns": 22798811
+    },
+    {
+     "tokens": 1,
+     "ns": 22069613
+    },
+    {
+     "tokens": 1,
+     "ns": 21877491
+    },
+    {
+     "tokens": 1,
+     "ns": 21880221
+    },
+    {
+     "tokens": 1,
+     "ns": 22403029
+    },
+    {
+     "tokens": 1,
+     "ns": 22847300
+    },
+    {
+     "tokens": 1,
+     "ns": 22956404
+    },
+    {
+     "tokens": 1,
+     "ns": 22330762
+    },
+    {
+     "tokens": 1,
+     "ns": 22785312
+    },
+    {
+     "tokens": 1,
+     "ns": 22528703
+    },
+    {
+     "tokens": 1,
+     "ns": 22463486
+    },
+    {
+     "tokens": 1,
+     "ns": 22749754
+    },
+    {
+     "tokens": 1,
+     "ns": 22734855
+    },
+    {
+     "tokens": 1,
+     "ns": 23151406
+    },
+    {
+     "tokens": 1,
+     "ns": 23986580
+    },
+    {
+     "tokens": 1,
+     "ns": 23461333
+    },
+    {
+     "tokens": 1,
+     "ns": 22297994
+    },
+    {
+     "tokens": 1,
+     "ns": 22292464
+    },
+    {
+     "tokens": 1,
+     "ns": 22385779
+    },
+    {
+     "tokens": 1,
+     "ns": 25537051
+    }
+   ],
+   "wallNs": 60782374011
+  },
+  {
+   "name": "gate-chat",
+   "tag": "gate-chat-rep2",
+   "exit": 0,
+   "promptTokens": 34,
+   "steps": 32,
+   "greedy": [
+    4350,
+    488,
+    1118,
+    1380,
+    310,
+    11538,
+    264,
+    12591,
+    11,
+    424,
+    10751,
+    1040,
+    488,
+    2224,
+    14537,
+    10488,
+    310,
+    2426,
+    494,
+    15218,
+    888,
+    13,
+    1394,
+    15192,
+    2047,
+    11,
+    1179,
+    1245,
+    11,
+    4313,
+    310,
+    7915
+   ],
+   "equalsOracle": true,
+   "oraclePrefix": 32,
+   "promptNs": 781509360,
+   "decodeSteps": 31,
+   "decodeNs": 832117697,
+   "passes": [
+    {
+     "tokens": 1,
+     "ns": 24879712
+    },
+    {
+     "tokens": 1,
+     "ns": 22612151
+    },
+    {
+     "tokens": 1,
+     "ns": 22810592
+    },
+    {
+     "tokens": 1,
+     "ns": 22820631
+    },
+    {
+     "tokens": 1,
+     "ns": 23008793
+    },
+    {
+     "tokens": 1,
+     "ns": 23725552
+    },
+    {
+     "tokens": 1,
+     "ns": 23042672
+    },
+    {
+     "tokens": 1,
+     "ns": 23315579
+    },
+    {
+     "tokens": 1,
+     "ns": 23383946
+    },
+    {
+     "tokens": 1,
+     "ns": 23056031
+    },
+    {
+     "tokens": 1,
+     "ns": 22712797
+    },
+    {
+     "tokens": 1,
+     "ns": 22582751
+    },
+    {
+     "tokens": 1,
+     "ns": 22378061
+    },
+    {
+     "tokens": 1,
+     "ns": 22721766
+    },
+    {
+     "tokens": 1,
+     "ns": 22768453
+    },
+    {
+     "tokens": 1,
+     "ns": 22965895
+    },
+    {
+     "tokens": 1,
+     "ns": 23345899
+    },
+    {
+     "tokens": 1,
+     "ns": 22889889
+    },
+    {
+     "tokens": 1,
+     "ns": 22402970
+    },
+    {
+     "tokens": 1,
+     "ns": 22122432
+    },
+    {
+     "tokens": 1,
+     "ns": 22523844
+    },
+    {
+     "tokens": 1,
+     "ns": 22608220
+    },
+    {
+     "tokens": 1,
+     "ns": 22549473
+    },
+    {
+     "tokens": 1,
+     "ns": 22499536
+    },
+    {
+     "tokens": 1,
+     "ns": 23044242
+    },
+    {
+     "tokens": 1,
+     "ns": 23069700
+    },
+    {
+     "tokens": 1,
+     "ns": 23942092
+    },
+    {
+     "tokens": 1,
+     "ns": 21800996
+    },
+    {
+     "tokens": 1,
+     "ns": 22115883
+    },
+    {
+     "tokens": 1,
+     "ns": 22835660
+    },
+    {
+     "tokens": 1,
+     "ns": 22973215
+    },
+    {
+     "tokens": 1,
+     "ns": 22575952
+    },
+    {
+     "tokens": 1,
+     "ns": 22783392
+    },
+    {
+     "tokens": 1,
+     "ns": 26250382
+    }
+   ],
+   "wallNs": 61392287281
+  },
+  {
+   "name": "gate-chat",
+   "tag": "gate-chat-rep3",
+   "exit": 0,
+   "promptTokens": 34,
+   "steps": 32,
+   "greedy": [
+    4350,
+    488,
+    1118,
+    1380,
+    310,
+    11538,
+    264,
+    12591,
+    11,
+    424,
+    10751,
+    1040,
+    488,
+    2224,
+    14537,
+    10488,
+    310,
+    2426,
+    494,
+    15218,
+    888,
+    13,
+    1394,
+    15192,
+    2047,
+    11,
+    1179,
+    1245,
+    11,
+    4313,
+    310,
+    7915
+   ],
+   "equalsOracle": true,
+   "oraclePrefix": 32,
+   "promptNs": 779664000,
+   "decodeSteps": 31,
+   "decodeNs": 811981256,
+   "passes": [
+    {
+     "tokens": 1,
+     "ns": 24069618
+    },
+    {
+     "tokens": 1,
+     "ns": 22572293
+    },
+    {
+     "tokens": 1,
+     "ns": 23674624
+    },
+    {
+     "tokens": 1,
+     "ns": 22642440
+    },
+    {
+     "tokens": 1,
+     "ns": 22645110
+    },
+    {
+     "tokens": 1,
+     "ns": 22500506
+    },
+    {
+     "tokens": 1,
+     "ns": 22414300
+    },
+    {
+     "tokens": 1,
+     "ns": 22594682
+    },
+    {
+     "tokens": 1,
+     "ns": 22431579
+    },
+    {
+     "tokens": 1,
+     "ns": 22609451
+    },
+    {
+     "tokens": 1,
+     "ns": 22514985
+    },
+    {
+     "tokens": 1,
+     "ns": 22949026
+    },
+    {
+     "tokens": 1,
+     "ns": 22703917
+    },
+    {
+     "tokens": 1,
+     "ns": 22373842
+    },
+    {
+     "tokens": 1,
+     "ns": 22344273
+    },
+    {
+     "tokens": 1,
+     "ns": 22288106
+    },
+    {
+     "tokens": 1,
+     "ns": 22405150
+    },
+    {
+     "tokens": 1,
+     "ns": 22490786
+    },
+    {
+     "tokens": 1,
+     "ns": 22228358
+    },
+    {
+     "tokens": 1,
+     "ns": 22607611
+    },
+    {
+     "tokens": 1,
+     "ns": 23203905
+    },
+    {
+     "tokens": 1,
+     "ns": 23750951
+    },
+    {
+     "tokens": 1,
+     "ns": 22508176
+    },
+    {
+     "tokens": 1,
+     "ns": 22136802
+    },
+    {
+     "tokens": 1,
+     "ns": 22264036
+    },
+    {
+     "tokens": 1,
+     "ns": 22560034
+    },
+    {
+     "tokens": 1,
+     "ns": 22684339
+    },
+    {
+     "tokens": 1,
+     "ns": 22744416
+    },
+    {
+     "tokens": 1,
+     "ns": 22959506
+    },
+    {
+     "tokens": 1,
+     "ns": 24970358
+    },
+    {
+     "tokens": 1,
+     "ns": 22943116
+    },
+    {
+     "tokens": 1,
+     "ns": 23569110
+    },
+    {
+     "tokens": 1,
+     "ns": 23171067
+    },
+    {
+     "tokens": 1,
+     "ns": 26799968
+    }
+   ],
+   "wallNs": 60570795392
+  }
+ ]
+}

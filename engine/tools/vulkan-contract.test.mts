@@ -27,7 +27,7 @@ describe("Vulkan route sources", () => {
     assert.match(vk, /vmax-k \[\] :i64 36/);
     assert.match(vk, /vkCmdBindDescriptorSets/);
     assert.match(vk, /vkCmdPipelineBarrier2/);
-    assert.match(q35vk, /\(defn kernel-ids \[\] :vector-i64 \(vector-i64 0 1 2 3 4 5 6 7 8 9 10 11 12 13\)\)/);
+    assert.match(q35vk, /\(defn kernel-ids \[\] :vector-i64 \(if \(> \(v\/max-pass\) 1\) \(vector-i64 0 1 2 3 4 5 6 7 8 9 10 11 12 13 21 22 23 24 26\) \(vector-i64 0 1 2 3 4 5 6 7 8 9 10 11 12 13\)\)\)/);
   });
 
   it("verifies the model's digest before it reads the weights, with the Linux struct stat", () => {
@@ -36,8 +36,44 @@ describe("Vulkan route sources", () => {
   });
 });
 
+// the latest run-vk record (a batched one sorts after a plain one of the same day)
+const runRecords = readdirSync(root + "bench/results").filter((d) => /-s-vulkan(-batched)?$/.test(d)).sort();
+
+describe("the batched prompt pass (mm, dnfn)", () => {
+  it("takes up to 16 prompt tokens per pass, mm for the matvecs and dnfn for more than two tokens", () => {
+    assert.match(q35vk, /\(defn nb \[\] :i64 \(v\/max-pass\)\)/);
+    assert.match(vk, /\(defn max-pass \[\] :i64 16\)/, "Vulkan: mm and dnfn");
+    assert.match(read("engine/gpu/webgpu/kusanagi/engine/vk.kotoba"), /\(defn max-pass \[\] :i64 1\)/, "WebGPU: no WGSL of mm and dnfn, one token per pass");
+    assert.match(read("engine/run-wg.kotoba"), /\(q\/run f model digest wgsl ids steps 32 mg \(q\/nb\)\)/);
+    assert.match(q35vk, /\(v\/disp! f R V \(\+ 21 \(k\/k-mv dt\)\) \(quot \(\+ rows 15\) 16\) 1 /, "mm: kernel 21 + the dtype's mv id, 16 rows per workgroup");
+    assert.match(q35vk, /\(if \(> n 2\)\s+\(v\/disp! f R V \(k\/k-dnfn\) 32 1/);
+    assert.match(q35vk, /\(defn slot-after \[s :i64 n :i64\] :i64 \(rem \(\+ s \(if \(> n 2\) 1 n\)\) 3\)\)/, "the state slot moves as Metal's (and srv/serve.kotoba's)");
+    assert.match(q35vk, /\(= o 5\) \(nb\)/, "the server sends passes of up to nb tokens");
+    // the server's first decode step embeds token -pr0 (pr0 the last prompt pass's size), the arena word oTOK + pr0 - 1
+    assert.match(q35vk, /\(q\/oLG\) \(\+ \(q\/oTOK\) \(- n 1\)\) \(q\/oLOG\)/, "the head token j = n - 1 leaves its argmax in word oTOK + j, as on Metal");
+    assert.match(read("engine/src/kusanagi/engine/srv/serve.kotoba"), /\(vector-assoc! TK 0 \(- 0 pr0\)\)/);
+    assert.match(q35vk, /\(if \(= s 1\) \(- 0 \(- np \(\* pn \(quot \(- np 1\) pn\)\)\)\) -1\)/, "run-vk feeds its first decode step as the server does");
+    assert.match(read("engine/src/kusanagi/engine/srv/serve.kotoba"), /\(rem \(\+ sl \(if \(> n 2\) 1 n\)\) 3\)/);
+  });
+  const pass1 = readdirSync(root + "bench/results").filter((d) => d.endsWith("-s-vulkan-pass1")).sort().at(-1);
+  it("has a before/after record pair on one build: passes of 1 and 16 tokens, both oracle-checked", () => {
+    assert.ok(pass1, "bench/results/*-s-vulkan-pass1");
+    const after = JSON.parse(read(`bench/results/${runRecords.at(-1)}/summary.json`));
+    const before = JSON.parse(read(`bench/results/${pass1}/summary.json`));
+    assert.equal(after.pass, 16);
+    assert.equal(before.pass, 1);
+    for (const s of [after, before]) assert.equal(s.status, "PASS_S_VULKAN_RUN");
+    const ra = JSON.parse(read(`bench/results/${runRecords.at(-1)}/raw/results.json`));
+    const rb = JSON.parse(read(`bench/results/${pass1}/raw/results.json`));
+    assert.equal(ra.image.sha256, rb.image.sha256, "the same kusanagi-run-vk image");
+    assert.deepEqual(ra.modules, rb.modules, "the same SPIR-V");
+    for (const r of ra.timing) assert.deepEqual(r.passes.map((p: { tokens: number }) => p.tokens), [16, 16, 2], r.tag);
+    for (const r of rb.timing) assert.equal(r.passes.length, 34, r.tag);
+  });
+});
+
 describe("the s-vulkan record", () => {
-  const dir = readdirSync(root + "bench/results").filter((d) => d.endsWith("-s-vulkan")).sort().at(-1);
+  const dir = runRecords.at(-1);
   it("exists and passes", () => {
     assert.ok(dir, "bench/results/*-s-vulkan");
     const summary = JSON.parse(read(`bench/results/${dir}/summary.json`));
@@ -107,7 +143,7 @@ describe("the Vulkan server (kusanagi-serve-vk)", () => {
     assert.match(read("engine/src/kusanagi/engine/cpu/qwen35.kotoba"), /\(b\/stamp-same! f R fd shv\)/);
   });
 
-  const sdir = readdirSync(root + "bench/results").filter((d) => d.endsWith("-s-vulkan-serve")).sort().at(-1);
+  const sdir = readdirSync(root + "bench/results").filter((d) => /-s-vulkan-serve(-batched)?$/.test(d)).sort().at(-1);
   it("has a passing record: oracle (near-ties apart), prompt ids, streams, errors, the process", () => {
     assert.ok(sdir, "bench/results/*-s-vulkan-serve");
     const s = JSON.parse(read(`bench/results/${sdir}/summary.json`));

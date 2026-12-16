@@ -138,3 +138,5 @@
     p))
 ;; the widest grid dimension WebGPU guarantees (maxComputeWorkgroupsPerDimension)
 (defn max-groups [] :i64 65535)
+;; the most tokens a prompt pass takes: 1, as Amu writes no WGSL for the batched kernels (mm, dnfn) yet
+(defn max-pass [] :i64 1)
