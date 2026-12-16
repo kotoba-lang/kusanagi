@@ -1,0 +1,25 @@
+{
+  "device": {
+    "serial": "127.0.0.1:6520",
+    "release": "17",
+    "model": "Cuttlefish x86_64 phone 64-bit only",
+    "product": "vsoc_x86_64_only",
+    "fingerprint": "generic/aosp_cf_x86_64_only_phone/vsoc_x86_64_only:17/CP4A.261205.010/eng:userdebug/test-keys",
+    "abi": "x86_64",
+    "egl": "angle",
+    "vulkan": "ranchu",
+    "webview": "157.0.8103.78",
+    "memTotalKb": 3962164
+  },
+  "status": 120,
+  "stdout": "{:status :trap :exit 120 :fuel {:initial 9007199254740991 :remaining 9007199254739191 :metered false}}\n",
+  "stderr": "usage: kusanagi-run-wg --model FILE.gguf --digest FILE.sha256 --wgsl DIR --ids N,N,.. --steps N [--margins 1]\nKEXE_TRAP {:kind :signal :signal :SIGTRAP}\n",
+  "adapter": null,
+  "ms": 7.0999999940395355,
+  "userAgent": "Mozilla/5.0 (Linux; Android 17; Cuttlefish x86_64 phone 64-bit only Build/CP4A.261205.010; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/157.0.8103.78 Safari/537.36",
+  "pageWebgpu": {
+    "gpu": true,
+    "adapter": null,
+    "compat": null
+  }
+}

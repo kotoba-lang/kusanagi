@@ -64,7 +64,16 @@ afterwards. The page fetches its job, reads the files by Range requests and post
 
 See [`bench/results/2026-12-17-s-wasm-browser`](../bench/results/2026-12-17-s-wasm-browser/README.md).
 
-RESULTS-PLACEHOLDER
+On gad (Radeon 8060S, RADV) in Chrome headless shell 159, on the 7 cases of the E4 record and on the same prompt
+ids, 6 cases equal the Metal engine's greedy oracle on every token. In `code` the 5th pick is a near-tie: the two
+largest logits are 0.00089 apart, and the Vulkan route picks the same token with the same two logits. On
+gate-chat a decode token took 35.4 ms (Vulkan on the same GPU: 26.0 ms). A page takes about 190 s per case; most
+of it is the module's sha256 of the 2.7 GB model in scalar wasm and the weight upload. These are single runs, not a
+benchmark.
+
+The Vulkan route was taken again after the move to `engine/gpu/vulkan`
+([`2026-12-17b-s-vulkan`](../bench/results/2026-12-17b-s-vulkan/README.md),
+[`2026-12-17b-s-vulkan-serve`](../bench/results/2026-12-17b-s-vulkan-serve/README.md)); both pass as before.
 
 ## What is open
 
@@ -72,7 +81,8 @@ RESULTS-PLACEHOLDER
   but `requestAdapter()` answers null, on the page and in the Worker, including with WebView's debug command line
   (`--enable-unsafe-webgpu --ignore-gpu-blocklist`, Vulkan or the OpenGL ES compatibility adapter). The console
   says `Failed to create WebGPU Context Provider`. The VM's GPU is gfxstream over the host's RADV. The page, the
-  Worker, the files by range and the result reach the harness, so the WebGPU adapter is the missing piece. See the
-  record for the next step.
+  Worker and the module run and the result reaches the harness, so the WebGPU adapter is the missing piece. Next:
+  an Awai OS WebView whose GPU path gives WebGPU an adapter, with the RAM and storage for the 2.7 GB model (this VM
+  has 4 GB and 1.2 GB free on /data); then `webview-check.mts gate`.
 - The prompt goes one token per pass, as on the Vulkan route. There is no drafting.
 - One browser build and one GPU. Other WebGPU back ends (Metal, D3D12) were not run.

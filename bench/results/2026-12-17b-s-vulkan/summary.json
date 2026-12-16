@@ -1,0 +1,89 @@
+{
+ "status": "PASS_S_VULKAN_RUN",
+ "device": "Radeon 8060S Graphics (RADV GFX1151)",
+ "tie": 0.01,
+ "equal": 6,
+ "nearTie": 1,
+ "cases": [
+  {
+   "name": "gate-chat",
+   "promptTokens": 34,
+   "steps": 32,
+   "equalsOracle": true,
+   "oraclePrefix": 32,
+   "divergence": null
+  },
+  {
+   "name": "capital",
+   "promptTokens": 24,
+   "steps": 2,
+   "equalsOracle": true,
+   "oraclePrefix": 2,
+   "divergence": null
+  },
+  {
+   "name": "system-ja",
+   "promptTokens": 38,
+   "steps": 7,
+   "equalsOracle": true,
+   "oraclePrefix": 7,
+   "divergence": null
+  },
+  {
+   "name": "code",
+   "promptTokens": 26,
+   "steps": 48,
+   "equalsOracle": false,
+   "oraclePrefix": 4,
+   "divergence": {
+    "step": 4,
+    "pos": 29,
+    "engine": 15336,
+    "engineLogit": 23.010704040527344,
+    "oracle": 53277,
+    "secondId": 53277,
+    "secondLogit": 23.00981330871582,
+    "margin": 0.0008907318115234375,
+    "nearTie": true,
+    "prefixEqual": true
+   }
+  },
+  {
+   "name": "multi-turn",
+   "promptTokens": 41,
+   "steps": 8,
+   "equalsOracle": true,
+   "oraclePrefix": 8,
+   "divergence": null
+  },
+  {
+   "name": "thinking",
+   "promptTokens": 19,
+   "steps": 48,
+   "equalsOracle": true,
+   "oraclePrefix": 48,
+   "divergence": null
+  },
+  {
+   "name": "completion",
+   "promptTokens": 7,
+   "steps": 24,
+   "equalsOracle": true,
+   "oraclePrefix": 24,
+   "divergence": null
+  }
+ ],
+ "gateChat": {
+  "reps": 3,
+  "decodeNsPerToken": {
+   "median": 26027579.70967742,
+   "min": 25882163.741935484,
+   "max": 26040514.387096774
+  },
+  "promptNsPerToken": {
+   "median": 26276744.61764706,
+   "min": 26049632.32352941,
+   "max": 26483908.55882353
+  }
+ }
+}

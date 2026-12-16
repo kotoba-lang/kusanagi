@@ -1763,7 +1763,7 @@
     {
       "factId": "f-webview-no-webgpu",
       "subject": "WebView 157 in the gad Cuttlefish VM has no WebGPU adapter",
-      "observedValue": "Android System WebView 157.0.8103.78 in the gad Cuttlefish VM (Android 17, 4 GB, gfxstream over RADV) loads engine/web over loopback (adb reverse) and runs the module's Worker, but navigator.gpu.requestAdapter() answers null on the page and in the Worker, also with WebView's debug command line (--enable-unsafe-webgpu --ignore-gpu-blocklist; Vulkan or the OpenGL ES compatibility adapter); the console says Failed to create WebGPU Context Provider (engine/tools/webview-check.mts). The CPU build (3 GB of linear memory) did not finish in the VM's 4 GB.",
+      "observedValue": "Android System WebView 157.0.8103.78 in the gad Cuttlefish VM (Android 17, 4 GB, gfxstream over RADV) loads engine/web over loopback (adb reverse) and runs the module's Worker, but navigator.gpu.requestAdapter() answers null on the page and in the Worker, also with WebView's debug command line (--enable-unsafe-webgpu --ignore-gpu-blocklist; Vulkan or the OpenGL ES compatibility adapter); the console says Failed to create WebGPU Context Provider (engine/tools/webview-check.mts). Two runs that read the 2.7 GB model there (the CPU build, and this module up to its digest check) returned no result (not diagnosed; the VM has 4 GB).",
       "status": "observed",
       "evidenceKind": "live-probe",
       "evidenceRef": "kotoba-lang/kusanagi:bench/results/2026-12-17-s-wasm-browser/README.md",
