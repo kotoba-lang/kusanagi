@@ -67,6 +67,13 @@
 ;; ---- files ----------------------------------------------------------------------------------------------------
 ;; open(path, 0): read-only only, the NUL-ended path relative to the preopened directory; another flag is refused
 (defn- open-ro [p :i64 fl :i64] :i64 (if (= (bit-and fl 4294967295) 0) (kxrt-w-open p (strlen p)) -22))
+;; pread until n bytes, the end of the file or an error: a WASI runtime may answer a part of the request (wasmtime gives
+;; at most 64 KiB per fd_pread), where Linux fills a regular file's read and the engine requires every byte it asked for
+(defn- pread-all [fd :i64 a :i64 n :i64 off :i64] :i64
+  (loop [k 0]
+    (if (>= k n) k
+      (let [r (kxrt-w-pread fd (+ a k) (- n k) (+ off k))]
+        (cond (< r 0) (if (= k 0) r k) (= r 0) k :else (recur (+ k r)))))))
 ;; lseek: the engine only asks for the size (offset 0 from SEEK_END) and reads with pread, so the file position is
 ;; never used; SEEK_SET answers the offset, SEEK_END the size plus it, SEEK_CUR is refused
 (defn- lseek [fd :i64 off :i64 wh :i64] :i64
@@ -87,7 +94,7 @@
       (= id (dlsym-id)) (lookup b)
       (= id 2) (malloc a)
       (= id 3) (open-ro a b)
-      (= id 4) (kxrt-w-pread a b c d)
+      (= id 4) (pread-all a b c d)
       (= id 5) (lseek a b c)
       (= id 6) (kxrt-w-close a)
       (= id 7) (kxrt-w-write a b c)
