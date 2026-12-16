@@ -1,0 +1,232 @@
+(ns kusanagi.engine.vk
+  (:require [kusanagi.engine.base :as b]))
+
+;; Vulkan helpers of the engine library (migration step s-vulkan): the Metal helpers' role on Linux, through the
+;; system libvulkan.so.1 reached with the boot function only (dlopen and dlsym from the boot scratch, C calls by op 3).
+;; Built by Amu's route B2 (ADR 0375: the image maps libvulkan and the ICD itself; no ld.so, no glibc). The kernels are
+;; the engine's (same kernel ids, same P fields a..q, bindings 0 W bytes, 1 A floats, 2 P), as SPIR-V that Amu's KIR
+;; v2 builder writes (`image modules DIR` of amu tools/b2/93-engine-dispatch.kotoba: DIR/eng-K.spv); their workgroup
+;; shapes are their own, so a driver gives each dispatch its Vulkan grid (see model/q35vk.kotoba).
+;;
+;; V, a vector: 0 libvulkan  1 device  2 queue  3 W buffer  4 W memory  5 W mapped  6 A buffer  7 A memory
+;;   8 A mapped  9 P buffer  10 P memory  11 P mapped  12 pipeline layout  13 a cell holding the descriptor set
+;;   14 the command buffer  15 a cell holding it  16 submit info  17 the compute -> compute dependency info
+;;   18 the compute -> host dependency info  19 a cell for the dynamic offset  20 dispatches recorded  21 calloc
+;;   22 begin info  23 the instance  24 the physical device's name (C string)
+;;   32..41 vkCmdBindPipeline vkCmdBindDescriptorSets vkCmdDispatch vkCmdPipelineBarrier2 vkBeginCommandBuffer
+;;   vkEndCommandBuffer vkQueueSubmit vkQueueWaitIdle vkResetCommandBuffer clock_gettime
+;;   48..83 the compute pipeline of kernel id k at 48 + k (0: none)
+
+(defn vmax-k [] :i64 36)
+;; P records per command buffer (each 256 bytes: the dynamic-offset alignment every device meets)
+(defn vmax-disp [] :i64 2048)
+
+;; trap unless a VkResult is VK_SUCCESS
+(defn- ok [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 what :string r :i64] :i64
+  (if (= (bit-and r 4294967295) 0) 0
+    (let [w (b/wr-text f R (string-concat "refused: vulkan " (string-concat what (string-concat " result " (string-concat (string-from-i64 (bit-and r 4294967295)) "\n")))))]
+      (vector-at [0] 1))))
+
+;; a C call with up to eight arguments (b/cc passes five): the words at scratch + 64, op 3
+(defn call8 [f [:fn [[:i64 :i64 :i64] :i64]] fp :i64 a :i64 c :i64 d :i64 e :i64 g :i64 h :i64 i :i64 j :i64] :i64
+  (let [s (+ (b/scratch f) 64)
+        u0 (b/poke f s a) u1 (b/poke f (+ s 8) c) u2 (b/poke f (+ s 16) d) u3 (b/poke f (+ s 24) e)
+        u4 (b/poke f (+ s 32) g) u5 (b/poke f (+ s 40) h) u6 (b/poke f (+ s 48) i) u7 (b/poke f (+ s 56) j)]
+    (f 3 fp s)))
+
+;; a u32 at p (four byte stores: the boot function stores 8 or 1 bytes)
+(defn w32 [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 v :i64] :i64
+  (let [a (b/poke8 f p (bit-and v 255)) c (b/poke8 f (+ p 1) (bit-and (u64-shift-right v 8) 255))
+        d (b/poke8 f (+ p 2) (bit-and (u64-shift-right v 16) 255))]
+    (b/poke8 f (+ p 3) (bit-and (u64-shift-right v 24) 255))))
+(defn r32 [f [:fn [[:i64 :i64 :i64] :i64]] p :i64] :i64 (bit-and (b/peek f p) 4294967295))
+
+;; n zeroed bytes
+(defn- zalloc [f [:fn [[:i64 :i64 :i64] :i64]] calloc :i64 n :i64] :i64 (b/cc f calloc 1 n 0 0 0))
+
+;; a libvulkan entry point by name
+(defn vsym [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 lib :i64 name :string] :i64
+  (let [base (b/scratch f)
+        u (b/put-text f (+ base 256) name)
+        p (b/cc f (b/peek f base) lib (+ base 256) 0 0 0)]
+    (if (= p 0) (let [w (b/wr-text f R (string-concat "refused: libvulkan has no " (string-concat name "\n")))] (vector-at [0] 1)) p)))
+
+;; the first memory type in bits that is HOST_VISIBLE | HOST_COHERENT
+(defn- memtype [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 mp :i64 bits :i64] :i64
+  (loop [i 0]
+    (cond (>= i (r32 f mp)) (let [w (b/wr-text f R "refused: vulkan has no host-visible coherent memory type\n")] (vector-at [0] 1))
+          (and (not= (bit-and bits (i64-shift-left 1 i)) 0) (= (bit-and (r32 f (+ mp (+ 4 (* 8 i)))) 6) 6)) i
+          :else (recur (+ i 1)))))
+
+;; a storage buffer of size bytes with host-visible coherent memory of its own, mapped: [buffer memory address]
+(defn- buffer [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 lib :i64 calloc :i64 dev :i64 mp :i64 size :i64] :vector-i64
+  (let [bi (zalloc f calloc 56) b1 (w32 f bi 12) b2 (b/poke f (+ bi 24) size) b3 (w32 f (+ bi 32) 32)
+        bp (zalloc f calloc 8)
+        r1 (ok f R "vkCreateBuffer" (b/cc f (vsym f R lib "vkCreateBuffer") dev bi 0 bp 0))
+        buf (b/peek f bp)
+        req (zalloc f calloc 24) r2 (b/cc f (vsym f R lib "vkGetBufferMemoryRequirements") dev buf req 0 0)
+        ai (zalloc f calloc 32) a1 (w32 f ai 5) a2 (b/poke f (+ ai 16) (b/peek f req)) a3 (w32 f (+ ai 24) (memtype f R mp (r32 f (+ req 16))))
+        mmp (zalloc f calloc 8)
+        r3 (ok f R "vkAllocateMemory" (b/cc f (vsym f R lib "vkAllocateMemory") dev ai 0 mmp 0))
+        mem (b/peek f mmp)
+        r4 (ok f R "vkBindBufferMemory" (b/cc f (vsym f R lib "vkBindBufferMemory") dev buf mem 0 0))
+        ap (zalloc f calloc 8)
+        r5 (ok f R "vkMapMemory" (call8 f (vsym f R lib "vkMapMemory") dev mem 0 -1 0 ap 0 0))]
+    (vector-i64 buf mem (b/peek f ap))))
+
+;; the compute pipeline of the SPIR-V file path
+(defn- pipeline [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 lib :i64 calloc :i64 dev :i64 layout :i64 path :string] :i64
+  (let [fd (b/cc f (b/sym f "open") (b/cstr f (vector-at R 3) path) 0 0 0 0)
+        u0 (if (< (bit-and fd 4294967295) 2147483648) 0 (let [w (b/wr-text f R (string-concat "refused: cannot open " (string-concat path "\n")))] (vector-at [0] 1)))
+        n (b/cc f (b/sym f "lseek") fd 0 2 0 0)
+        code (zalloc f calloc (+ n 8))
+        got (b/cc f (b/sym f "pread") fd code n 0 0)
+        u1 (if (and (= got n) (> n 20)) 0 (let [w (b/wr-text f R (string-concat "refused: short read of " (string-concat path "\n")))] (vector-at [0] 1)))
+        c (b/cc f (b/sym f "close") fd 0 0 0 0)
+        smi (zalloc f calloc 40) s1 (w32 f smi 16) s2 (b/poke f (+ smi 24) n) s3 (b/poke f (+ smi 32) code)
+        smp (zalloc f calloc 8)
+        r1 (ok f R "vkCreateShaderModule" (b/cc f (vsym f R lib "vkCreateShaderModule") dev smi 0 smp 0))
+        entry (b/cstr f (vector-at R 3) "main")
+        cpi (zalloc f calloc 96) c1 (w32 f cpi 29) c2 (w32 f (+ cpi 24) 18) c3 (w32 f (+ cpi 44) 32) c4 (b/poke f (+ cpi 48) (b/peek f smp))
+        c5 (b/poke f (+ cpi 56) entry) c6 (b/poke f (+ cpi 72) layout) c7 (w32 f (+ cpi 88) 4294967295)
+        pp (zalloc f calloc 8)
+        r2 (ok f R (string-concat "vkCreateComputePipelines " path) (call8 f (vsym f R lib "vkCreateComputePipelines") dev 0 1 cpi 0 pp 0 0))]
+    (b/peek f pp)))
+
+;; device 0's first compute queue, buffers of wlen (W) and alen (A) bytes, the pipelines of the kernel ids ks from
+;; DIR/eng-K.spv, one descriptor set (W, A, and P as a dynamic storage buffer of one 64-byte record), one command
+;; buffer; returns V
+(defn open [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 dir :string ks :vector-i64 wlen :i64 alen :i64] :vector-i64
+  (let [calloc (b/sym f "calloc")
+        lib (b/open-framework f (b/sym f "dlopen") "libvulkan.so.1")
+        V (vector-alloc 96)
+        z0 (loop [i 0] (if (= i 96) 0 (let [w (vector-assoc! V i 0)] (recur (+ i 1)))))
+        an (b/cstr f (vector-at R 3) "kusanagi")
+        app (zalloc f calloc 48) a2 (b/poke f (+ app 16) an) a3 (w32 f (+ app 24) 1) a4 (b/poke f (+ app 32) an) a5 (w32 f (+ app 40) 1)
+        a6 (w32 f (+ app 44) 4206592)
+        ci (zalloc f calloc 64) c1 (w32 f ci 1) c2 (b/poke f (+ ci 24) app)
+        ip (zalloc f calloc 8)
+        r1 (ok f R "vkCreateInstance" (b/cc f (vsym f R lib "vkCreateInstance") ci 0 ip 0 0))
+        inst (b/peek f ip)
+        cnt (zalloc f calloc 8) s1 (w32 f cnt 1) devs (zalloc f calloc 8)
+        r2 (bit-and (b/cc f (vsym f R lib "vkEnumeratePhysicalDevices") inst cnt devs 0 0) 4294967295)
+        r2ok (if (or (= r2 0) (= r2 5)) 0 (ok f R "vkEnumeratePhysicalDevices" r2))
+        pd (if (= (r32 f cnt) 0) (let [w (b/wr-text f R "refused: vulkan has no physical device\n")] (vector-at [0] 1)) (b/peek f devs))
+        props (zalloc f calloc 1024) gp (b/cc f (vsym f R lib "vkGetPhysicalDeviceProperties") pd props 0 0 0)
+        qn (zalloc f calloc 8) q0 (b/cc f (vsym f R lib "vkGetPhysicalDeviceQueueFamilyProperties") pd qn 0 0 0)
+        qp (zalloc f calloc (* 24 (+ (r32 f qn) 1))) q1 (b/cc f (vsym f R lib "vkGetPhysicalDeviceQueueFamilyProperties") pd qn qp 0 0)
+        fam (loop [i 0] (cond (>= i (r32 f qn)) (let [w (b/wr-text f R "refused: vulkan has no compute queue family\n")] (vector-at [0] 1))
+                              (not= (bit-and (r32 f (+ qp (* 24 i))) 2) 0) i :else (recur (+ i 1))))
+        prio (zalloc f calloc 8) p1 (w32 f prio 1065353216)
+        qci (zalloc f calloc 40) qc1 (w32 f qci 2) qc2 (w32 f (+ qci 20) fam) qc3 (w32 f (+ qci 24) 1) qc4 (b/poke f (+ qci 32) prio)
+        ;; synchronization2 (core in 1.3): vkCmdPipelineBarrier2 takes two arguments, the boot function's op 3 eight
+        s2f (zalloc f calloc 24) sf1 (w32 f s2f 1000314007) sf2 (w32 f (+ s2f 16) 1)
+        dci (zalloc f calloc 72) d1 (w32 f dci 3) d0 (b/poke f (+ dci 8) s2f) d2 (w32 f (+ dci 20) 1) d3 (b/poke f (+ dci 24) qci)
+        dp (zalloc f calloc 8)
+        r3 (ok f R "vkCreateDevice" (b/cc f (vsym f R lib "vkCreateDevice") pd dci 0 dp 0))
+        dev (b/peek f dp)
+        qq (zalloc f calloc 8) gq (b/cc f (vsym f R lib "vkGetDeviceQueue") dev fam 0 qq 0)
+        mp (zalloc f calloc 528) gm (b/cc f (vsym f R lib "vkGetPhysicalDeviceMemoryProperties") pd mp 0 0 0)
+        BW (buffer f R lib calloc dev mp wlen) BA (buffer f R lib calloc dev mp alen) BP (buffer f R lib calloc dev mp (* 256 (vmax-disp)))
+        ;; the set layout: 0 W, 1 A (storage buffers), 2 P (dynamic storage buffer)
+        binds (zalloc f calloc 72)
+        bs (loop [i 0] (if (= i 3) 0
+             (let [o (+ binds (* 24 i)) x1 (w32 f o i) x2 (w32 f (+ o 4) (if (= i 2) 8 7)) x3 (w32 f (+ o 8) 1) x4 (w32 f (+ o 12) 32)] (recur (+ i 1)))))
+        dli (zalloc f calloc 32) dl1 (w32 f dli 32) dl2 (w32 f (+ dli 20) 3) dl3 (b/poke f (+ dli 24) binds)
+        dlp (zalloc f calloc 8)
+        r5 (ok f R "vkCreateDescriptorSetLayout" (b/cc f (vsym f R lib "vkCreateDescriptorSetLayout") dev dli 0 dlp 0))
+        pli (zalloc f calloc 48) pl1 (w32 f pli 30) pl2 (w32 f (+ pli 20) 1) pl3 (b/poke f (+ pli 24) dlp)
+        plp (zalloc f calloc 8)
+        r6 (ok f R "vkCreatePipelineLayout" (b/cc f (vsym f R lib "vkCreatePipelineLayout") dev pli 0 plp 0))
+        layout (b/peek f plp)
+        pk (loop [i 0] (if (= i (vector-count ks)) 0
+             (let [k (vector-at ks i)
+                   p (pipeline f R lib calloc dev layout (string-concat dir (string-concat "/eng-" (string-concat (string-from-i64 k) ".spv"))))
+                   w (vector-assoc! V (+ 48 k) p)]
+               (recur (+ i 1)))))
+        psz (zalloc f calloc 16) ps1 (w32 f psz 7) ps2 (w32 f (+ psz 4) 2) ps3 (w32 f (+ psz 8) 8) ps4 (w32 f (+ psz 12) 1)
+        dpi (zalloc f calloc 40) dp1 (w32 f dpi 33) dp2 (w32 f (+ dpi 20) 1) dp3 (w32 f (+ dpi 24) 2) dp4 (b/poke f (+ dpi 32) psz)
+        dpp (zalloc f calloc 8)
+        r8 (ok f R "vkCreateDescriptorPool" (b/cc f (vsym f R lib "vkCreateDescriptorPool") dev dpi 0 dpp 0))
+        dsa (zalloc f calloc 40) da1 (w32 f dsa 34) da2 (b/poke f (+ dsa 16) (b/peek f dpp)) da3 (w32 f (+ dsa 24) 1) da4 (b/poke f (+ dsa 32) dlp)
+        setp (zalloc f calloc 8)
+        r9 (ok f R "vkAllocateDescriptorSets" (b/cc f (vsym f R lib "vkAllocateDescriptorSets") dev dsa setp 0 0))
+        infos (zalloc f calloc 72) writes (zalloc f calloc 192)
+        wr (loop [i 0] (if (= i 3) 0
+             (let [inf (+ infos (* 24 i))
+                   x1 (b/poke f inf (vector-at (cond (= i 0) BW (= i 1) BA :else BP) 0))
+                   x2 (b/poke f (+ inf 16) (if (= i 2) 64 -1))
+                   w (+ writes (* 64 i)) y1 (w32 f w 35) y2 (b/poke f (+ w 16) (b/peek f setp)) y3 (w32 f (+ w 24) i)
+                   y4 (w32 f (+ w 32) 1) y5 (w32 f (+ w 36) (if (= i 2) 8 7)) y6 (b/poke f (+ w 48) inf)]
+               (recur (+ i 1)))))
+        ud (b/cc f (vsym f R lib "vkUpdateDescriptorSets") dev 3 writes 0 0)
+        cpo (zalloc f calloc 24) co1 (w32 f cpo 39) co2 (w32 f (+ cpo 16) 2) co3 (w32 f (+ cpo 20) fam)
+        cpp (zalloc f calloc 8)
+        r10 (ok f R "vkCreateCommandPool" (b/cc f (vsym f R lib "vkCreateCommandPool") dev cpo 0 cpp 0))
+        cba (zalloc f calloc 32) cb1 (w32 f cba 40) cb2 (b/poke f (+ cba 16) (b/peek f cpp)) cb3 (w32 f (+ cba 28) 1)
+        cbp (zalloc f calloc 8)
+        r11 (ok f R "vkAllocateCommandBuffers" (b/cc f (vsym f R lib "vkAllocateCommandBuffers") dev cba cbp 0 0))
+        si (zalloc f calloc 72) si1 (w32 f si 4) si2 (w32 f (+ si 40) 1) si3 (b/poke f (+ si 48) cbp)
+        ;; VkMemoryBarrier2 + VkDependencyInfo: compute shader writes -> compute shader reads and writes; and -> host reads
+        mb (zalloc f calloc 48) m1 (w32 f mb 1000314000) m2 (b/poke f (+ mb 16) 2048) m3 (b/poke f (+ mb 24) 64)
+        m4 (b/poke f (+ mb 32) 2048) m5 (b/poke f (+ mb 40) 96)
+        di (zalloc f calloc 64) di1 (w32 f di 1000314003) di2 (w32 f (+ di 20) 1) di3 (b/poke f (+ di 24) mb)
+        mh (zalloc f calloc 48) h1 (w32 f mh 1000314000) h2 (b/poke f (+ mh 16) 2048) h3 (b/poke f (+ mh 24) 64)
+        h4 (b/poke f (+ mh 32) 16384) h5 (b/poke f (+ mh 40) 8192)
+        dh (zalloc f calloc 64) dh1 (w32 f dh 1000314003) dh2 (w32 f (+ dh 20) 1) dh3 (b/poke f (+ dh 24) mh)
+        bgi (zalloc f calloc 32) bg1 (w32 f bgi 42) bg2 (w32 f (+ bgi 16) 1)
+        v0 (vector-assoc! V 0 lib) v1 (vector-assoc! V 1 dev) v2 (vector-assoc! V 2 (b/peek f qq))
+        v3 (vector-assoc! V 3 (vector-at BW 0)) v4 (vector-assoc! V 4 (vector-at BW 1)) v5 (vector-assoc! V 5 (vector-at BW 2))
+        v6 (vector-assoc! V 6 (vector-at BA 0)) v7 (vector-assoc! V 7 (vector-at BA 1)) v8 (vector-assoc! V 8 (vector-at BA 2))
+        v9 (vector-assoc! V 9 (vector-at BP 0)) v10 (vector-assoc! V 10 (vector-at BP 1)) v11 (vector-assoc! V 11 (vector-at BP 2))
+        v12 (vector-assoc! V 12 layout) v13 (vector-assoc! V 13 setp) v14 (vector-assoc! V 14 (b/peek f cbp)) v15 (vector-assoc! V 15 cbp)
+        v16 (vector-assoc! V 16 si) v17 (vector-assoc! V 17 di) v18 (vector-assoc! V 18 dh) v19 (vector-assoc! V 19 (zalloc f calloc 8))
+        v21 (vector-assoc! V 21 calloc) v22 (vector-assoc! V 22 bgi) v23 (vector-assoc! V 23 inst) v24 (vector-assoc! V 24 (+ props 20))
+        f0 (vector-assoc! V 32 (vsym f R lib "vkCmdBindPipeline")) f1 (vector-assoc! V 33 (vsym f R lib "vkCmdBindDescriptorSets"))
+        f2 (vector-assoc! V 34 (vsym f R lib "vkCmdDispatch")) f3 (vector-assoc! V 35 (vsym f R lib "vkCmdPipelineBarrier2"))
+        f4 (vector-assoc! V 36 (vsym f R lib "vkBeginCommandBuffer")) f5 (vector-assoc! V 37 (vsym f R lib "vkEndCommandBuffer"))
+        f6 (vector-assoc! V 38 (vsym f R lib "vkQueueSubmit")) f7 (vector-assoc! V 39 (vsym f R lib "vkQueueWaitIdle"))
+        f8 (vector-assoc! V 40 (vsym f R lib "vkResetCommandBuffer"))
+        v41 (vector-assoc! V 41 (b/sym f "clock_gettime"))]
+    V))
+
+;; CLOCK_MONOTONIC in ns
+(defn now-ns [f [:fn [[:i64 :i64 :i64] :i64]] V :vector-i64] :i64
+  (let [ts (+ (b/scratch f) 200) u (b/cc f (vector-at V 41) 1 ts 0 0 0)]
+    (+ (* (b/peek f ts) 1000000000) (b/peek f (+ ts 8)))))
+
+;; begin recording the command buffer
+(defn begin! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64] :i64
+  (let [z (vector-assoc! V 20 0)
+        r (b/cc f (vector-at V 40) (vector-at V 14) 0 0 0 0)]
+    (ok f R "vkBeginCommandBuffer" (b/cc f (vector-at V 36) (vector-at V 14) (vector-at V 22) 0 0 0))))
+
+;; record one dispatch of kernel k on gx x gy workgroups with the sixteen P words pv, then a compute -> compute barrier
+(defn disp! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 k :i64 gx :i64 gy :i64 pv :vector-i64] :i64
+  (let [i (vector-at V 20)
+        u0 (if (>= i (vmax-disp)) (let [w (b/wr-text f R "refused: too many dispatches in one command buffer\n")] (vector-at [0] 1)) 0)
+        pipe (vector-at V (+ 48 k))
+        u1 (if (= pipe 0) (let [w (b/wr-text f R (string-concat "refused: no Vulkan pipeline for kernel " (string-concat (string-from-i64 k) "\n")))] (vector-at [0] 1)) 0)
+        rec (+ (vector-at V 11) (* 256 i))
+        wp (loop [j 0] (if (= j 8) 0
+             (let [w (b/poke f (+ rec (* 8 j)) (bit-or (bit-and (vector-at pv (* 2 j)) 4294967295) (i64-shift-left (vector-at pv (+ (* 2 j) 1)) 32)))] (recur (+ j 1)))))
+        cb (vector-at V 14)
+        dyn (vector-at V 19)
+        o (b/poke f dyn (* 256 i))
+        a (b/cc f (vector-at V 32) cb 1 pipe 0 0)
+        c (call8 f (vector-at V 33) cb 1 (vector-at V 12) 0 1 (vector-at V 13) 1 dyn)
+        d (b/cc f (vector-at V 34) cb gx gy 1 0)
+        e (b/cc f (vector-at V 35) cb (vector-at V 17) 0 0 0)
+        n (vector-assoc! V 20 (+ i 1))]
+    (+ i 1)))
+
+;; end, submit, wait; the compute -> host barrier first
+(defn run! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64] :i64
+  (let [cb (vector-at V 14)
+        h (b/cc f (vector-at V 35) cb (vector-at V 18) 0 0 0)
+        e (ok f R "vkEndCommandBuffer" (b/cc f (vector-at V 37) cb 0 0 0 0))
+        s (ok f R "vkQueueSubmit" (b/cc f (vector-at V 38) (vector-at V 2) 1 (vector-at V 16) 0 0))]
+    (ok f R "vkQueueWaitIdle" (b/cc f (vector-at V 39) (vector-at V 2) 0 0 0 0))))
+
+;; the uint32 at float offset o of the arena
+(defn arena-u32 [f [:fn [[:i64 :i64 :i64] :i64]] V :vector-i64 o :i64] :i64 (r32 f (+ (vector-at V 8) (* 4 o))))

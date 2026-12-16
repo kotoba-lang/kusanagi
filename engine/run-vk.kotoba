@@ -1,0 +1,45 @@
+(ns kusanagi.run-vk
+  (:require [kusanagi.engine.base :as b]
+            [kusanagi.engine.model.q35vk :as q])
+  (:export [main]))
+
+;; kusanagi-run-vk: Qwen3.5 greedy decode on the Vulkan route (migration step s-vulkan), built by Amu selfhost route B2
+;; for x86_64 Linux (tools/b2/95-flatten, then compile --format b2):
+;;   kusanagi-run-vk MODEL SHA256-FILE SPV-DIR IDS STEPS [LAYERS [MARGINS]]
+;; SHA256-FILE: a file whose first 64 bytes are the model's hex digest; IDS: the prompt token ids, comma-separated; SPV-DIR: eng-K.spv for the engine's kernel ids (Amu's
+;; tools/b2/93-engine-dispatch `modules`). MARGINS 1 also prints `top2 POS ID1 KEY1 ID2 KEY2` per pick (KEY: the f32 bits, order-preserving). Prints `greedy ...` (STEPS tokens) and `q35vk-ns ...` on stderr.
+
+;; argument i (0: the first after the program name) as a string
+(defn- arg [f [:fn [[:i64 :i64 :i64] :i64]] i :i64] :string
+  (let [p (b/peek f (+ (kxrt-b-argv) (* 8 i)))
+        n (loop [k 0] (if (= (b/byte-at f (+ p k)) 0) k (recur (+ k 1))))
+        v (vector-alloc n)
+        u (loop [k 0] (if (= k n) 0 (let [w (vector-assoc! v k (b/byte-at f (+ p k)))] (recur (+ k 1)))))]
+    (string-from-utf8 (bytes-from-vector-i64 v))))
+
+(defn- digits [s :string a :i64 e :i64] :i64
+  (let [v (vector-i64-from-bytes (string-to-utf8 s))]
+    (loop [k a acc 0] (if (= k e) acc (recur (+ k 1) (+ (* acc 10) (- (vector-at v k) 48)))))))
+
+;; "1,22,333" -> [1 22 333]
+(defn- ids [s :string] :vector-i64
+  (let [v (vector-i64-from-bytes (string-to-utf8 s))
+        n (vector-count v)
+        c (loop [k 0 acc 1] (if (= k n) acc (recur (+ k 1) (if (= (vector-at v k) 44) (+ acc 1) acc))))
+        out (vector-alloc c)
+        u (loop [k 0 a 0 j 0]
+            (if (= k n) (vector-assoc! out j (digits s a k))
+              (if (= (vector-at v k) 44)
+                (let [w (vector-assoc! out j (digits s a k))] (recur (+ k 1) (+ k 1) (+ j 1)))
+                (recur (+ k 1) a j))))]
+    out))
+
+(defn main [] :i64
+  (let [f (__r6-as [:fn [[:i64 :i64 :i64] :i64]] (typed-cap-call :gpu/compute :string :string ""))
+        n (kxrt-b-argc)
+        R (vector-i64 0 0 0 (b/sym f "malloc"))
+        u (if (< n 5) (let [w (b/wr-text f R "usage: kusanagi-run-vk MODEL SHA256-FILE SPV-DIR IDS STEPS [LAYERS [MARGINS]]\n")] (vector-at [0] 1)) 0)
+        st (arg f 4)
+        nl (if (> n 5) (let [a (arg f 5)] (digits a 0 (string-length a))) 32)
+        mg (if (> n 6) (let [a (arg f 6)] (digits a 0 (string-length a))) 0)]
+    (q/run f (arg f 0) (arg f 1) (arg f 2) (ids (arg f 3)) (digits st 0 (string-length st)) nl mg)))
