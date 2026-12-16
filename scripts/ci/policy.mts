@@ -4,7 +4,8 @@
  * - zero .sh / .mjs, except the frozen legacy list below, which may only shrink
  *   (decision d-legacy-sh in osdk/positioning-gap: the bench/kernels gate drivers
  *   that moved from kotoba-lang/murakumo with history and retire at E7);
- * - no port 8788 and no *.gftd.* host in tracked text.
+ * - no address on port 8788 (host:8788 or --port 8788; a bare number such as a
+ *   benchmark value is not an address) and no *.gftd.* host in tracked text.
  *
  *   node scripts/ci/policy.mts            # check the working tree
  */
@@ -13,6 +14,9 @@ import { join, relative, resolve } from "node:path";
 
 /** Frozen. Remove entries as files are ported or retired; never add one. */
 export const LEGACY_SCRIPTS: readonly string[] = [];
+
+/** host:8788, [::1]:8788 or --port 8788 / --port=8788. */
+export const PORT_8788 = /(?:[\w.\]-]:8788\b|--port[= ]8788\b)/;
 
 const SKIP_DIRS = new Set([".git", "node_modules", ".agent-output"]);
 const TEXT_MAX = 2 * 1024 * 1024;
@@ -41,7 +45,7 @@ export function checkPolicy(files: string[], read: (f: string) => string | null,
     if (f === "scripts/ci/policy.mts" || f === "scripts/ci/policy.test.mts") continue;
     const text = read(f);
     if (text === null) continue;
-    if (/\b8788\b/.test(text)) errors.push(`${f}: names port 8788`);
+    if (PORT_8788.test(text)) errors.push(`${f}: names an address on port 8788`);
     if (/[a-z0-9-]+\.gftd\.[a-z]/i.test(text)) errors.push(`${f}: names a *.gftd.* host`);
   }
   return { ok: errors.length === 0, errors };

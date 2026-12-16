@@ -12,7 +12,9 @@ describe("repository policy", () => {
     assert.equal(checkPolicy(["bench/kernels/gate.sh"], () => "", ["bench/kernels/gate.sh"]).ok, true);
   });
   it("refuses port 8788 and *.gftd.* hosts", () => {
-    assert.equal(checkPolicy(["a.md"], () => "listen on 8788").ok, false);
+    assert.equal(checkPolicy(["a.md"], () => "http://127.0.0.1:8788/v1").ok, false);
+    assert.equal(checkPolicy(["a.md"], () => "serve --port 8788").ok, false);
+    assert.equal(checkPolicy(["a.json"], () => "[8788.3, 8842]").ok, true);
     assert.equal(checkPolicy(["a.md"], () => "https://x.gftd.example").ok, false);
     assert.equal(checkPolicy(["a.md"], () => "port 18236").ok, true);
   });
