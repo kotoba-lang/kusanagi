@@ -1,0 +1,120 @@
+(ns kusanagi.engine.plat)
+
+;; The platform of a CPU-backend build for WASI (s-wasm-wasi, docs/engine-cpu.md): an Amu `--target wasm32-wasi` module
+;; (amu ADR 0414), which reaches the host only through the kxrt-w- functions of Amu's wasm32-wasi runtime (raw loads
+;; and stores of linear memory, a state page, fresh memory, argv, read-only files under the first preopened
+;; directory, write, the monotonic clock). The WASI runtime (wasmtime, ...) is the only host.
+;;
+;; The engine library is written against the boot function of the macOS amu-program-metal profile (amu ADR 0405):
+;; boot(op, a, b) with 0 load, 1 store, 2 store byte, 3 call a C function, 4 the scratch area whose word 0 is dlsym.
+;; This module gives the same boot function as engine/plat/linux does: dlsym answers a fixed table of libSystem names
+;; with small numbers, and op 3 serves each number with the kxrt-w- API (and macOS's struct layouts where the engine
+;; reads them: fstat, mach timebase). Every file is opened read-only, by a path relative to the preopened directory.
+;; There are no sockets in WASI preview 1: socket and its kin answer -ENOSYS, so only the gate (not the server) runs.
+;; time answers the monotonic clock in seconds (WASI's realtime clock is not imported).
+
+(defn- ld [a :i64] :i64 (kxrt-w-load64 a))
+(defn- st [a :i64 v :i64] :i64 (kxrt-w-store64 a v))
+(defn- st8 [a :i64 v :i64] :i64 (kxrt-w-store8 a v))
+(defn- by [a :i64] :i64 (kxrt-w-load8 a))
+
+;; the program's state page (32 KiB, zero at start): 0 the dlsym number (base.kotoba reads it), 64 .. 4095 the
+;; engine's scratch, then this module's words: 4096 argc (the program counted, as macOS does), 4104 argv, 4112 / 4120
+;; the malloc chunk's next / end
+(defn- S [] :i64 (kxrt-w-state))
+(defn- dlsym-id [] :i64 1)
+
+;; the names, in id order from 2 (op 3's cond below); the same table as engine/plat/linux
+(defn- name-list [] :string
+  "malloc open pread lseek close write read fstat memcpy memset memcmp strlen mach_absolute_time mach_timebase_info time socket setsockopt bind listen accept signal _NSGetArgc _NSGetArgv ")
+
+;; 1 when the NUL-ended name at p equals the n bytes of s from i
+(defn- name-at? [p :i64 s :string i :i64 n :i64] :bool
+  (let [v (vector-i64-from-bytes (string-to-utf8 s))]
+    (and (= (by (+ p n)) 0)
+         (loop [k 0] (if (= k n) true (if (= (by (+ p k)) (vector-at v (+ i k))) (recur (+ k 1)) false))))))
+
+;; the id of the name at p: 2 + its index in name-list, or 0
+(defn- lookup [p :i64] :i64
+  (let [s (name-list) v (vector-i64-from-bytes (string-to-utf8 s)) n (vector-count v)]
+    (loop [i 0 k 0 id 2]
+      (cond (>= i n) 0
+            (= (vector-at v i) 32) (if (name-at? p s (- i k) k) id (recur (+ i 1) 0 (+ id 1)))
+            :else (recur (+ i 1) (+ k 1) id)))))
+
+;; ---- memory ---------------------------------------------------------------------------------------------------
+(defn- malloc [n :i64] :i64
+  (let [m (bit-and (+ n 15) -16)]
+    (if (>= m 1048576) (kxrt-w-alloc (+ m 4096))
+      (let [nx (ld (+ (S) 4112)) en (ld (+ (S) 4120))]
+        (if (> (+ nx m) en)
+          (let [c (kxrt-w-alloc 67108864) a (st (+ (S) 4112) (+ c m)) b (st (+ (S) 4120) (+ c 67108864))] c)
+          (let [a (st (+ (S) 4112) (+ nx m))] nx))))))
+(defn- memcpy [d :i64 s :i64 n :i64] :i64
+  (let [w (quot n 8)
+        a (loop [i 0] (if (= i w) 0 (let [z (st (+ d (* 8 i)) (ld (+ s (* 8 i))))] (recur (+ i 1)))))
+        b (loop [i (* 8 w)] (if (= i n) 0 (let [z (st8 (+ d i) (by (+ s i)))] (recur (+ i 1)))))]
+    d))
+(defn- memset [p :i64 c :i64 n :i64] :i64
+  (let [b8 (bit-and c 255) w8 (loop [k 0 x 0] (if (= k 8) x (recur (+ k 1) (bit-or x (i64-shift-left b8 (* 8 k)))))) w (quot n 8)
+        a (loop [i 0] (if (= i w) 0 (let [z (st (+ p (* 8 i)) w8)] (recur (+ i 1)))))
+        b (loop [i (* 8 w)] (if (= i n) 0 (let [z (st8 (+ p i) b8)] (recur (+ i 1)))))]
+    p))
+(defn- memcmp [p :i64 q :i64 n :i64] :i64
+  (loop [i 0] (if (= i n) 0 (let [a (by (+ p i)) c (by (+ q i))] (if (= a c) (recur (+ i 1)) (- a c))))))
+(defn- strlen [p :i64] :i64 (loop [i 0] (if (= (by (+ p i)) 0) i (recur (+ i 1)))))
+
+;; ---- files ----------------------------------------------------------------------------------------------------
+;; open(path, 0): read-only only, the NUL-ended path relative to the preopened directory; another flag is refused
+(defn- open-ro [p :i64 fl :i64] :i64 (if (= (bit-and fl 4294967295) 0) (kxrt-w-open p (strlen p)) -22))
+;; lseek: the engine only asks for the size (offset 0 from SEEK_END) and reads with pread, so the file position is
+;; never used; SEEK_SET answers the offset, SEEK_END the size plus it, SEEK_CUR is refused
+(defn- lseek [fd :i64 off :i64 wh :i64] :i64
+  (cond (= wh 0) off
+        (= wh 2) (let [z (kxrt-w-size fd)] (if (< z 0) z (+ z off)))
+        :else -22))
+;; fstat into the macOS arm64 layout base.kotoba reads: st_size at 96; WASI's filestat times are not read, so the
+;; modification and change times are 0 (the stamp check compares size and times before and after hashing)
+(defn- fstat [fd :i64 sb :i64] :i64
+  (let [z (kxrt-w-size fd)]
+    (if (< z 0) -1
+      (let [a (st (+ sb 96) z) b (st (+ sb 48) 0) c (st (+ sb 56) 0) d (st (+ sb 64) 0) e (st (+ sb 72) 0)] 0))))
+
+;; op 3: the function id with the eight argument words at w
+(defn- call [id :i64 w :i64] :i64
+  (let [a (ld w) b (ld (+ w 8)) c (ld (+ w 16)) d (ld (+ w 24))]
+    (cond
+      (= id (dlsym-id)) (lookup b)
+      (= id 2) (malloc a)
+      (= id 3) (open-ro a b)
+      (= id 4) (kxrt-w-pread a b c d)
+      (= id 5) (lseek a b c)
+      (= id 6) (kxrt-w-close a)
+      (= id 7) (kxrt-w-write a b c)
+      (= id 8) (kxrt-w-read a b c)
+      (= id 9) (fstat a b)
+      (= id 10) (memcpy a b c)
+      (= id 11) (memset a b c)
+      (= id 12) (memcmp a b c)
+      (= id 13) (strlen a)
+      (= id 14) (kxrt-w-now-ns)
+      (= id 15) (st a 4294967297)
+      (= id 16) (quot (kxrt-w-now-ns) 1000000000)
+      (= id 22) 0
+      (= id 23) (+ (S) 4096)
+      (= id 24) (+ (S) 4104)
+      (and (>= id 17) (<= id 21)) -38
+      :else (let [m (kxrt-w-write 2 0 0)] (kxrt-w-exit 127)))))
+
+(defn- boot-op [op :i64 a :i64 b :i64] :i64
+  (cond (= op 0) (ld a) (= op 1) (st a b) (= op 2) (st8 a b) (= op 3) (call a b) (= op 4) (S)
+        :else (kxrt-w-exit 127)))
+
+(defn boot [] [:fn [[:i64 :i64 :i64] :i64]]
+  (let [a (st (S) (dlsym-id))
+        b (st (+ (S) 4096) (kxrt-w-argc))
+        c (st (+ (S) 4104) (kxrt-w-argv))]
+    (__r6-as [:fn [[:i64 :i64 :i64] :i64]] (fn [op a b] (boot-op op a b)))))
+(defn name [] :string "wasm32-wasi")
+;; the 8 bytes at address p (the matvec's weight reads): a direct load, without the boot function's dispatch
+(defn wload [f [:fn [[:i64 :i64 :i64] :i64]] p :i64] :i64 (kxrt-w-load64 p))
