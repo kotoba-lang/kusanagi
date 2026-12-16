@@ -81,3 +81,53 @@ describe("the s-vulkan record", () => {
     }
   });
 });
+
+describe("the Vulkan server (kusanagi-serve-vk)", () => {
+  const plat = read("engine/plat/linux-vk/kusanagi/engine/plat.kotoba");
+  const serve = read("engine/serve-vk.kotoba");
+  it("is the shared server with the Vulkan backend, on its own platform module", () => {
+    assert.match(serve, /\(plat\/boot\)/);
+    assert.match(serve, /\(s\/run f S T \(q35\/backend f M\)\)/);
+    assert.match(q35vk, /\(defn backend /);
+    assert.doesNotMatch(plat, /_NSGet[A-Za-z]+"\)|objc_|MTL/, "no macOS lookups of its own");
+  });
+  it("answers only the server's macOS names itself and leaves the rest to the B2 runtime's dlsym", () => {
+    const names = /"(socket [^"]+)"/.exec(plat)![1].trim().split(" ");
+    assert.deepEqual(names, ["socket", "setsockopt", "bind", "listen", "accept", "signal", "mach_absolute_time", "mach_timebase_info", "time", "_NSGetArgc", "_NSGetArgv"]);
+    assert.match(plat, /\(b2-boot 3 \(ld \(b2-boot 4 0 0\)\) w\)/, "other names: the B2 runtime's dlsym");
+    assert.doesNotMatch(plat, /SYS-OPENAT|\(sys 257/, "files are opened by the B2 runtime, not here");
+  });
+  it("reads the stat stamp in each Linux build's own layout", () => {
+    // the Vulkan build's fstat is the B2 runtime's (Linux layout): os 1
+    assert.match(q35vk, /\(b\/stamp-same-os! f R fd shv 1\)/);
+    // the CPU build's fstat is engine/plat/linux's, which copies Linux's struct stat into the macOS layout: os 0
+    const linux = read("engine/plat/linux/kusanagi/engine/plat.kotoba");
+    assert.match(linux, /\(defn- fstat /);
+    assert.match(linux, /"malloc [^"]*\bfstat\b[^"]*"/);
+    assert.match(read("engine/src/kusanagi/engine/cpu/qwen35.kotoba"), /\(b\/stamp-same! f R fd shv\)/);
+  });
+
+  const sdir = readdirSync(root + "bench/results").filter((d) => d.endsWith("-s-vulkan-serve")).sort().at(-1);
+  it("has a passing record: oracle (near-ties apart), prompt ids, streams, errors, the process", () => {
+    assert.ok(sdir, "bench/results/*-s-vulkan-serve");
+    const s = JSON.parse(read(`bench/results/${sdir}/summary.json`));
+    assert.equal(s.status, "PASS_S_VULKAN_SERVE");
+    for (const [k, v] of Object.entries(s.checks)) assert.equal(v, true, k);
+    assert.equal(s.cases.length, 7);
+    for (const c of s.cases) {
+      assert.equal(c.promptIdsEqualE4, true, c.name);
+      assert.equal(c.streamEqualsNonStream && c.streamDone, true, c.name);
+      if (!c.equalsOracle) assert.ok(c.divergence?.nearTie && c.divergence.prefixEqual && c.divergence.margin < s.tie, `${c.name}: beyond a near-tie`);
+    }
+  });
+  it("was taken with the server's current route files, and matches its SHA256SUMS", () => {
+    const base = `bench/results/${sdir}/`;
+    const raw = JSON.parse(read(base + "raw/results.json"));
+    for (const f of ["engine/serve-vk.kotoba", "engine/plat/linux-vk/kusanagi/engine/plat.kotoba", "engine/src/kusanagi/engine/model/q35vk.kotoba", "engine/src/kusanagi/engine/vk.kotoba"])
+      assert.equal(raw.sources[f].sha256, sha256(readFileSync(root + f)), `${f}: rerun vulkan-serve-check.mts`);
+    for (const line of read(base + "SHA256SUMS").trim().split("\n")) {
+      const [hex, file] = line.split(/\s+/);
+      assert.equal(sha256(readFileSync(root + base + file)), hex, `${file} matches SHA256SUMS`);
+    }
+  });
+});

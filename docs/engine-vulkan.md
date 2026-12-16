@@ -1,10 +1,11 @@
 # The engine on Vulkan (s-vulkan)
 
 Migration step `s-vulkan` of [positioning-gap.md](positioning-gap.md). The engine runs Qwen3.5-4B greedy decode
-on Linux through Vulkan. Everything on the path is Kotoba built by Amu selfhost (KOTOBA-262):
+on Linux through Vulkan, from the command line (`kusanagi-run-vk`) and behind the OpenAI-compatible server
+(`kusanagi-serve-vk`). Everything on the path is Kotoba built by Amu selfhost (KOTOBA-262):
 
-- **The host program:** `engine/run-vk.kotoba`, `engine/src/kusanagi/engine/vk.kotoba` and
-  `engine/src/kusanagi/engine/model/q35vk.kotoba`.
+- **The host programs:** `engine/run-vk.kotoba` and `engine/serve-vk.kotoba`, on
+  `engine/src/kusanagi/engine/vk.kotoba` and `engine/src/kusanagi/engine/model/q35vk.kotoba`.
   - It is built for `x86_64-linux` by Amu's route B2 (amu ADR 0375).
   - The resulting image maps `libvulkan.so.1` and the RADV driver through the Kotoba loader. It has no glibc and no
     `ld.so`.
@@ -25,7 +26,7 @@ The model file, its digest pin, the profile (`profile.kotoba`) and the arena lay
 | Decode | one token per command buffer | one token per command buffer |
 | Kernels | 36 (hand MSL) | 14 single-token ids: mv Q8_0/Q4_K/Q5_K/Q6_K (0-3), emb (4-7), rms1, swiglu, dnf, qkr, attd, argmax (8-13) |
 | Drafting (MTP, DFlash) | yes | no |
-| Server (`/v1`) | `kusanagi-serve` | not yet: `run-vk` is a command-line decode only |
+| Server (`/v1`) | `kusanagi-serve` | `kusanagi-serve-vk`: the same `srv/serve.kotoba`, one token per pass, no drafting |
 
 Each token is one command buffer. It holds the embedding, 32 layers and the head (about 400 dispatches). Every
 dispatch is followed by a compute-to-compute memory barrier. The command buffer then ends with a compute-to-host
@@ -66,21 +67,74 @@ The model is refused unless its SHA-256 equals the digest file. The digest is ch
 - `MESA_SHADER_CACHE_DISABLE=true`: the shader cache's thread is refused on route B2, which runs single-threaded
   (ADR 0375 E3).
 
+## The server
+
+`engine/serve-vk.kotoba` is the server's entry for the Vulkan route. It runs the same server code as the Metal and
+CPU builds (`srv/serve.kotoba`, `srv/tok.kotoba`, `srv/buf.kotoba`), with `q35vk/backend` as its backend:
+
+- **The backend:** op 1 runs one token per pass (`n` = 1), so the server advances the slot one token at a time. The
+  head (final norm, the vocabulary matrix and argmax) runs only on the pass whose pick is used. Op 3 reads the pick
+  from the arena. Op 0 zeroes the recurrent and KV state. Op 5 answers 1, the most tokens per pass.
+- **The platform:** `engine/plat/linux-vk`. The server and the command line look up libSystem names under
+  `RTLD_DEFAULT`, with macOS struct layouts and option numbers. This module answers those names with Linux system
+  calls, as `engine/plat/linux` does for the CPU build:
+  - `socket`, `setsockopt` (macOS option numbers translated), `bind` (the macOS `sockaddr_in` rewritten),
+    `listen` and `accept`;
+  - `signal` (through `rt_sigaction`);
+  - `mach_absolute_time` (`CLOCK_MONOTONIC` in ns), with `mach_timebase_info` answering 1/1;
+  - `time`, `_NSGetArgc` and `_NSGetArgv`.
+
+  Every other name goes to the B2 runtime's `dlsym`: its libc subset (`malloc`, `open`, `pread`, `fstat` with the
+  Linux layout, and so on), then the objects it loaded (libvulkan). The model loader therefore reads the stat stamp
+  with the Linux offsets (`stamp-same-os!` with os 1).
+
+Build and check it on an x86_64 Linux host:
+
+```
+node engine/tools/vulkan-serve-check.mts --amu $AMU --model Qwen3.5-4B-Q4_K_M.gguf --out bench/results/DATE-s-vulkan-serve --rounds 3 --amu-rev REV
+```
+
+The harness builds `kusanagi-serve-vk`, `kusanagi-run-vk` and the SPIR-V, and starts the server on 127.0.0.1
+(`--port`, default 18451; 8788, the fleet's ports and 18434 are refused). It records the server's process facts:
+child processes, the objects in its maps, and its listening sockets. It then checks the error statuses against the
+E4 record and sends the seven E4 cases, streamed and non-streamed. Each case must log the E4 prompt ids, equal the
+oracle (or depart only at a near-tie, as above), and stream the same reply as the non-streamed request, ending with
+`[DONE]`. The image takes the same flags as `kusanagi-serve`:
+
+```
+kusanagi-serve-vk --model MODEL --digest SHA256-FILE --spv SPV-DIR [--port 18434] [--name qwen3.5-4b]
+```
+
+### The CPU build's stat stamp
+
+On Linux, the CPU build (`cpu/qwen35.kotoba`) keeps `stamp-same!`, which reads macOS offsets. That is correct and
+needs no move to `stamp-same-os!`. `engine/plat/linux` answers `fstat` itself and copies the kernel's Linux
+`struct stat` into the macOS arm64 layout `base.kotoba` reads (`st_mtimespec` at 48, `st_ctimespec` at 64,
+`st_size` at 96). A move to the Linux offsets would read the translated buffer at the wrong places. Only the Vulkan
+build, whose `fstat` is the B2 runtime's own with the Linux layout, uses `stamp-same-os!` with os 1. The contract
+test checks both.
+
 ## Acceptance
 
-- **On gad (Radeon 8060S, GFX1151, RADV):** see `bench/results/2026-12-16-s-vulkan`.
+- **On gad (Radeon 8060S, GFX1151, RADV):** see `bench/results/2026-12-16-s-vulkan`, `bench/results/2026-12-17-s-vulkan`
+  (taken again after the backend change) and `bench/results/2026-12-17-s-vulkan-serve`.
   - Six of the seven cases equal the oracle on every token.
   - `code` equals it for 4 tokens. At the fifth pick the two largest logits are 15336 and 53277, 0.0009 apart
     (about 23.01). The Vulkan route picks 15336 and the Metal oracle picks 53277; the replies then go different
     ways. The harness reports this as a near-tie divergence, not as equal.
   - The likely cause is a different f32 summation order in the Metal and the Vulkan kernels (hypothesis, not
     isolated per kernel).
+- **The server on gad:** see `bench/results/2026-12-17-s-vulkan-serve`. It serves `/v1` over loopback, streamed and
+  non-streamed. Six cases equal the oracle and `code` is the same near-tie divergence. The prompt ids equal the E4
+  record's, the streamed replies equal the non-streamed ones, and the error statuses equal E4's. The process maps no
+  glibc and no `ld.so`. Gate-chat decoded at a median of 27.76 ms per token, with a median time to first token of
+  825 ms for 34 prompt tokens.
 - **`r-hw-vulkan` as worded (the 7735HS, Radeon 680M): open.** The 7735HS is a live yamata fleet node, and draining
   it is a fleet decision outside this step (`f-7735hs-live`).
 
 ## Next
 
-- **`kusanagi-serve` on Linux.** The server's sockets and its CLI's process calls go through macOS symbols
-  (`_NSGetArgv`, `posix_spawn`); they need their Linux counterparts.
 - **Batched prompt passes.** Port the multi-token kernels (`mm`, `dnfn`, `qkn`, `attb`).
 - **The 7735HS acceptance**, once the fleet decision is taken.
+- **A one-off SIGILL.** One `kusanagi-run-vk` run ended on signal 4 before its first pick. It did not occur again in
+  the next 10 runs or in the server record, and its cause is not known (`bench/results/2026-12-17-s-vulkan`).

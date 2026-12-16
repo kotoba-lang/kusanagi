@@ -1,0 +1,92 @@
+(ns kusanagi.engine.plat)
+
+;; The platform of a Vulkan-backend build on x86_64-linux (docs/engine-vulkan.md): an Amu route-B2 image built by
+;; tools/b2/95-flatten (amu ADR 0375), whose B2 runtime maps libvulkan.so.1 and the driver with the Kotoba loader and
+;; gives a libc subset (85-boot's boot function, b2-boot). This module's boot function is that one, with a dlsym in
+;; front of it: the names the server and the command line look up as libSystem names (sockets with macOS's struct
+;; layouts and option numbers, signal, mach time, _NSGetArgc / _NSGetArgv) answer small numbers that op 3 serves with
+;; Linux system calls, as engine/plat/linux does; every other name goes to the B2 runtime's dlsym (its libc subset,
+;; then the loaded objects: libvulkan). Calls to real code addresses go to b2-boot.
+
+(defn- ld [a :i64] :i64 (kxrt-b-load64 a))
+(defn- st [a :i64 v :i64] :i64 (kxrt-b-store64 a v))
+(defn- st8 [a :i64 v :i64] :i64 (kxrt-b-store8 a v))
+(defn- by [a :i64] :i64 (kxrt-b-load8 a))
+(defn- sys [n :i64 a :i64 b :i64 c :i64 d :i64 e :i64 g :i64] :i64 (kxrt-b-syscall n a b c d e g))
+
+;; the module's page B (64 KiB, zero at start): 0 the dlsym number (base.kotoba reads it), 64 .. 4095 the engine's
+;; scratch, 4096 argc (macOS counts the program name), 4104 argv, 4272 .. 4303 a sigaction, 4304 a timespec, 4320 a
+;; sockaddr, 4352 .. 4415 the argument words of a call to the B2 dlsym
+(defn- dlsym-id [] :i64 1)
+
+;; the names this module answers, in id order from 2 (call below)
+(defn- name-list [] :string
+  "socket setsockopt bind listen accept signal mach_absolute_time mach_timebase_info time _NSGetArgc _NSGetArgv ")
+
+(defn- name-at? [p :i64 s :string i :i64 n :i64] :bool
+  (let [v (vector-i64-from-bytes (string-to-utf8 s))]
+    (and (= (by (+ p n)) 0)
+         (loop [k 0] (if (= k n) true (if (= (by (+ p k)) (vector-at v (+ i k))) (recur (+ k 1)) false))))))
+(defn- lookup [p :i64] :i64
+  (let [s (name-list) v (vector-i64-from-bytes (string-to-utf8 s)) n (vector-count v)]
+    (loop [i 0 k 0 id 2]
+      (cond (>= i n) 0
+            (= (vector-at v i) 32) (if (name-at? p s (- i k) k) id (recur (+ i 1) 0 (+ id 1)))
+            :else (recur (+ i 1) (+ k 1) id)))))
+
+;; dlsym(handle, name): this module's number for one of its names under RTLD_DEFAULT (-2), else the B2 runtime's
+(defn- dlsym [B :i64 h :i64 p :i64] :i64
+  (let [id (if (= h -2) (lookup p) 0)]
+    (if (> id 0) id
+      (let [w (+ B 4352) a (st w h) b (st (+ w 8) p)] (b2-boot 3 (ld (b2-boot 4 0 0)) w)))))
+
+;; setsockopt with macOS numbers: SOL_SOCKET 0xffff -> 1; SO_REUSEADDR 4 -> 2, SO_SNDTIMEO 0x1005 -> 21, SO_RCVTIMEO
+;; 0x1006 -> 20; SO_NOSIGPIPE 0x1022 has no Linux twin and is answered 0 (SIGPIPE is ignored instead)
+(defn- setsockopt [fd :i64 lv :i64 nm :i64 p :i64 n :i64] :i64
+  (cond (not (= lv 65535)) -22
+        (= nm 4) (sys 54 fd 1 2 p n 0)
+        (= nm 4101) (sys 54 fd 1 21 p n 0)
+        (= nm 4102) (sys 54 fd 1 20 p n 0)
+        (= nm 4130) 0
+        :else -22))
+;; bind with a macOS sockaddr_in (sin_len, sin_family bytes) rewritten as Linux's (u16 family)
+(defn- bind [B :i64 fd :i64 sa :i64] :i64
+  (let [t (+ B 4320) a (st t (ld sa)) b (st (+ t 8) (ld (+ sa 8))) c (st8 t 2) d (st8 (+ t 1) 0)] (sys 49 fd t 16 0 0 0)))
+;; signal(SIGPIPE, SIG_IGN) through rt_sigaction
+(defn- signal [B :i64 sg :i64 h :i64] :i64
+  (let [a (+ B 4272) z0 (st a h) z1 (st (+ a 8) 0) z2 (st (+ a 16) 0) z3 (st (+ a 24) 0)] (sys 13 sg a 0 8 0 0)))
+;; mach_absolute_time in nanoseconds (CLOCK_MONOTONIC), so mach_timebase_info answers 1 / 1
+(defn- mono-ns [B :i64] :i64
+  (let [t (+ B 4304) r (sys 228 1 t 0 0 0 0)] (+ (* (ld t) 1000000000) (ld (+ t 8)))))
+
+(defn- call [B :i64 id :i64 w :i64] :i64
+  (let [a (ld w) b (ld (+ w 8)) c (ld (+ w 16)) d (ld (+ w 24)) e (ld (+ w 32))]
+    (cond
+      (= id (dlsym-id)) (dlsym B a b)
+      (= id 2) (sys 41 a b c 0 0 0)
+      (= id 3) (setsockopt a b c d e)
+      (= id 4) (bind B a b)
+      (= id 5) (sys 50 a b 0 0 0 0)
+      (= id 6) (sys 43 a b c 0 0 0)
+      (= id 7) (signal B a b)
+      (= id 8) (mono-ns B)
+      (= id 9) (st a 4294967297)
+      (= id 10) (sys 201 0 0 0 0 0 0)
+      (= id 11) (+ B 4096)
+      (= id 12) (+ B 4104)
+      :else (let [m (kxrt-b-syscall 1 2 0 0 0 0 0)] (kxrt-b-exit 127)))))
+
+(defn- boot-op [B :i64 op :i64 a :i64 b :i64] :i64
+  (cond (= op 0) (ld a) (= op 1) (st a b) (= op 2) (st8 a b)
+        (= op 3) (if (< a 4096) (call B a b) (b2-boot 3 a b))
+        (= op 4) B
+        :else (kxrt-b-exit 127)))
+
+(defn boot [] [:fn [[:i64 :i64 :i64] :i64]]
+  (let [B (kxrt-b-alloc 65536)
+        a (st B (dlsym-id))
+        b (st (+ B 4096) (+ (kxrt-b-argc) 1))
+        c (st (+ B 4104) (- (kxrt-b-argv) 8))]
+    (__r6-as [:fn [[:i64 :i64 :i64] :i64]] (fn [op a b] (boot-op B op a b)))))
+(defn name [] :string "x86_64-linux-vulkan")
+(defn wload [f [:fn [[:i64 :i64 :i64] :i64]] p :i64] :i64 (kxrt-b-load64 p))
