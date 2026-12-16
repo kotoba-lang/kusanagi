@@ -1,0 +1,7 @@
+f49db0f83250a78f39339bce6185da1f3189179ddcb3544dfc11392505f7c944  /data/local/tmp/claude-vkprobe/vk-probe
+== no-arg
+b2: refused: libvulkan: libvulkan.so.1 was not found in the system library paths; pass its path
+== system
+b2 slice 1: loading /system/lib64/libvulkan.so
+b2: refused: /system/lib64/libvulkan.so: needed library not found: libziparchive.so
+exit=0

@@ -151,26 +151,29 @@ test checks both.
   glibc and no `ld.so`. Gate-chat decoded at a median of 27.76 ms per token, with a median time to first token of
   825 ms for 34 prompt tokens.
 - **Batched prompt passes on gad:**
-  - `bench/results/2026-12-17-s-vulkan-batched` (passes of up to 16 tokens) and `-pass1` (one token per pass) use the
+  - `bench/results/2026-12-17c-s-vulkan-batched` (passes of up to 16 tokens) and `-pass1` (one token per pass) use the
     same image and kernels. Both give the same six equal cases and the `code` near-tie (0.00088 and 0.00089 apart).
-    Gate-chat's 34-token prompt took a median of 166.8 ms against 799.1 ms.
-  - `bench/results/2026-12-17-s-vulkan-serve-batched`: the server passes with the same results. Its median time to
-    first token was 169.5 ms, against 825 ms in `-serve`, a different build.
+    Gate-chat's 34-token prompt took a median of 173.5 ms against 779.7 ms.
+  - `bench/results/2026-12-17c-s-vulkan-serve-batched`: the server passes with the same results. Its median time to
+    first token was 168.8 ms, against 825 ms in `-serve`, a different build.
 - **The one-off SIGILL: explained.** `kusanagi-run-vk` refuses when the model's stat stamp changes while it hashes
   the model, and a refusal traps as signal 4. In the failed run, another workspace on gad hard-linked the same model
   file during the hash, which changed the file's change time.
   - `bench/results/2026-12-17-s-vulkan-loop`: 40 runs without a new link, all equal.
-  - `bench/results/2026-12-17-s-vulkan-link`: a link made during the hash, 3 of 3 runs ending at the same trap
+  - `bench/results/2026-12-17c-s-vulkan-link`: a link made during the hash, 3 of 3 runs ending at the same trap
     address.
-- **`r-hw-vulkan` as worded (the 7735HS, Radeon 680M): open.** The 7735HS is a live yamata fleet node, and draining
-  it is a fleet decision outside this step (`f-7735hs-live`).
+- **`r-hw-vulkan` as worded (the 7735HS, Radeon 680M): open.** The owner allowed draining the live node for the
+  check. A probe showed that route B2 cannot load Awai OS's Vulkan yet (`f-7735hs-android`), so the node was not
+  drained.
 
 ## Next
 
 - **The 7735HS acceptance.** The 7735HS runs Awai OS, which is Android: Mesa RADV behind Android's `libvulkan.so`,
-  bionic libc. `kusanagi-run-vk` is a Linux image that maps `libvulkan.so.1` itself, so running it there may need an
-  Android path in route B2.
+  bionic libc. Amu's route B2 Vulkan probe starts there, but it finds no `libvulkan.so.1`. Loading
+  `/system/lib64/libvulkan.so` stops at its dependency `libziparchive.so`
+  (`bench/results/2026-12-17c-r-hw-vulkan-7735hs-probe`). Route B2 needs an Android path: Android's library
+  locations and bionic's libc names. The node was not drained.
 - **A message for refusals.** A refusal traps with no text (for example the stat stamp check in `base.kotoba`), so
   it shows only as `fatal signal 4`.
 - **The 2-token pass.** The last pass of a prompt can hold 1 or 2 tokens. It costs about two thirds of a 16-token
-  pass (41.6 ms against 63.5 ms in gate-chat).
+  pass (40.2 ms against 63.0 ms in gate-chat).

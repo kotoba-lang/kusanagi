@@ -1,0 +1,133 @@
+{
+ "status": "PASS_S_VULKAN_SERVE",
+ "device": "Radeon 8060S Graphics (RADV GFX1151)",
+ "tie": 0.01,
+ "checks": {
+  "oracle": true,
+  "promptIds": true,
+  "stream": true,
+  "errors": true,
+  "errorsEqualE4": true,
+  "process": true,
+  "timing": true
+ },
+ "equal": 6,
+ "nearTie": 1,
+ "cases": [
+  {
+   "name": "gate-chat",
+   "kind": "chat",
+   "promptTokens": 34,
+   "completionTokens": 32,
+   "finish": "length",
+   "equalsOracle": true,
+   "oraclePrefix": 32,
+   "divergence": null,
+   "promptIdsEqualE4": true,
+   "streamEqualsNonStream": true,
+   "streamDone": true
+  },
+  {
+   "name": "capital",
+   "kind": "chat",
+   "promptTokens": 24,
+   "completionTokens": 2,
+   "finish": "stop",
+   "equalsOracle": true,
+   "oraclePrefix": 2,
+   "divergence": null,
+   "promptIdsEqualE4": true,
+   "streamEqualsNonStream": true,
+   "streamDone": true
+  },
+  {
+   "name": "system-ja",
+   "kind": "chat",
+   "promptTokens": 38,
+   "completionTokens": 7,
+   "finish": "stop",
+   "equalsOracle": true,
+   "oraclePrefix": 7,
+   "divergence": null,
+   "promptIdsEqualE4": true,
+   "streamEqualsNonStream": true,
+   "streamDone": true
+  },
+  {
+   "name": "code",
+   "kind": "chat",
+   "promptTokens": 26,
+   "completionTokens": 48,
+   "finish": "length",
+   "equalsOracle": false,
+   "oraclePrefix": 4,
+   "divergence": {
+    "step": 4,
+    "pos": 29,
+    "engine": 15336,
+    "engineLogit": 23.010700225830078,
+    "oracle": 53277,
+    "secondId": 53277,
+    "secondLogit": 23.00981903076172,
+    "margin": 0.000881195068359375,
+    "nearTie": true,
+    "prefixEqual": true
+   },
+   "promptIdsEqualE4": true,
+   "streamEqualsNonStream": true,
+   "streamDone": true
+  },
+  {
+   "name": "multi-turn",
+   "kind": "chat",
+   "promptTokens": 41,
+   "completionTokens": 8,
+   "finish": "stop",
+   "equalsOracle": true,
+   "oraclePrefix": 8,
+   "divergence": null,
+   "promptIdsEqualE4": true,
+   "streamEqualsNonStream": true,
+   "streamDone": true
+  },
+  {
+   "name": "thinking",
+   "kind": "chat",
+   "promptTokens": 19,
+   "completionTokens": 48,
+   "finish": "length",
+   "equalsOracle": true,
+   "oraclePrefix": 48,
+   "divergence": null,
+   "promptIdsEqualE4": true,
+   "streamEqualsNonStream": true,
+   "streamDone": true
+  },
+  {
+   "name": "completion",
+   "kind": "completion",
+   "promptTokens": 7,
+   "completionTokens": 24,
+   "finish": "length",
+   "equalsOracle": true,
+   "oraclePrefix": 24,
+   "divergence": null,
+   "promptIdsEqualE4": true,
+   "streamEqualsNonStream": true,
+   "streamDone": true
+  }
+ ],
+ "gateChat": {
+  "rounds": 3,
+  "decodeNsPerToken": {
+   "median": 27490984.93548387,
+   "min": 27428667.64516129,
+   "max": 28076593.419354837
+  },
+  "ttftNs": {
+   "median": 168811507,
+   "min": 168293720,
+   "max": 169456838
+  }
+ }
+}

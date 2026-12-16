@@ -80,7 +80,7 @@ gate-chat run started at about 15:20:10 and ended at 15:21:11, so the link was m
 hashed. Making a hard link changes the file's change time, so the stamp after the hash no longer matched, and the
 engine refused.
 
-`../2026-12-17-s-vulkan-link` runs this on purpose against a private copy of the model. Three runs of 3 ended the
+`../2026-12-17c-s-vulkan-link` runs this on purpose against a private copy of the model. Three runs of 3 ended the
 same way, at the same address.
 
 The check worked as designed: it treats a changed change time as a changed file. The failure came from another

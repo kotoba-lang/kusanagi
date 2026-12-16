@@ -1,0 +1,29 @@
+{
+ "case": "gate-chat",
+ "runs": 3,
+ "linkAt": 30,
+ "equal": 0,
+ "failed": [
+  {
+   "run": 1,
+   "exit": 132,
+   "signal": null,
+   "tokens": 0,
+   "wallNs": 57303757539
+  },
+  {
+   "run": 2,
+   "exit": 132,
+   "signal": null,
+   "tokens": 0,
+   "wallNs": 57265350871
+  },
+  {
+   "run": 3,
+   "exit": 132,
+   "signal": null,
+   "tokens": 0,
+   "wallNs": 57751145542
+  }
+ ]
+}
