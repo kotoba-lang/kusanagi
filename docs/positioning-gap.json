@@ -776,7 +776,7 @@
       "yamata": 5
     },
     "planByReversibility": {
-      "reversible": 10,
+      "reversible": 11,
       "reversible-with-cost": 2,
       "irreversible": 0
     },
@@ -792,11 +792,10 @@
       "rp-rename-ids",
       "rp-router-yamata",
       "rp-router-names",
+      "rp-router-names-remove",
       "rp-verify-live"
     ],
-    "runnableNow": [
-      "rp-router-names"
-    ],
+    "runnableNow": [],
     "ownerGated": []
   },
   "asOf": "2026-12-16T08:43:00Z",
@@ -3046,15 +3045,31 @@
         "rp-router-yamata"
       ],
       "reversibility": "reversible",
-      "rollback": "keep reading the murakumo names during the window; git revert per repository",
+      "rollback": "keep reading the murakumo names during the window; load the old LaunchAgent plist kept on each host (deployed.mts / install.mts switch-label rolls back on failure); git revert per repository",
       "gate": "the yamata owner's plan for the live router (the dan-lan router and :18236 gateway are live; rp-verify-live after each step)",
       "requiresOwner": false,
-      "status": "not-started",
-      "evidenceRef": "d-network-names"
+      "status": "done",
+      "evidenceRef": "network-awai/app-itonami-yamata#2 (squash ec576b5): x-yamata-{prefix-key,prefix-affinity,route-prefer,route,attempts}, YAMATA_ROUTER_*, gateway YAMATA_* envs (also ADMISSION_WAIT_MS, DAN_SSH_HOST, DAN_TUNNEL_PORT, reclassified as gateway-only), LaunchAgents network.awai.yamata.router and network.awai.yamata.orca-gateway (owned network.awai.<app>.<component> convention); awai-vm/yamata 5/5 on gad. Consumers: kotoba-lang/murakumo#738 (en-devnet-loop), cloud-itonami/itonami#147 (vm-advice). Deployed 2026-12-16 ~10:50Z: deployed.mts verify and install.mts verify match main, old plists pinned as rollback (not loaded); dan-lan label switch 8.8 s, gateway 14.7 s; :18230 listening, 8/8 qwen4 lanes ready, chat via :18236 200 with x-yamata-route and x-murakumo-route both dan-lan-persistent-tunnel. Window opened; old names removed by rp-router-names-remove"
+    },
+    {
+      "planStepId": "rp-router-names-remove",
+      "ordinal": 12,
+      "title": "Remove the old murakumo router names (both-name reads, old response headers, old LaunchAgent plists on dan-lan and 21mbp) after the dual-name window",
+      "repo": "network-awai/app-itonami-yamata",
+      "action": "rename",
+      "dependsOn": [
+        "rp-router-names"
+      ],
+      "reversibility": "reversible",
+      "rollback": "git revert of the removal; the old plists are copied to backups-pre-* before deletion",
+      "gate": "pnpm run legacy-names reports quiet: true on both the dan-lan router log and the 21mbp gateway log: no legacy_name_seen line (name, count and time only; no bodies, values or callers) for 14 days counted from WINDOW_OPENED 2026-12-17T00:00Z, so not before 2026-12-31",
+      "requiresOwner": false,
+      "status": "gated",
+      "evidenceRef": "2026-12-16 legacy-names: lastSeen {} on both logs, quiet false (window just opened)"
     },
     {
       "planStepId": "rp-verify-live",
-      "ordinal": 12,
+      "ordinal": 13,
       "title": "Verify the dan-lan router and the :18236 Orca gateway still answer after each step",
       "repo": "dan-lan, 21mbp",
       "action": "verify-live",
