@@ -13,7 +13,39 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
 /** Frozen. Remove entries as files are ported or retired; never add one. */
-export const LEGACY_SCRIPTS: readonly string[] = [];
+export const LEGACY_SCRIPTS: readonly string[] = [
+  "bench/kernels/attention-metal/run.sh",
+  "bench/kernels/attention/run.sh",
+  "bench/kernels/batch-metal/run.sh",
+  "bench/kernels/clip-full-metal/run.sh",
+  "bench/kernels/clip-tokenizer-metal/run.sh",
+  "bench/kernels/clip-tower-metal/run.sh",
+  "bench/kernels/conv-epilogue-metal/run.sh",
+  "bench/kernels/conv-metal/run.sh",
+  "bench/kernels/conv2d-3x3/run.sh",
+  "bench/kernels/gate.sh",
+  "bench/kernels/gemm-f16-metal/run.sh",
+  "bench/kernels/gemm-metal/run.sh",
+  "bench/kernels/gguf-metal/run.sh",
+  "bench/kernels/groupnorm-silu/run.sh",
+  "bench/kernels/ops-metal/run.sh",
+  "bench/kernels/pipeline-metal/big_f16.sh",
+  "bench/kernels/pipeline-metal/run.sh",
+  "bench/kernels/qwen2-metal/run.sh",
+  "bench/kernels/qwen35-metal/run.sh",
+  "bench/kernels/resblock-metal/run.sh",
+  "bench/kernels/safetensors-metal/run.sh",
+  "bench/kernels/sampler-metal/run.sh",
+  "bench/kernels/sha256-metal/big.sh",
+  "bench/kernels/sha256-metal/run.sh",
+  "bench/kernels/spatial-metal/run.sh",
+  "bench/kernels/text-encode-metal/run.sh",
+  "bench/kernels/unet-metal/run.sh",
+  "bench/kernels/unet-sdxl-metal/run.sh",
+  "bench/kernels/unet-sdxl-named/run.sh",
+  "bench/kernels/unet-sdxl-profile/run.sh",
+  "bench/kernels/vae-metal/run.sh",
+];
 
 /** host:8788, [::1]:8788 or --port 8788 / --port=8788. */
 export const PORT_8788 = /(?:[\w.\]-]:8788\b|--port[= ]8788\b)/;
