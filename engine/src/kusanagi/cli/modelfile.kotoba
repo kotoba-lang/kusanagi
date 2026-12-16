@@ -1,0 +1,116 @@
+(ns kusanagi.cli.modelfile
+  (:require [kusanagi.cli.sys :as s]
+            [kusanagi.cli.sform :as sf]))
+
+;; The kusanagi model file: a Kotoba S-form that kusanagi create -f reads, the counterpart of Ollama's Modelfile
+;; (docs/engine-model-store.md, requirement r-mm-config). One model form with these instructions:
+;;
+;;   from       exactly once: a GGUF file path, relative to the model file, or a model name in the library
+;;   parameter  a keyword and a value; :num_predict, a positive integer, and :think, true or false
+;;   system     at most once: the system message
+;;   license    at most once: the license text
+;;
+;; Ollama's TEMPLATE, ADAPTER, MESSAGE and its other parameters are refused with the reason: kusanagi-serve applies
+;; the chat template of the GGUF and decodes greedily. A checked file is stored in its canonical form, rendered by
+;; render, with from naming the weights by digest as sha256:HEX.
+;; Comments here avoid quote and paren characters: the Amu seed reader counts them inside comments.
+
+(defn- child-head [v :vector-i64 T :vector-i64 k :i64] :string
+  (if (and (sf/tok-list? T k) (sf/tok-atom? T (+ k 1))) (sf/text v T (+ k 1)) ""))
+
+;; the number of tokens of the list at k, not counting its parens, in forms
+(defn- arity [T :vector-i64 k :i64] :i64
+  (let [e (sf/list-end T k)] (loop [j (+ k 1) c 0] (if (>= j e) c (recur (sf/next-form T j) (+ c 1))))))
+
+(defn- param-error [v :vector-i64 T :vector-i64 k :i64] :string
+  (let [key (sf/text v T (+ k 2)) val (sf/text v T (+ k 3))]
+    (cond
+      (not (= (arity T k) 3)) "parameter takes a keyword and a value"
+      (not (and (sf/tok-atom? T (+ k 2)) (s/starts? key ":"))) "a parameter name is a keyword such as :num_predict"
+      (s/eq? key ":num_predict") (if (and (sf/tok-atom? T (+ k 3)) (> (s/parse-nat val) 0) (s/eq? (string-from-i64 (s/parse-nat val)) val)) "" ":num_predict must be a positive integer")
+      (s/eq? key ":think") (if (and (sf/tok-atom? T (+ k 3)) (or (s/eq? val "true") (s/eq? val "false"))) "" ":think must be true or false")
+      (or (s/eq? key ":temperature") (s/eq? key ":top_k") (s/eq? key ":top_p") (s/eq? key ":min_p") (s/eq? key ":seed")
+          (s/eq? key ":repeat_penalty") (s/eq? key ":repeat_last_n"))
+      (s/cat3 "parameter " key " is not supported: kusanagi-serve decodes greedily")
+      (s/eq? key ":num_ctx") "parameter :num_ctx is not supported: kusanagi-serve's context is fixed at 512 tokens"
+      (s/eq? key ":stop") "parameter :stop is not supported: kusanagi-serve has no stop sequences yet"
+      :else (s/cat3 "unknown parameter " key "; supported: :num_predict, :think"))))
+
+(defn- str-arg-error [T :vector-i64 k :i64 head :string] :string
+  (if (and (= (arity T k) 2) (sf/tok-str? T (+ k 2))) "" (s/cat3 head " takes one string" "")))
+
+;; the error of the instruction at k, or empty
+(defn- instr-error [v :vector-i64 T :vector-i64 k :i64] :string
+  (let [h (child-head v T k)]
+    (cond
+      (s/eq? h "from") (str-arg-error T k h)
+      (s/eq? h "parameter") (param-error v T k)
+      (s/eq? h "system") (str-arg-error T k h)
+      (s/eq? h "license") (str-arg-error T k h)
+      (s/eq? h "template") "template is not supported: kusanagi-serve applies the chat template of the GGUF; kusanagi show --template prints it"
+      (s/eq? h "adapter") "adapter is not supported: kusanagi-serve loads no LoRA adapters"
+      (s/eq? h "message") "message is not supported yet"
+      (s/eq? h "requires") "requires is not supported"
+      (s/eq? h "capability") "capability is not supported: show reports the capabilities the GGUF has"
+      (= (string-length h) 0) "each instruction is a list such as from, parameter or system"
+      :else (s/cat3 "unknown instruction " h ""))))
+
+;; how often the instruction head, or for parameter the keyword key, appears in the model form at k
+(defn- count-head [v :vector-i64 T :vector-i64 k :i64 h :string key :string] :i64
+  (let [e (sf/list-end T k)]
+    (loop [j (+ k 2) c 0]
+      (if (>= j e) c
+        (recur (sf/next-form T j)
+               (if (and (s/eq? (child-head v T j) h) (or (= (string-length key) 0) (sf/atom-is? v T (+ j 2) key))) (+ c 1) c))))))
+
+;; the argument of the first instruction h, for parameter the value of keyword key; empty when absent.
+;; text must have passed check.
+(defn- arg-of [text :string h :string key :string] :string
+  (let [v (sf/bytes-of text) T (sf/tokens v) e (if (sf/ok? T) (sf/list-end T 0) 0)]
+    (loop [j 2]
+      (cond (>= j e) ""
+            (and (s/eq? (child-head v T j) h) (= (string-length key) 0)) (sf/text v T (+ j 2))
+            (and (s/eq? (child-head v T j) h) (sf/atom-is? v T (+ j 2) key)) (sf/text v T (+ j 3))
+            :else (recur (sf/next-form T j))))))
+
+;; the error of the model file text, or empty when it is a valid model file
+(defn check [text :string] :string
+  (let [v (sf/bytes-of text) T (sf/tokens v)]
+    (cond
+      (not (sf/ok? T)) (string-concat "cannot read the S-form at " (sf/where v (sf/error-offset T)))
+      (not (and (> (sf/count-of T) 0) (s/eq? (child-head v T 0) "model") (= (sf/next-form T 0) (sf/count-of T))))
+      "a model file is one model form"
+      :else
+      (let [e (sf/list-end T 0)
+            bad (loop [j 2]
+                  (if (>= j e) ""
+                    (let [x (instr-error v T j)]
+                      (if (> (string-length x) 0) (s/cat3 (sf/where-tok v T j) ": " x) (recur (sf/next-form T j))))))]
+        (cond
+          (> (string-length bad) 0) bad
+          (not (= (count-head v T 0 "from" "") 1)) "a model file names its weights with exactly one from"
+          (let [fr (arg-of text "from" "")] (or (= (string-length fr) 0) (>= (s/index fr "\n") 0))) "from names a file or a model on one line"
+          (> (count-head v T 0 "system" "") 1) "system appears more than once"
+          (> (count-head v T 0 "license" "") 1) "license appears more than once"
+          (> (count-head v T 0 "parameter" ":num_predict") 1) "parameter :num_predict appears more than once"
+          (> (count-head v T 0 "parameter" ":think") 1) "parameter :think appears more than once"
+          :else "")))))
+
+(defn from-of [text :string] :string (arg-of text "from" ""))
+(defn system-of [text :string] :string (arg-of text "system" ""))
+(defn license-of [text :string] :string (arg-of text "license" ""))
+(defn num-predict-of [text :string] :string (arg-of text "parameter" ":num_predict"))
+(defn think-of [text :string] :string (arg-of text "parameter" ":think"))
+
+;; the canonical model file; empty arguments are left out
+(defn render [from :string num-predict :string think :string system :string license :string] :string
+  (s/cat4 (s/cat3 "(model\n  (from " (sf/quote-str from) ")")
+          (s/cat3 (if (> (string-length num-predict) 0) (s/cat3 "\n  (parameter :num_predict " num-predict ")") "")
+                  (if (> (string-length think) 0) (s/cat3 "\n  (parameter :think " think ")") "")
+                  (if (> (string-length system) 0) (s/cat3 "\n  (system " (sf/quote-str system) ")") ""))
+          (if (> (string-length license) 0) (s/cat3 "\n  (license " (sf/quote-str license) ")") "")
+          ")\n"))
+
+;; 1 when from names a file rather than a model: an absolute or relative path, or a .gguf name
+(defn path? [from :string] :bool
+  (or (s/starts? from "/") (s/starts? from "./") (s/starts? from "../") (s/starts? from "~/") (s/ends? from ".gguf")))

@@ -1,0 +1,57 @@
+;; The kusanagi library manifest (s-model-store, docs/engine-model-store.md, requirement r-mm-library).
+;;
+;; `kusanagi pull NAME:TAG` takes the model from here: one (model ...) per name:tag. Every entry is a public HTTPS
+;; file pinned to a commit, with its SHA-256 and size, and a license read from the same commit. The CLI uses an
+;; entry only when :url and :license-url are https:// and :sha256 is 64 lowercase hex digits, and it refuses a
+;; download whose digest differs. Kotoba S-form data, no code: engine/tools/gen-library.mts embeds this file in
+;; the CLI (engine/src/kusanagi/cli/library.kotoba) and the OaC records it (osdk/positioning-gap, LibraryModel).
+;; Checked against Hugging Face on 2026-12-16 by engine/tools/library-check.mts (bench/results/2026-12-16-s-model-store).
+;;
+;; :runs true means kusanagi-serve runs the file today (the qwen35 profile); the others can be pulled, listed,
+;; shown and used as a model file's from, and run when the engine gains their family (s-families).
+
+(library "kusanagi.library.v1"
+
+  (model "qwen3.5:4b"
+    :url "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf"
+    :sha256 "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+    :size 2740937888
+    :format "gguf"
+    :quantization "Q4_K_M"
+    :license "apache-2.0"
+    :license-url "https://huggingface.co/Qwen/Qwen3.5-4B/resolve/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a/LICENSE"
+    :license-sha256 "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a"
+    :runs true)
+
+  (model "qwen3.5:latest"
+    :url "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf"
+    :sha256 "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+    :size 2740937888
+    :format "gguf"
+    :quantization "Q4_K_M"
+    :license "apache-2.0"
+    :license-url "https://huggingface.co/Qwen/Qwen3.5-4B/resolve/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a/LICENSE"
+    :license-sha256 "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a"
+    :runs true)
+
+  (model "qwen2.5:0.5b"
+    :url "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+    :sha256 "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+    :size 491400032
+    :format "gguf"
+    :quantization "Q4_K_M"
+    :license "apache-2.0"
+    :license-url "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/LICENSE"
+    :license-sha256 "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e"
+    :runs false)
+
+  (model "qwen2.5:0.5b-instruct-q8_0"
+    :url "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/qwen2.5-0.5b-instruct-q8_0.gguf"
+    :sha256 "ca59ca7f13d0e15a8cfa77bd17e65d24f6844b554a7b6c12e07a5f89ff76844e"
+    :size 675710816
+    :format "gguf"
+    :quantization "Q8_0"
+    :license "apache-2.0"
+    :license-url "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/LICENSE"
+    :license-sha256 "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e"
+    :runs false))

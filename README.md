@@ -73,8 +73,10 @@ result as an `awai-vm/<job>` commit status:
 
 - `policy`: `scripts/ci/policy.mts` enforces the repository policy. There are no `.sh` or `.mjs` files except the
   frozen list of bench/kernels gate drivers, which may only shrink. Reserved ports and excluded hosts are refused.
-- `engine`: the static contract of `kusanagi-serve` (`engine/tools/serve-contract.test.mts`). The live check,
-  `engine/tools/serve-check.mts`, needs an Apple Silicon Mac and writes a benchmark record.
+- `engine`: the static contracts of `kusanagi-serve` (`engine/tools/serve-contract.test.mts`), the CLI
+  (`engine/tools/cli-contract.test.mts`) and the CPU backend with its x86_64-linux bundler
+  (`engine/tools/cpu-contract.test.mts`). The live checks write benchmark records: `engine/tools/serve-check.mts`
+  needs an Apple Silicon Mac; `engine/tools/cpu-check.mts` runs on aarch64-macos or x86_64-linux.
 - `osdk`: both ontologies compile, and the generated docs match them.
 
 ## License

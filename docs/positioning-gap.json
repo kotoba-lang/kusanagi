@@ -1,13 +1,13 @@
 {
   "schema": "kusanagi.positioning-gap.v1",
   "gap": {
-    "overallFitPct": 34.4,
-    "observedOnlyFitPct": 35.6,
+    "overallFitPct": 37.5,
+    "observedOnlyFitPct": 39.1,
     "criticalMet": 2,
     "criticalTotal": 7,
     "statusCounts": {
-      "met": 5,
-      "partial": 7,
+      "met": 7,
+      "partial": 5,
       "missing": 10,
       "conflicting": 5
     },
@@ -40,10 +40,10 @@
         "area": "model-mgmt",
         "requirements": 6,
         "weight": 10,
-        "coveragePct": 50,
+        "coveragePct": 65,
         "counts": {
-          "met": 1,
-          "partial": 4,
+          "met": 3,
+          "partial": 2,
           "missing": 1,
           "conflicting": 0
         }
@@ -134,7 +134,7 @@
         "blockingStepIds": [
           "s-readme"
         ],
-        "earliestMetDay": 7
+        "earliestMetDay": 1
       },
       {
         "requirementId": "r-role-fleet-layer",
@@ -197,29 +197,25 @@
         "requirementId": "r-mm-config",
         "area": "model-mgmt",
         "title": "Modelfile-like model config",
-        "status": "partial",
-        "gapScore": 0.5,
+        "status": "met",
+        "gapScore": 0,
         "weight": 1,
         "critical": false,
-        "evidenceStatus": "hypothesis",
-        "blockingStepIds": [
-          "s-model-store"
-        ],
-        "earliestMetDay": 6
+        "evidenceStatus": "observed",
+        "blockingStepIds": [],
+        "earliestMetDay": 0
       },
       {
         "requirementId": "r-mm-library",
         "area": "model-mgmt",
         "title": "Digest-pinned model library",
-        "status": "partial",
-        "gapScore": 0.5,
+        "status": "met",
+        "gapScore": 0,
         "weight": 2,
         "critical": false,
         "evidenceStatus": "observed",
-        "blockingStepIds": [
-          "s-model-store"
-        ],
-        "earliestMetDay": 6
+        "blockingStepIds": [],
+        "earliestMetDay": 0
       },
       {
         "requirementId": "r-mm-gguf",
@@ -259,7 +255,7 @@
         "blockingStepIds": [
           "s-offload"
         ],
-        "earliestMetDay": 36
+        "earliestMetDay": 34
       },
       {
         "requirementId": "r-lang-kotoba",
@@ -339,10 +335,11 @@
         "critical": false,
         "evidenceStatus": "observed",
         "blockingStepIds": [
-          "amu-vulkan-exec",
+          "amu-vulkan-profile",
+          "amu-spirv-engine-abi",
           "s-vulkan"
         ],
-        "earliestMetDay": 30
+        "earliestMetDay": 28
       },
       {
         "requirementId": "r-hw-cuda",
@@ -357,7 +354,7 @@
           "amu-cuda",
           "s-cuda"
         ],
-        "earliestMetDay": 55
+        "earliestMetDay": 35
       },
       {
         "requirementId": "r-hw-cpu",
@@ -445,7 +442,7 @@
           "s-readme",
           "s-release"
         ],
-        "earliestMetDay": 33
+        "earliestMetDay": 31
       },
       {
         "requirementId": "r-ops-bench",
@@ -486,7 +483,7 @@
         "blockingStepIds": [
           "s-release"
         ],
-        "earliestMetDay": 33
+        "earliestMetDay": 31
       },
       {
         "requirementId": "r-pkg-engine-artifact",
@@ -501,7 +498,7 @@
           "s-split-kusanagi",
           "s-release"
         ],
-        "earliestMetDay": 33
+        "earliestMetDay": 31
       }
     ],
     "criticalPath": {
@@ -510,6 +507,8 @@
         "s-split-kusanagi",
         "amu-msl-kir2",
         "amu-vulkan-exec",
+        "amu-vulkan-profile",
+        "amu-spirv-engine-abi",
         "amu-wgsl",
         "amu-wasm-float",
         "amu-wasm-wasi",
@@ -540,18 +539,17 @@
         "s-release"
       ],
       "path": [
-        "amu-vulkan-exec",
         "amu-cuda",
         "s-cuda"
       ],
-      "lengthDays": 55,
-      "remainingEffortDays": 193,
+      "lengthDays": 35,
+      "remainingEffortDays": 187,
       "schedule": [
         {
           "stepId": "s-record",
           "earliestStart": 0,
           "earliestFinish": 0,
-          "slack": 29,
+          "slack": 9,
           "critical": false,
           "drivenBy": null
         },
@@ -559,7 +557,7 @@
           "stepId": "s-split-kusanagi",
           "earliestStart": 0,
           "earliestFinish": 0,
-          "slack": 50,
+          "slack": 30,
           "critical": false,
           "drivenBy": null
         },
@@ -567,23 +565,39 @@
           "stepId": "amu-msl-kir2",
           "earliestStart": 0,
           "earliestFinish": 8,
-          "slack": 21,
+          "slack": 1,
           "critical": false,
           "drivenBy": null
         },
         {
           "stepId": "amu-vulkan-exec",
           "earliestStart": 0,
-          "earliestFinish": 20,
+          "earliestFinish": 0,
           "slack": 0,
-          "critical": true,
+          "critical": false,
+          "drivenBy": null
+        },
+        {
+          "stepId": "amu-vulkan-profile",
+          "earliestStart": 0,
+          "earliestFinish": 8,
+          "slack": 11,
+          "critical": false,
+          "drivenBy": null
+        },
+        {
+          "stepId": "amu-spirv-engine-abi",
+          "earliestStart": 0,
+          "earliestFinish": 12,
+          "slack": 7,
+          "critical": false,
           "drivenBy": null
         },
         {
           "stepId": "amu-wgsl",
           "earliestStart": 0,
           "earliestFinish": 12,
-          "slack": 30,
+          "slack": 10,
           "critical": false,
           "drivenBy": null
         },
@@ -591,7 +605,7 @@
           "stepId": "amu-wasm-float",
           "earliestStart": 0,
           "earliestFinish": 3,
-          "slack": 39,
+          "slack": 19,
           "critical": false,
           "drivenBy": null
         },
@@ -599,7 +613,7 @@
           "stepId": "amu-wasm-wasi",
           "earliestStart": 3,
           "earliestFinish": 9,
-          "slack": 41,
+          "slack": 21,
           "critical": false,
           "drivenBy": "amu-wasm-float"
         },
@@ -607,23 +621,23 @@
           "stepId": "amu-android",
           "earliestStart": 0,
           "earliestFinish": 10,
-          "slack": 36,
+          "slack": 16,
           "critical": false,
           "drivenBy": null
         },
         {
           "stepId": "amu-cuda",
-          "earliestStart": 20,
-          "earliestFinish": 45,
+          "earliestStart": 0,
+          "earliestFinish": 25,
           "slack": 0,
           "critical": true,
-          "drivenBy": "amu-vulkan-exec"
+          "drivenBy": null
         },
         {
           "stepId": "s-serve-v1",
           "earliestStart": 0,
           "earliestFinish": 0,
-          "slack": 29,
+          "slack": 9,
           "critical": false,
           "drivenBy": null
         },
@@ -631,7 +645,7 @@
           "stepId": "s-embeddings",
           "earliestStart": 0,
           "earliestFinish": 3,
-          "slack": 52,
+          "slack": 32,
           "critical": false,
           "drivenBy": null
         },
@@ -639,7 +653,7 @@
           "stepId": "s-native-api",
           "earliestStart": 0,
           "earliestFinish": 4,
-          "slack": 51,
+          "slack": 31,
           "critical": false,
           "drivenBy": null
         },
@@ -647,15 +661,15 @@
           "stepId": "s-cli",
           "earliestStart": 0,
           "earliestFinish": 0,
-          "slack": 45,
+          "slack": 31,
           "critical": false,
           "drivenBy": null
         },
         {
           "stepId": "s-model-store",
           "earliestStart": 0,
-          "earliestFinish": 6,
-          "slack": 45,
+          "earliestFinish": 0,
+          "slack": 31,
           "critical": false,
           "drivenBy": null
         },
@@ -663,7 +677,7 @@
           "stepId": "s-move-router",
           "earliestStart": 0,
           "earliestFinish": 0,
-          "slack": 55,
+          "slack": 35,
           "critical": false,
           "drivenBy": null
         },
@@ -671,7 +685,7 @@
           "stepId": "s-move-control-plane",
           "earliestStart": 0,
           "earliestFinish": 0,
-          "slack": 55,
+          "slack": 35,
           "critical": false,
           "drivenBy": null
         },
@@ -679,7 +693,7 @@
           "stepId": "s-retire-external",
           "earliestStart": 0,
           "earliestFinish": 2,
-          "slack": 50,
+          "slack": 30,
           "critical": false,
           "drivenBy": null
         },
@@ -687,7 +701,7 @@
           "stepId": "s-kernels-amu",
           "earliestStart": 8,
           "earliestFinish": 18,
-          "slack": 21,
+          "slack": 1,
           "critical": false,
           "drivenBy": "amu-msl-kir2"
         },
@@ -695,7 +709,7 @@
           "stepId": "s-cpu",
           "earliestStart": 0,
           "earliestFinish": 0,
-          "slack": 42,
+          "slack": 22,
           "critical": false,
           "drivenBy": null
         },
@@ -703,7 +717,7 @@
           "stepId": "s-cli-ci-host",
           "earliestStart": 0,
           "earliestFinish": 4,
-          "slack": 51,
+          "slack": 31,
           "critical": false,
           "drivenBy": null
         },
@@ -711,7 +725,7 @@
           "stepId": "amu-b2-modules",
           "earliestStart": 0,
           "earliestFinish": 3,
-          "slack": 52,
+          "slack": 32,
           "critical": false,
           "drivenBy": null
         },
@@ -719,7 +733,7 @@
           "stepId": "s-cpu-fast",
           "earliestStart": 0,
           "earliestFinish": 8,
-          "slack": 47,
+          "slack": 27,
           "critical": false,
           "drivenBy": null
         },
@@ -727,23 +741,23 @@
           "stepId": "s-families",
           "earliestStart": 18,
           "earliestFinish": 33,
-          "slack": 22,
+          "slack": 2,
           "critical": false,
           "drivenBy": "s-kernels-amu"
         },
         {
           "stepId": "s-vulkan",
-          "earliestStart": 20,
-          "earliestFinish": 30,
-          "slack": 19,
+          "earliestStart": 18,
+          "earliestFinish": 28,
+          "slack": 1,
           "critical": false,
-          "drivenBy": "amu-vulkan-exec"
+          "drivenBy": "s-kernels-amu"
         },
         {
           "stepId": "s-offload",
-          "earliestStart": 30,
-          "earliestFinish": 36,
-          "slack": 19,
+          "earliestStart": 28,
+          "earliestFinish": 34,
+          "slack": 1,
           "critical": false,
           "drivenBy": "s-vulkan"
         },
@@ -751,14 +765,14 @@
           "stepId": "s-android",
           "earliestStart": 10,
           "earliestFinish": 16,
-          "slack": 36,
+          "slack": 16,
           "critical": false,
           "drivenBy": "amu-android"
         },
         {
           "stepId": "s-cuda",
-          "earliestStart": 45,
-          "earliestFinish": 55,
+          "earliestStart": 25,
+          "earliestFinish": 35,
           "slack": 0,
           "critical": true,
           "drivenBy": "amu-cuda"
@@ -767,7 +781,7 @@
           "stepId": "s-wasm-wasi",
           "earliestStart": 9,
           "earliestFinish": 14,
-          "slack": 41,
+          "slack": 21,
           "critical": false,
           "drivenBy": "amu-wasm-wasi"
         },
@@ -775,7 +789,7 @@
           "stepId": "s-wasm-browser",
           "earliestStart": 18,
           "earliestFinish": 28,
-          "slack": 24,
+          "slack": 4,
           "critical": false,
           "drivenBy": "s-kernels-amu"
         },
@@ -783,34 +797,35 @@
           "stepId": "s-webview",
           "earliestStart": 28,
           "earliestFinish": 31,
-          "slack": 24,
+          "slack": 4,
           "critical": false,
           "drivenBy": "s-wasm-browser"
         },
         {
           "stepId": "s-readme",
-          "earliestStart": 6,
-          "earliestFinish": 7,
-          "slack": 45,
+          "earliestStart": 0,
+          "earliestFinish": 1,
+          "slack": 31,
           "critical": false,
-          "drivenBy": "s-model-store"
+          "drivenBy": null
         },
         {
           "stepId": "s-release",
-          "earliestStart": 30,
-          "earliestFinish": 33,
-          "slack": 22,
+          "earliestStart": 28,
+          "earliestFinish": 31,
+          "slack": 4,
           "critical": false,
           "drivenBy": "s-vulkan"
         }
       ]
     },
     "releasePath": [
-      "amu-vulkan-exec",
+      "amu-msl-kir2",
+      "s-kernels-amu",
       "s-vulkan",
       "s-release"
     ],
-    "releaseDay": 33
+    "releaseDay": 31
   },
   "split": {
     "componentsByProduct": {
@@ -841,7 +856,7 @@
     "runnableNow": [],
     "ownerGated": []
   },
-  "asOf": "2026-12-16T10:40:00Z",
+  "asOf": "2026-12-16T12:20:00Z",
   "positioning": [
     {
       "positioningId": "kusanagi-2026-12",
@@ -850,7 +865,7 @@
       "referenceProduct": "Ollama",
       "referenceVersion": "v0.40.22 (2026-12-05)",
       "ownerDirectiveRef": "owner direction 2026-12-16 (codex:murakumo-positioning-gap, item 1175): 'murakumo のポジショニングを改めて整理して, 基本的には 推論 engine, ollama に近い立場で, kotoba, amu selfhost が望ましい, また実行環境が amu 対応 hw に加えて amu 経由からの wasm も対応'; renamed to kusanagi by owner decision 2026-12-16 (codex:murakumo-kusanagi-split, item 1185, final): split Murakumo into three named parts after 天叢雲剣 / 草薙剣 / 八岐大蛇 — kusanagi = the inference engine, murakumo = the network, yamata = the router",
-      "decidedAt": "2026-12-16T10:40:00Z",
+      "decidedAt": "2026-12-16T12:20:00Z",
       "fleetPlacement": "The fleet is not part of kusanagi. The network (murakumo: murakumo.cloud, api.murakumo.cloud /v1, fleet control plane, node CLI and enrollment, fleet ontology) stays in kotoba-lang/murakumo, network-awai/cloud-murakumo and network-awai/app-murakumo; the router (yamata: fleet router, dan-lan supervisor, backend profiles) moves to network-awai/app-itonami-yamata. Fleet nodes run kusanagi as one backend among others; kusanagi never depends on murakumo or yamata.",
       "fleetPlacementStatus": "accepted"
     }
@@ -1187,7 +1202,7 @@
       "name": "CLI pull / run / serve / ls / ps / rm / stop / create",
       "behavior": "One binary: `ollama pull gemma4`, `ollama run gemma4`, `ollama serve`, `ollama ls`, `ollama ps`, `ollama rm`, `ollama stop`, `ollama create -f Modelfile`.",
       "docRef": "https://github.com/ollama/ollama/blob/v0.40.22/docs/cli.mdx",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "status": "observed"
     },
     {
@@ -1196,7 +1211,7 @@
       "name": "Modelfile",
       "behavior": "Declarative model config: FROM (model, GGUF file or Safetensors dir), PARAMETER, TEMPLATE, SYSTEM, ADAPTER, LICENSE, MESSAGE.",
       "docRef": "https://github.com/ollama/ollama/blob/v0.40.22/docs/modelfile.mdx",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "status": "observed"
     },
     {
@@ -1205,7 +1220,7 @@
       "name": "Model library",
       "behavior": "Models are pulled by name:tag from the ollama.com library and pushed back with `ollama push`; digests identify layers.",
       "docRef": "https://github.com/ollama/ollama/blob/v0.40.22/docs/api.md#pull-a-model",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "status": "observed"
     },
     {
@@ -1214,7 +1229,7 @@
       "name": "Native /api",
       "behavior": "/api/generate, /api/chat, /api/embed, /api/tags, /api/show, /api/pull, /api/push, /api/create, /api/copy, /api/delete, /api/ps, /api/version on localhost:11434, streaming NDJSON.",
       "docRef": "https://github.com/ollama/ollama/blob/v0.40.22/docs/api.md",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "status": "observed"
     },
     {
@@ -1223,7 +1238,7 @@
       "name": "OpenAI-compatible /v1",
       "behavior": "/v1/chat/completions, /v1/completions, /v1/models, /v1/embeddings and /v1/responses on the same local server.",
       "docRef": "https://github.com/ollama/ollama/blob/v0.40.22/docs/api/openai-compatibility.mdx",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "status": "observed"
     },
     {
@@ -1232,7 +1247,7 @@
       "name": "GGUF and Safetensors import",
       "behavior": "`FROM ./model.gguf` imports a single-file GGUF without re-quantizing; Safetensors directories import too.",
       "docRef": "https://github.com/ollama/ollama/blob/v0.40.22/docs/import.mdx",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "status": "observed"
     },
     {
@@ -1241,7 +1256,7 @@
       "name": "Automatic GPU offload",
       "behavior": "The scheduler fits layers to free GPU memory and spills the rest to CPU; `ollama ps` shows the split (for example 100% GPU or 48%/52% CPU/GPU).",
       "docRef": "https://github.com/ollama/ollama/blob/v0.40.22/docs/faq.mdx#how-can-i-tell-if-my-model-was-loaded-onto-the-gpu",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "status": "observed"
     },
     {
@@ -1250,7 +1265,7 @@
       "name": "GPU backends",
       "behavior": "NVIDIA CUDA, AMD ROCm, Vulkan (enabled by default on Linux/Windows), Apple Metal; README names llama.cpp as the supported backend.",
       "docRef": "https://github.com/ollama/ollama/blob/v0.40.22/docs/gpu.mdx; https://github.com/ollama/ollama/blob/v0.40.22/README.md#supported-backends",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "status": "observed"
     },
     {
@@ -1259,7 +1274,7 @@
       "name": "One-step install, local server",
       "behavior": "Installers for macOS, Windows, Linux (curl | sh) and Docker; the server listens on 127.0.0.1:11434 by default.",
       "docRef": "https://github.com/ollama/ollama/blob/v0.40.22/README.md#download; https://github.com/ollama/ollama/blob/v0.40.22/docs/faq.mdx",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "status": "observed"
     },
     {
@@ -1268,7 +1283,7 @@
       "name": "Versioned releases",
       "behavior": "Tagged GitHub releases with per-platform artifacts (latest v0.40.22, 2026-12-05).",
       "docRef": "https://github.com/ollama/ollama/releases/tag/v0.40.22",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "status": "observed"
     }
   ],
@@ -1280,7 +1295,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/README.md",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-live-path",
@@ -1289,7 +1304,7 @@
       "status": "observed",
       "evidenceKind": "live-probe",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/docs/engine-comparison.md#current-state",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-engine-serve-v1",
@@ -1298,7 +1313,7 @@
       "status": "observed",
       "evidenceKind": "live-probe",
       "evidenceRef": "kotoba-lang/kusanagi:docs/engine-serve.md ; kotoba-lang/kusanagi:bench/results/2026-12-16-e4-serve/README.md",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-engine-serve-process",
@@ -1307,7 +1322,7 @@
       "status": "observed",
       "evidenceKind": "live-probe",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/bench/results/2026-12-16-e4-serve/raw/results.json (processTree)",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-split-moved",
@@ -1316,7 +1331,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "kotoba-lang/kusanagi#2 (merge commit 21282d5d, not squashed) ; git log -- engine/ in kotoba-lang/kusanagi ; kotoba-lang/murakumo#737 (2ca99456) removed the paths there and left pointers",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-engine-renamed",
@@ -1325,7 +1340,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "kotoba-lang/kusanagi:engine/tools/serve-contract.test.mts ; kotoba-lang/kusanagi:bench/results/2026-12-16-serve-check/README.md",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-engine-serve-check",
@@ -1334,7 +1349,7 @@
       "status": "observed",
       "evidenceKind": "live-probe",
       "evidenceRef": "kotoba-lang/kusanagi:bench/results/2026-12-16-serve-check/README.md (SHA256SUMS sha256 b799a53c239e269e2ecc8efdd457a5f222509dd19e9d887c0a2733c8a3359e55)",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-engine-src",
@@ -1343,7 +1358,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "kotoba-lang/kusanagi:engine/src/kusanagi/engine/ (was https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/engine/src/murakumo/engine/) ; https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/docs/engine-plan.md (E7)",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-engine-gguf",
@@ -1352,7 +1367,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/README.md#benchmarks ; bench/published/index.json",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-engine-families",
@@ -1361,7 +1376,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/engine/src/murakumo/engine/model/ ; docs/engine-plan.md (E6)",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-engine-metal-only",
@@ -1370,7 +1385,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "kotoba-lang/kusanagi:engine/src/kusanagi/engine/ ; kotoba-lang/kusanagi:docs/engine-cpu.md",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-engine-cpu",
@@ -1379,7 +1394,7 @@
       "status": "observed",
       "evidenceKind": "live-probe",
       "evidenceRef": "kotoba-lang/kusanagi:docs/engine-cpu.md ; kotoba-lang/kusanagi:bench/results/2026-12-16-s-cpu/README.md",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-engine-built-by-amu",
@@ -1388,7 +1403,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/README.md ; bench/results/2026-11-15-e2-decode/README.md",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-engine-oracle-gate",
@@ -1397,16 +1412,16 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/README.md#benchmarks ; docs/engine-plan.md (E1)",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-engine-cli",
       "subject": "Engine CLI",
-      "observedValue": "kusanagi, an Amu-built Kotoba CLI (engine/cli.kotoba, engine/src/kusanagi/cli/; only libSystem linked, CFNetwork for HTTPS through dlsym), has serve, run, pull, list (ls), ps, rm, show and stop with Ollama v0.40.22's names, columns and messages. On a Mac, engine/tools/cli-check.mts passed 27 checks: pull of the pinned Qwen3.5-4B Q4_K_M (HTTPS download of 2.7 GB in 342 s, digest verified; a tampered digest and an http:// entry refused, no blob left) -> run (starts kusanagi-serve, answers 'Paris', equals the /v1 reply) -> ps -> stop -> serve -> rm. The library is a built-in digest-pinned table; KUSANAGI_LIBRARY adds entries (the s-model-store seam).",
+      "observedValue": "kusanagi, an Amu-built Kotoba CLI (engine/cli.kotoba, engine/src/kusanagi/cli/; only libSystem linked, CFNetwork for HTTPS through dlsym), has serve, run, pull, list (ls), ps, rm, show and stop with Ollama v0.40.22's names, columns and messages. On a Mac, engine/tools/cli-check.mts passed 27 checks: pull of the pinned Qwen3.5-4B Q4_K_M (HTTPS download of 2.7 GB in 342 s, digest verified; a tampered digest and an http:// entry refused, no blob left) -> run (starts kusanagi-serve, answers 'Paris', equals the /v1 reply) -> ps -> stop -> serve -> rm. The library was a built-in table of one model until s-model-store replaced it with the manifest (f-model-store).",
       "status": "observed",
       "evidenceKind": "live-probe",
       "evidenceRef": "kotoba-lang/kusanagi:docs/engine-cli.md ; kotoba-lang/kusanagi:bench/results/2026-12-16-s-cli/summary.json",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-engine-cli-ci",
@@ -1415,7 +1430,25 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "kotoba-lang/kusanagi:.awai/ci.json ; engine/tools/cli-contract.test.mts",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
+    },
+    {
+      "factId": "f-model-store",
+      "subject": "Model store, library manifest and model file",
+      "observedValue": "kusanagi pull takes models from the digest-pinned library manifest engine/library.kotoba (Kotoba S-form data embedded in the CLI by engine/tools/gen-library.mts, read by the CLI's own Kotoba S-form reader; 4 entries: qwen3.5:4b, qwen3.5:latest, qwen2.5:0.5b, qwen2.5:0.5b-instruct-q8_0; each a public Hugging Face file pinned to a commit with its SHA-256, size and Apache-2.0 LICENSE at a pinned commit, checked against the source by library-check.mts). kusanagi create -f reads a Kotoba model file (from a GGUF path or a library name; parameter :num_predict and :think; system; license; TEMPLATE, ADAPTER, MESSAGE and sampling parameters refused with the reason) and show prints Parameters, System and License, with --modelfile, --parameters, --system, --template, --license. On a Mac engine/tools/store-check.mts passed 34 of 34 records (127 checks): pull qwen2.5:0.5b over HTTPS (76426 ms, digest verified), a tampered blob in the store refused and deleted, $KUSANAGI_LIBRARY refusals (wrong digest, http://, no license) and the built-in pin winning; create -f from the pinned Qwen3.5-4B GGUF, show and every flag, show --modelfile rebuilt by create with the same config digest, run with the system message and :num_predict applied (equal to the /v1 reply; usage.completion_tokens 16 = :num_predict, finish_reason length), from a library name inheriting its license, refused model files, rm.",
+      "status": "observed",
+      "evidenceKind": "live-probe",
+      "evidenceRef": "kotoba-lang/kusanagi:docs/engine-model-store.md ; kotoba-lang/kusanagi:bench/results/2026-12-16-s-model-store/summary.json",
+      "observedAt": "2026-12-16T12:20:00Z"
+    },
+    {
+      "factId": "f-model-store-ci",
+      "subject": "Model store on CI",
+      "observedValue": "The awai-vm engine job on gad runs engine/tools/gen-library.mts --check (the embedded manifest is current) and engine/tools/store-contract.test.mts (manifest pins and licenses, model file instructions and refusals, show flags, run applying the model file, and the passing Mac record taken with this manifest and its SHA256SUMS); the positioning-gap OaC test checks that the LibraryModel objects equal the manifest.",
+      "status": "observed",
+      "evidenceKind": "repo-history",
+      "evidenceRef": "kotoba-lang/kusanagi:.awai/ci.json ; engine/tools/store-contract.test.mts ; osdk/positioning-gap/osdk.test.mts",
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-no-model-cli",
@@ -1424,7 +1457,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/README.md#quick-start ; src/murakumo/",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-no-native-api",
@@ -1433,7 +1466,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/tools/fleet-router/router.mts",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-infer-registry",
@@ -1442,7 +1475,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/infer.edn ; README.md",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-no-offload",
@@ -1451,7 +1484,7 @@
       "status": "hypothesis",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/engine/src/murakumo/engine/metal.kotoba",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-fleet-in-repo",
@@ -1460,7 +1493,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/src/murakumo/ ; https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/hermes/ ; https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/macos-client/",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-cloud-has-gateway",
@@ -1469,7 +1502,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "network-awai/cloud-murakumo#374 ; https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/docs/engine-comparison.md#implementation-variants",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-yamata-live",
@@ -1478,7 +1511,7 @@
       "status": "observed",
       "evidenceKind": "live-probe",
       "evidenceRef": "https://github.com/network-awai/app-itonami-yamata/pull/1 ; https://github.com/network-awai/awai-os/pull/1190",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-sh-mjs",
@@ -1487,7 +1520,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "git ls-files '*.sh' '*.mjs' | wc -l at b03c2d8a",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-no-release",
@@ -1496,7 +1529,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/docs/engine-comparison.md#rows",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-published-bench",
@@ -1505,7 +1538,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/bench/published/index.json",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-cloud-consumes-murakumo",
@@ -1514,7 +1547,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "network-awai/cloud-murakumo:deps.edn ; packages/api/deps.edn ; docs/runbook-node-cli-economy-release.md (main, read 2026-12-16)",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-engine-small",
@@ -1523,7 +1556,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "du / git log -- engine at 6da6f5ae",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-splash-dependency",
@@ -1532,7 +1565,7 @@
       "status": "observed",
       "evidenceKind": "live-probe",
       "evidenceRef": "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a/docs/engine-comparison.md#rows",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-amu-native-hosts",
@@ -1541,7 +1574,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/README.md ; https://github.com/kotoba-lang/amu/blob/f2ff59a2e/native-product.json",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-amu-linux-b2-single",
@@ -1550,7 +1583,7 @@
       "status": "observed",
       "evidenceKind": "live-probe",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/seed/98-x86_64-project.kotoba ; https://github.com/kotoba-lang/amu/blob/f2ff59a2e/seed/98-x86_64-b2.kotoba ; kotoba-lang/kusanagi:engine/tools/bundle.mts",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-amu-x86-float-cost",
@@ -1559,7 +1592,7 @@
       "status": "observed",
       "evidenceKind": "live-probe",
       "evidenceRef": "kotoba-lang/kusanagi:bench/results/2026-12-16-s-cpu/raw/microbench-x86_64-linux.txt",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-amu-aarch64-linux",
@@ -1568,7 +1601,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/docs/adr/0367-seed-targets-linux-and-aiueos.md",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-amu-metal",
@@ -1577,7 +1610,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/docs/adr/0405-macos-programs-reach-metal-through-dyld.md",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-amu-spirv",
@@ -1586,16 +1619,34 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/docs/adr/0372-gpu-kernels-compile-through-amu-selfhost.md ; 0374",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-amu-vulkan-exec",
       "subject": "Amu Vulkan executor",
-      "observedValue": "No current route executes a GPU artifact on Linux: main refuses --format platform-linked (#1510); ADR 0375 route B (Kotoba loader + native driver) has only slice 1 implemented.",
+      "observedValue": "ADR 0375 route B2 runs on gad RADV (Radeon 8060S, GFX1151): an Amu-built x86_64-linux --format b2 image maps the system libvulkan and the RADV ICD's 31-object closure through the Kotoba loader (slice 2: physical-device properties equal the system loader's), and runs the KIR v2 module dot_rows, built in the same process, once: module bytes 8d932ea4... and output bytes e4aec1b6... equal ADR 0374's provider receipt on the same GPU (slice 3). --format platform-linked stays refused (#1510); no engine kernel runs this way yet.",
       "status": "observed",
       "evidenceKind": "repo-history",
-      "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/docs/adr/0374-where-gpu-execution-lives-after-the-platform-linked-refusal.md ; 0375-gpu-execution-goes-through-amu-selfhost.md",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "evidenceRef": "https://github.com/kotoba-lang/amu/pull/1940 ; https://github.com/kotoba-lang/amu/pull/1942 ; kotoba-lang/amu:docs/evidence/b2-slice3-radv-20261216/NOTES.md",
+      "observedAt": "2026-12-16T12:20:00Z"
+    },
+    {
+      "factId": "f-7735hs-live",
+      "subject": "7735HS is a live fleet node",
+      "observedValue": "The AMD 7735HS (Radeon 680M, RDNA2) is a yamata backend node (node-7735hs.mts, AWAI-4366) serving fleet traffic; verifying r-hw-vulkan on it means draining it from the fleet, a fleet decision under the 2-node headroom rule that this scope does not take. gad (Radeon 8060S, RDNA3.5) is a different GPU, so a gad run does not stand for the 7735HS.",
+      "status": "observed",
+      "evidenceKind": "repo-history",
+      "evidenceRef": "https://github.com/network-awai/app-itonami-yamata/blob/main/node-7735hs.mts",
+      "observedAt": "2026-12-16T12:20:00Z"
+    },
+    {
+      "factId": "f-engine-kernel-abi",
+      "subject": "Engine kernel ABI vs KIR v2 modules",
+      "observedValue": "The engine's 36 kernels (engine/src/kusanagi/engine/kernels.kotoba) take (W bytes, A floats, P sixteen uints) as hand MSL; the KIR v2 SPIR-V modules of Amu take a Meta buffer and separate bindings, so none of them can be bound to the engine's plans as they are.",
+      "status": "observed",
+      "evidenceKind": "repo-history",
+      "evidenceRef": "kotoba-lang/kusanagi:engine/src/kusanagi/engine/kernels.kotoba ; kotoba-lang/amu:tools/gpu_kernels_v2.kotoba",
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-amu-cuda",
@@ -1604,7 +1655,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/docs/adr/0355-gpu-vendor-target-dispatch.md ; 0372",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-amu-wgsl",
@@ -1613,7 +1664,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/docs/adr/0379-wgsl-comes-from-the-verified-spirv-modules.md",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-amu-wasm",
@@ -1622,7 +1673,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/README.md ; https://github.com/kotoba-lang/amu/blob/f2ff59a2e/docs/adr/0036-component-model-first-wasi-capabilities.md",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-amu-wasm-float",
@@ -1631,7 +1682,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/658080844/seed/81-wasm32.kotoba",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-amu-wasm-project",
@@ -1640,7 +1691,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/658080844/seed/81-wasm32.kotoba",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-amu-wasm-host",
@@ -1649,7 +1700,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/658080844/seed/82-wasm32-rt.kotoba",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-amu-android",
@@ -1658,7 +1709,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/commit/3c429a746 ; https://github.com/kotoba-lang/amu/commit/07d040a65",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-amu-rocm",
@@ -1667,7 +1718,7 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/docs/adr/0355-gpu-vendor-target-dispatch.md",
-      "observedAt": "2026-12-16T10:40:00Z"
+      "observedAt": "2026-12-16T12:20:00Z"
     }
   ],
   "assessments": [
@@ -1753,31 +1804,29 @@
     {
       "assessmentId": "gap:r-mm-config",
       "requirementId": "r-mm-config",
-      "status": "partial",
-      "gapScore": 0.5,
-      "evidenceStatus": "hypothesis",
+      "status": "met",
+      "gapScore": 0,
+      "evidenceStatus": "observed",
       "factIds": [
-        "f-infer-registry"
+        "f-model-store",
+        "f-model-store-ci"
       ],
-      "blockingStepIds": [
-        "s-model-store"
-      ],
-      "note": "infer.edn and engine/profile.kotoba describe models, but for shard plans and kernel profiles, not as a user model file."
+      "blockingStepIds": [],
+      "note": "`kusanagi create -f` builds a runnable model from a GGUF with a Kotoba S-form model file and `kusanagi show` prints its parameters, system message and license (store-check on a Mac, checked by CI). The model file names the weights by digest; a custom chat template is refused, since kusanagi-serve applies the GGUF's own (show --template prints it)."
     },
     {
       "assessmentId": "gap:r-mm-library",
       "requirementId": "r-mm-library",
-      "status": "partial",
-      "gapScore": 0.5,
+      "status": "met",
+      "gapScore": 0,
       "evidenceStatus": "observed",
       "factIds": [
-        "f-engine-oracle-gate",
-        "f-infer-registry"
+        "f-model-store",
+        "f-model-store-ci",
+        "f-engine-oracle-gate"
       ],
-      "blockingStepIds": [
-        "s-model-store"
-      ],
-      "note": "`kusanagi pull name:tag` downloads over HTTPS, verifies the SHA-256 pin and deletes a tampered blob (s-cli), but the library is a built-in table of one model (qwen3.5:4b); there is no library manifest and qwen2.5:0.5b is not in it."
+      "blockingStepIds": [],
+      "note": "`kusanagi pull qwen2.5:0.5b` downloads from the digest-pinned library manifest over HTTPS, verifies the SHA-256 and deletes and refuses a tampered blob (store-check on a Mac, checked by CI). qwen2.5:0.5b is pulled, not yet run: kusanagi-serve runs the qwen35 profile only (s-families)."
     },
     {
       "assessmentId": "gap:r-mm-gguf",
@@ -1904,13 +1953,16 @@
       "factIds": [
         "f-engine-metal-only",
         "f-amu-spirv",
-        "f-amu-vulkan-exec"
+        "f-amu-vulkan-exec",
+        "f-engine-kernel-abi",
+        "f-7735hs-live"
       ],
       "blockingStepIds": [
-        "amu-vulkan-exec",
+        "amu-vulkan-profile",
+        "amu-spirv-engine-abi",
         "s-vulkan"
       ],
-      "note": "Blocked by Amu: kernels exist, no executor route main can build."
+      "note": "Amu's executor route now runs a KIR v2 module on gad RADV (amu-vulkan-exec done); the engine has no Vulkan backend: it needs a b2 runtime profile for its boot functions, SPIR-V kernels with its ABI, and the 7735HS drained (f-7735hs-live) for the acceptance as worded."
     },
     {
       "assessmentId": "gap:r-hw-cuda",
@@ -2092,7 +2144,7 @@
   "targets": [
     {
       "status": "observed",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "targetId": "t-metal-macos-arm64",
       "kind": "hw",
       "name": "Apple silicon GPU (Metal)",
@@ -2109,7 +2161,7 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "targetId": "t-metal-m4-fleet",
       "kind": "hw",
       "name": "Mac mini M4 fleet nodes (Metal)",
@@ -2126,7 +2178,7 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "targetId": "t-cpu-aarch64-macos",
       "kind": "hw",
       "name": "CPU aarch64 macOS",
@@ -2143,7 +2195,7 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "targetId": "t-cpu-x86_64-linux",
       "kind": "hw",
       "name": "CPU x86_64 Linux",
@@ -2160,7 +2212,7 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "targetId": "t-cpu-aarch64-linux",
       "kind": "hw",
       "name": "CPU aarch64 Linux",
@@ -2177,24 +2229,24 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "targetId": "t-vulkan-linux",
       "kind": "hw",
       "name": "Vulkan on Linux (AMD RADV / Intel ANV)",
       "isa": "x86_64-linux",
       "gpuApi": "Vulkan / SPIR-V",
       "amuSupport": "partial",
-      "amuEvidenceRef": "f-amu-spirv (kernels) + f-amu-vulkan-exec (no executor)",
+      "amuEvidenceRef": "f-amu-spirv (kernels) + f-amu-vulkan-exec (route B2: one KIR v2 dispatch on gad RADV, byte-identical)",
       "engineSupport": "none",
       "engineEvidenceRef": "f-engine-metal-only",
       "ownedDeviceVerification": "historical",
-      "ownedDevice": "AMD 7735HS, gad (RADV/ANV runs before amu#1510)",
+      "ownedDevice": "gad (RADV GFX1151: route B2 slices 2-3, 2026-12-16); AMD 7735HS is a live fleet node (f-7735hs-live)",
       "ollamaSupport": "yes",
       "requirementId": "r-hw-vulkan"
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "targetId": "t-cuda",
       "kind": "hw",
       "name": "NVIDIA CUDA",
@@ -2211,7 +2263,7 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "targetId": "t-rocm",
       "kind": "hw",
       "name": "AMD ROCm / HIP",
@@ -2228,7 +2280,7 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "targetId": "t-android-awai",
       "kind": "hw",
       "name": "Awai OS (Android 17 Cuttlefish, Bionic)",
@@ -2245,7 +2297,7 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "targetId": "t-wasm-browser",
       "kind": "wasm",
       "name": "Browser wasm32 + WebGPU",
@@ -2262,7 +2314,7 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "targetId": "t-wasm-wasi",
       "kind": "wasm",
       "name": "WASI component (wasmtime, CPU)",
@@ -2279,7 +2331,7 @@
     },
     {
       "status": "observed",
-      "observedAt": "2026-12-16T10:40:00Z",
+      "observedAt": "2026-12-16T12:20:00Z",
       "targetId": "t-wasm-webview",
       "kind": "wasm",
       "name": "Awai OS WebView 157",
@@ -2608,13 +2660,41 @@
       "dependsOn": [],
       "effortDays": 20,
       "effortStatus": "hypothesis",
-      "status": "not-started",
+      "status": "done",
       "requiresOwner": false,
       "acceptance": "An Amu-built x86_64-linux program runs a KIR v2 SPIR-V module on RADV with the byte-identical result recorded in ADR 0374."
     },
     {
-      "stepId": "amu-wgsl",
+      "stepId": "amu-vulkan-profile",
       "ordinal": 5,
+      "title": "Amu: an x86_64-linux --format b2 runtime profile whose boot functions (dlopen, dlsym, C calls, memory) are the Kotoba loader of tools/b2, for a multi-namespace program",
+      "repo": "kotoba-lang/amu",
+      "dependsOn": [
+        "amu-vulkan-exec"
+      ],
+      "effortDays": 8,
+      "effortStatus": "hypothesis",
+      "status": "not-started",
+      "requiresOwner": false,
+      "acceptance": "A program built like the engine (--source-path, a boot function) reaches vkCreateInstance on gad through the profile, with no ld.so or glibc mapped."
+    },
+    {
+      "stepId": "amu-spirv-engine-abi",
+      "ordinal": 6,
+      "title": "Amu: KIR v2 SPIR-V for the engine's kernel set with its ABI (W bytes, A floats, P sixteen uints)",
+      "repo": "kotoba-lang/amu",
+      "dependsOn": [
+        "amu-vulkan-exec"
+      ],
+      "effortDays": 12,
+      "effortStatus": "hypothesis",
+      "status": "not-started",
+      "requiresOwner": false,
+      "acceptance": "Every kernel id the Qwen3.5 decode plan uses has a KIR v2 module that passes spirv-val and the Kotoba checker and matches an f64 reference on gad RADV through route B2."
+    },
+    {
+      "stepId": "amu-wgsl",
+      "ordinal": 7,
       "title": "Amu SPIR-V -> WGSL translator covers the engine's kernels (ADR 0379)",
       "repo": "kotoba-lang/amu",
       "dependsOn": [],
@@ -2626,7 +2706,7 @@
     },
     {
       "stepId": "amu-wasm-float",
-      "ordinal": 6,
+      "ordinal": 8,
       "title": "Amu wasm32 emitters lower floating-point SIR to Wasm f32/f64 instructions",
       "repo": "kotoba-lang/amu",
       "dependsOn": [],
@@ -2638,7 +2718,7 @@
     },
     {
       "stepId": "amu-wasm-wasi",
-      "ordinal": 7,
+      "ordinal": 9,
       "title": "Amu wasm32-wasi target: WASI imports and a platform route for the engine's boot function",
       "repo": "kotoba-lang/amu",
       "dependsOn": [
@@ -2652,7 +2732,7 @@
     },
     {
       "stepId": "amu-android",
-      "ordinal": 8,
+      "ordinal": 10,
       "title": "Amu qualifies an Android Bionic program target",
       "repo": "kotoba-lang/amu",
       "dependsOn": [],
@@ -2664,7 +2744,7 @@
     },
     {
       "stepId": "amu-cuda",
-      "ordinal": 9,
+      "ordinal": 11,
       "title": "Amu selfhost CUDA route (PTX emission + executor)",
       "repo": "kotoba-lang/amu",
       "dependsOn": [
@@ -2678,7 +2758,7 @@
     },
     {
       "stepId": "s-serve-v1",
-      "ordinal": 10,
+      "ordinal": 12,
       "title": "E4: tokenizer, chat template and streaming /v1 served by the engine binary (started in kotoba-lang/murakumo engine/, item 1182)",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2692,7 +2772,7 @@
     },
     {
       "stepId": "s-embeddings",
-      "ordinal": 11,
+      "ordinal": 13,
       "title": "/v1/embeddings on the engine server",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2706,7 +2786,7 @@
     },
     {
       "stepId": "s-native-api",
-      "ordinal": 12,
+      "ordinal": 14,
       "title": "Ollama-style /api/* on the engine server",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2720,7 +2800,7 @@
     },
     {
       "stepId": "s-cli",
-      "ordinal": 13,
+      "ordinal": 15,
       "title": "Engine CLI in Kotoba: serve, run, pull, list, ps, rm, show, stop",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2734,7 +2814,7 @@
     },
     {
       "stepId": "s-model-store",
-      "ordinal": 14,
+      "ordinal": 16,
       "title": "Model store, digest-pinned library manifest and Kotoba model file",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2742,13 +2822,13 @@
       ],
       "effortDays": 6,
       "effortStatus": "hypothesis",
-      "status": "not-started",
+      "status": "done",
       "requiresOwner": false,
-      "acceptance": "r-mm-library and r-mm-config acceptance."
+      "acceptance": "r-mm-library and r-mm-config met: engine/library.kotoba with license-verified pinned entries (recorded as LibraryModel), kusanagi pull qwen2.5:0.5b with a tampered blob refused, kusanagi create -f with a Kotoba model file and show printing its parameters (engine/tools/store-check.mts on a Mac; CI checks the contract and that record)."
     },
     {
       "stepId": "s-move-router",
-      "ordinal": 15,
+      "ordinal": 17,
       "title": "Move the TS fleet router, Orca gateway and supervisor out of the engine repo (to the Itonami app yamata)",
       "repo": "network-awai/app-itonami-yamata",
       "dependsOn": [
@@ -2762,7 +2842,7 @@
     },
     {
       "stepId": "s-move-control-plane",
-      "ordinal": 16,
+      "ordinal": 18,
       "title": "Decide the control plane's home: it stays in kotoba-lang/murakumo as murakumo's node CLI and network library (decision d-control-plane-home)",
       "repo": "kotoba-lang/murakumo",
       "dependsOn": [
@@ -2776,7 +2856,7 @@
     },
     {
       "stepId": "s-retire-external",
-      "ordinal": 17,
+      "ordinal": 19,
       "title": "Retire macos-client (Python/MLX, .mjs), Hermes profiles and remaining .sh/.mjs",
       "repo": "kotoba-lang/murakumo",
       "dependsOn": [
@@ -2790,7 +2870,7 @@
     },
     {
       "stepId": "s-kernels-amu",
-      "ordinal": 18,
+      "ordinal": 20,
       "title": "E7: the engine loads Amu-emitted kernels only",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2805,7 +2885,7 @@
     },
     {
       "stepId": "s-cpu",
-      "ordinal": 19,
+      "ordinal": 21,
       "title": "CPU backend (aarch64, x86_64) in Kotoba",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2819,7 +2899,7 @@
     },
     {
       "stepId": "s-cli-ci-host",
-      "ordinal": 20,
+      "ordinal": 22,
       "title": "Run kusanagi pull -> run -> rm on the gad CI host (a Linux CLI build: HTTPS without CFNetwork, the CPU engine)",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2834,7 +2914,7 @@
     },
     {
       "stepId": "amu-b2-modules",
-      "ordinal": 21,
+      "ordinal": 23,
       "title": "Amu x86_64-linux takes several modules in --format b2 (with f32/f64)",
       "repo": "kotoba-lang/amu",
       "dependsOn": [],
@@ -2846,7 +2926,7 @@
     },
     {
       "stepId": "s-cpu-fast",
-      "ordinal": 22,
+      "ordinal": 24,
       "title": "CPU backend speed: threads and SIMD once Amu has them",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2860,7 +2940,7 @@
     },
     {
       "stepId": "s-families",
-      "ordinal": 23,
+      "ordinal": 25,
       "title": "More families: Llama, Gemma, Mistral and one MoE",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2874,11 +2954,13 @@
     },
     {
       "stepId": "s-vulkan",
-      "ordinal": 24,
+      "ordinal": 26,
       "title": "Vulkan backend on 7735HS / gad",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
         "amu-vulkan-exec",
+        "amu-vulkan-profile",
+        "amu-spirv-engine-abi",
         "s-kernels-amu"
       ],
       "effortDays": 10,
@@ -2889,7 +2971,7 @@
     },
     {
       "stepId": "s-offload",
-      "ordinal": 25,
+      "ordinal": 27,
       "title": "Automatic GPU/CPU offload with a ps split report",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2904,7 +2986,7 @@
     },
     {
       "stepId": "s-android",
-      "ordinal": 26,
+      "ordinal": 28,
       "title": "Engine on Awai OS (CPU first)",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2919,7 +3001,7 @@
     },
     {
       "stepId": "s-cuda",
-      "ordinal": 27,
+      "ordinal": 29,
       "title": "CUDA backend",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2934,7 +3016,7 @@
     },
     {
       "stepId": "s-wasm-wasi",
-      "ordinal": 28,
+      "ordinal": 30,
       "title": "WASI component build (CPU)",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2950,7 +3032,7 @@
     },
     {
       "stepId": "s-wasm-browser",
-      "ordinal": 29,
+      "ordinal": 31,
       "title": "Browser build: wasm32 + WebGPU",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2967,7 +3049,7 @@
     },
     {
       "stepId": "s-webview",
-      "ordinal": 30,
+      "ordinal": 32,
       "title": "Verify the browser build in Awai OS WebView 157",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2982,7 +3064,7 @@
     },
     {
       "stepId": "s-readme",
-      "ordinal": 31,
+      "ordinal": 33,
       "title": "Rewrite the kusanagi README engine-first (Quick start: install, kusanagi run)",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2998,7 +3080,7 @@
     },
     {
       "stepId": "s-release",
-      "ordinal": 32,
+      "ordinal": 34,
       "title": "Signed releases per target with a reproducible-digest CI job",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -3030,7 +3112,7 @@
         "signed per-target releases (s-release)"
       ],
       "ownerDirectiveRef": "owner decision 2026-12-16 (codex:murakumo-kusanagi-split, item 1185, final): split Murakumo into three named parts after 天叢雲剣 / 草薙剣 / 八岐大蛇 — kusanagi = the inference engine, murakumo = the network, yamata = the router",
-      "decidedAt": "2026-12-16T10:40:00Z",
+      "decidedAt": "2026-12-16T12:20:00Z",
       "status": "accepted"
     },
     {
@@ -3051,7 +3133,7 @@
         "murakumo node CLI"
       ],
       "ownerDirectiveRef": "owner decision 2026-12-16 (codex:murakumo-kusanagi-split, item 1185, final): split Murakumo into three named parts after 天叢雲剣 / 草薙剣 / 八岐大蛇 — kusanagi = the inference engine, murakumo = the network, yamata = the router",
-      "decidedAt": "2026-12-16T10:40:00Z",
+      "decidedAt": "2026-12-16T12:20:00Z",
       "status": "accepted"
     },
     {
@@ -3067,7 +3149,7 @@
         "dan-lan router (private origin of api.murakumo.cloud)"
       ],
       "ownerDirectiveRef": "owner decision 2026-12-16 (codex:murakumo-kusanagi-split, item 1185, final): split Murakumo into three named parts after 天叢雲剣 / 草薙剣 / 八岐大蛇 — kusanagi = the inference engine, murakumo = the network, yamata = the router; repository created by item 1183",
-      "decidedAt": "2026-12-16T10:40:00Z",
+      "decidedAt": "2026-12-16T12:20:00Z",
       "status": "accepted"
     }
   ],
@@ -3296,7 +3378,7 @@
       "reason": "The engine is the small part (11 sources) and the network is the large, live part that other repositories pin by name; moving the small part keeps every murakumo link, pin and install path working.",
       "evidenceStatus": "observed",
       "status": "accepted",
-      "decidedAt": "2026-12-16T10:40:00Z"
+      "decidedAt": "2026-12-16T12:20:00Z"
     },
     {
       "decisionId": "d-control-plane-home",
@@ -3313,7 +3395,7 @@
       "reason": "cloud-murakumo consumes this code as a library (:local/root in deps.edn and packages/api/deps.edn, overridden by its :mirror alias) and install.sh ships the node CLI from this repo; moving it would fold a library into its consumer and re-point every pin, for no gain once the engine has left.",
       "evidenceStatus": "observed",
       "status": "accepted",
-      "decidedAt": "2026-12-16T10:40:00Z"
+      "decidedAt": "2026-12-16T12:20:00Z"
     },
     {
       "decisionId": "d-router-home",
@@ -3328,7 +3410,7 @@
       "reason": "The router is its own product (yamata).",
       "evidenceStatus": "observed",
       "status": "accepted",
-      "decidedAt": "2026-12-16T10:40:00Z"
+      "decidedAt": "2026-12-16T12:20:00Z"
     },
     {
       "decisionId": "d-license",
@@ -3344,7 +3426,7 @@
       "reason": "Owner-gate rule: an owned app takes the license of the public apps in its org.",
       "evidenceStatus": "observed",
       "status": "accepted",
-      "decidedAt": "2026-12-16T10:40:00Z"
+      "decidedAt": "2026-12-16T12:20:00Z"
     },
     {
       "decisionId": "d-adr-keys",
@@ -3359,7 +3441,7 @@
       "reason": "Owner-gate rule: ADRs are keyed by repo:path and never renumbered; none of the existing ones is about the Kotoba engine.",
       "evidenceStatus": "observed",
       "status": "accepted",
-      "decidedAt": "2026-12-16T10:40:00Z"
+      "decidedAt": "2026-12-16T12:20:00Z"
     },
     {
       "decisionId": "d-legacy-sh",
@@ -3376,7 +3458,7 @@
       "reason": "Zero new .sh/.mjs is enforced from the first commit; the legacy set is visible, counted and only allowed to go down (r-ops-policy).",
       "evidenceStatus": "observed",
       "status": "accepted",
-      "decidedAt": "2026-12-16T10:40:00Z"
+      "decidedAt": "2026-12-16T12:20:00Z"
     },
     {
       "decisionId": "d-network-names",
@@ -3393,7 +3475,7 @@
       "reason": "Owner naming 2026-12-16: kusanagi = engine, murakumo = network, yamata = router. Only the engine's own identifiers were the engine's.",
       "evidenceStatus": "observed",
       "status": "accepted",
-      "decidedAt": "2026-12-16T10:40:00Z"
+      "decidedAt": "2026-12-16T12:20:00Z"
     },
     {
       "decisionId": "d-ci",
@@ -3408,7 +3490,77 @@
       "reason": "Owner direction for this task; the watch list is repository-agnostic.",
       "evidenceStatus": "observed",
       "status": "accepted",
-      "decidedAt": "2026-12-16T10:40:00Z"
+      "decidedAt": "2026-12-16T12:20:00Z"
+    }
+  ],
+  "libraryModels": [
+    {
+      "libraryModelId": "qwen3.5:4b",
+      "url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf",
+      "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "sizeBytes": 2740937888,
+      "format": "gguf",
+      "quantization": "Q4_K_M",
+      "license": "apache-2.0",
+      "licenseUrl": "https://huggingface.co/Qwen/Qwen3.5-4B/resolve/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a/LICENSE",
+      "licenseSha256": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a",
+      "engineRuns": true,
+      "manifestRef": "kotoba-lang/kusanagi:engine/library.kotoba",
+      "manifestSha256": "6174a3d7a850b2e169090cd551c347d68c9e5edd8d153ead12761b40a3ada2a7",
+      "evidenceRef": "kotoba-lang/kusanagi:bench/results/2026-12-16-s-model-store/raw/library-check.json (URL redirect to https, X-Linked-Etag = sha256, X-Linked-Size = size, LICENSE sha256 and Apache-2.0 text, model card license at the pinned commit)",
+      "status": "observed",
+      "observedAt": "2026-12-16T11:47:09.736Z"
+    },
+    {
+      "libraryModelId": "qwen3.5:latest",
+      "url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf",
+      "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "sizeBytes": 2740937888,
+      "format": "gguf",
+      "quantization": "Q4_K_M",
+      "license": "apache-2.0",
+      "licenseUrl": "https://huggingface.co/Qwen/Qwen3.5-4B/resolve/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a/LICENSE",
+      "licenseSha256": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a",
+      "engineRuns": true,
+      "manifestRef": "kotoba-lang/kusanagi:engine/library.kotoba",
+      "manifestSha256": "6174a3d7a850b2e169090cd551c347d68c9e5edd8d153ead12761b40a3ada2a7",
+      "evidenceRef": "kotoba-lang/kusanagi:bench/results/2026-12-16-s-model-store/raw/library-check.json (URL redirect to https, X-Linked-Etag = sha256, X-Linked-Size = size, LICENSE sha256 and Apache-2.0 text, model card license at the pinned commit)",
+      "status": "observed",
+      "observedAt": "2026-12-16T11:47:09.736Z"
+    },
+    {
+      "libraryModelId": "qwen2.5:0.5b",
+      "url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+      "sizeBytes": 491400032,
+      "format": "gguf",
+      "quantization": "Q4_K_M",
+      "license": "apache-2.0",
+      "licenseUrl": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/LICENSE",
+      "licenseSha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e",
+      "engineRuns": false,
+      "manifestRef": "kotoba-lang/kusanagi:engine/library.kotoba",
+      "manifestSha256": "6174a3d7a850b2e169090cd551c347d68c9e5edd8d153ead12761b40a3ada2a7",
+      "evidenceRef": "kotoba-lang/kusanagi:bench/results/2026-12-16-s-model-store/raw/library-check.json (URL redirect to https, X-Linked-Etag = sha256, X-Linked-Size = size, LICENSE sha256 and Apache-2.0 text, model card license at the pinned commit)",
+      "status": "observed",
+      "observedAt": "2026-12-16T11:47:09.736Z"
+    },
+    {
+      "libraryModelId": "qwen2.5:0.5b-instruct-q8_0",
+      "url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/qwen2.5-0.5b-instruct-q8_0.gguf",
+      "sha256": "ca59ca7f13d0e15a8cfa77bd17e65d24f6844b554a7b6c12e07a5f89ff76844e",
+      "sizeBytes": 675710816,
+      "format": "gguf",
+      "quantization": "Q8_0",
+      "license": "apache-2.0",
+      "licenseUrl": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/LICENSE",
+      "licenseSha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e",
+      "engineRuns": false,
+      "manifestRef": "kotoba-lang/kusanagi:engine/library.kotoba",
+      "manifestSha256": "6174a3d7a850b2e169090cd551c347d68c9e5edd8d153ead12761b40a3ada2a7",
+      "evidenceRef": "kotoba-lang/kusanagi:bench/results/2026-12-16-s-model-store/raw/library-check.json (URL redirect to https, X-Linked-Etag = sha256, X-Linked-Size = size, LICENSE sha256 and Apache-2.0 text, model card license at the pinned commit)",
+      "status": "observed",
+      "observedAt": "2026-12-16T11:47:09.736Z"
     }
   ]
 }

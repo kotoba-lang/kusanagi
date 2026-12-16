@@ -2,9 +2,12 @@
   (:require [kusanagi.engine.base :as b]
             [kusanagi.cli.sys :as s]
             [kusanagi.cli.net :as n]
-            [kusanagi.cli.store :as st]))
+            [kusanagi.cli.store :as st]
+            [kusanagi.cli.sform :as sf]
+            [kusanagi.cli.modelfile :as mf]))
 
-;; The kusanagi commands (docs/engine-cli.md): serve, run, pull, list (ls), ps, rm, show, stop, with Ollama's
+;; The kusanagi commands (docs/engine-cli.md, docs/engine-model-store.md): serve, run, pull, create, list (ls), ps,
+;; rm, show, stop, with Ollama's
 ;; command names, arguments, table columns and messages where the engine can give the same thing.
 
 (defn version [] :string "0.1.0")
@@ -53,7 +56,8 @@
               (let [r (s/rm-file f src)] (s/cat4 "digest mismatch, file must be downloaded again: expected sha256:" hex ", got sha256:" got))
               (let [mv (if (s/eq? src part) (s/mv f part blob) 0)
                     w3 (s/err f "writing manifest\n")
-                    m (st/write-manifest f full hex url size)]
+                    m (st/write-manifest f full hex size (s/cat4 (s/cat3 "url " url "\n") (s/cat3 "license " (st/entry-license e) "\n")
+                                                          (s/cat3 "license-url " (st/entry-license-url e) "\n") ""))]
                 (if (= m 0) (let [w4 (s/err f "success\n")] "") "cannot write the manifest")))))))))
 
 (defn pull [f [:fn [[:i64 :i64 :i64] :i64]] raw :string] :i64
@@ -167,9 +171,9 @@
 
 ;; one streamed chat request; prints the reply as it arrives and returns its content. fatal 1 exits on an error,
 ;; 0 prints it and returns "".
-(defn chat! [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 full :string msgs :string think :i64 hide :i64 verbose :i64 fatal :i64] :string
+(defn chat! [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 full :string msgs :string extra :string think :i64 hide :i64 verbose :i64 fatal :i64] :string
   (let [body (s/cat4 (s/cat3 "{\"model\":" (n/json-str full) ",\"messages\":[")
-                     (string-concat msgs "],\"stream\":true,\"stream_options\":{\"include_usage\":true},")
+                     (s/cat3 msgs "],\"stream\":true,\"stream_options\":{\"include_usage\":true}," extra)
                      (s/cat3 "\"chat_template_kwargs\":{\"enable_thinking\":" (if (= think 1) "true" "false") "}}")
                      "")
         t0 (s/now-ms f)
@@ -222,6 +226,8 @@
                 (recur (string-concat pend (s/mem->string f buf r)) hdr mode acc tim)))))))))
 
 (defn- user-msg [txt :string] :string (s/cat3 "{\"role\":\"user\",\"content\":" (n/json-str txt) "}"))
+(defn- with-system [sys :string msgs :string] :string
+  (if (= (string-length sys) 0) msgs (s/cat4 "{\"role\":\"system\",\"content\":" (n/json-str sys) "}," msgs)))
 (defn- assistant-msg [txt :string] :string (s/cat3 "{\"role\":\"assistant\",\"content\":" (n/json-str txt) "}"))
 
 ;; read one line from stdin: "L" + the line, or "" at end of input
@@ -251,7 +257,7 @@
               (let [t (s/sub l 1 (string-length l)) joined (if (= (string-length acc) 0) t (s/cat3 acc "\n" t))]
                 (if (s/ends? t "\"\"\"") (s/sub joined 0 (- (string-length joined) 3)) (recur joined))))))))))
 
-(defn- interactive! [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 full :string think :i64 hide :i64 verbose :i64] :i64
+(defn- interactive! [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 full :string sys :string extra :string think :i64 hide :i64 verbose :i64] :i64
   (loop [hist ""]
     (let [w (s/out f ">>> ") l (read-line f)]
       (cond
@@ -266,22 +272,32 @@
             (= (string-length txt) 0) (recur hist)
             :else
             (let [h1 (if (= (string-length hist) 0) (user-msg txt) (s/cat3 hist "," (user-msg txt)))
-                  reply (chat! f p full h1 think hide verbose 0)
+                  reply (chat! f p full (with-system sys h1) extra think hide verbose 0)
                   nl (s/out f "\n")]
               (recur (if (= (string-length reply) 0) hist (s/cat3 h1 "," (assistant-msg reply)))))))))))
 
+;; the model file of a created model (its config blob), or empty for a pulled one
+(defn config-of [f [:fn [[:i64 :i64 :i64] :i64]] m :string] :string
+  (let [c (s/field m "config")] (if (st/hex64? c) (s/slurp f (st/blob-path f c)) "")))
+
 ;; kusanagi run MODEL [PROMPT] [--think[=true|false]] [--hidethinking] [--verbose] [--nowordwrap]
-;; opts: one flag per line; words: the prompt words
+;; think is -1 when the flag is absent: then the model file's :think applies, else thinking is on. The model file's
+;; system message goes first and :num_predict caps the reply as max_tokens.
 (defn run [f [:fn [[:i64 :i64 :i64] :i64]] raw :string words :string think :i64 hide :i64 verbose :i64] :i64
   (let [full (need-name f raw)
         pulled (if (= (string-length (st/manifest f full)) 0) (let [r (pull! f full)] (if (> (string-length r) 0) (s/die f r) 0)) 0)
+        cfg (config-of f (st/manifest f full))
+        sys (mf/system-of cfg)
+        np (mf/num-predict-of cfg)
+        extra (if (> (string-length np) 0) (s/cat3 "\"max_tokens\":" np ",") "")
+        th (cond (>= think 0) think (s/eq? (mf/think-of cfg) "false") 0 :else 1)
         p (port f)
         up (ensure-server! f full p)
         piped (if (s/tty? f 0) "" (if (= (string-length words) 0) (read-all-stdin f) ""))
         prompt (if (> (string-length words) 0) words piped)]
     (if (> (string-length prompt) 0)
-      (let [r (chat! f p full (user-msg prompt) think hide verbose 1)] 0)
-      (if (s/tty? f 0) (interactive! f p full think hide verbose) 0))))
+      (let [r (chat! f p full (with-system sys (user-msg prompt)) extra th hide verbose 1)] 0)
+      (if (s/tty? f 0) (interactive! f p full sys extra th hide verbose) 0))))
 
 ;; ---- ps ----
 (defn ps [f [:fn [[:i64 :i64 :i64] :i64]]] :i64
@@ -327,7 +343,9 @@
             shared (st/blob-shared? f full hex)
             r0 (s/rm-file f (st/manifest-path f full))
             r1 (s/rmdir f (st/manifest-dir f full))
-            r2 (if shared 0 (s/rm-file f (st/blob-path f hex)))]
+            r2 (if shared 0 (s/rm-file f (st/blob-path f hex)))
+            cfg (s/field m "config")
+            r3 (if (and (st/hex64? cfg) (not (st/field-shared? f full "config" cfg))) (s/rm-file f (st/blob-path f cfg)) 0)]
         (s/out f (s/cat3 "deleted '" full "'\n"))))))
 
 ;; ---- show ----
@@ -344,10 +362,11 @@
 ;; index of KV key in the GGUF at p (KI from b/kv-index), or -1
 (defn- kv-find [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 KI :vector-i64 nk :i64 key :string] :i64
   (loop [k 0] (if (= k nk) -1 (if (= (b/name-eq f (+ p (vector-at KI (* 4 k))) (vector-at KI (+ (* 4 k) 1)) key) 1) k (recur (+ k 1))))))
-(defn- kv-str [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 KI :vector-i64 nk :i64 key :string] :string
+(defn- kv-str-max [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 KI :vector-i64 nk :i64 key :string limit :i64] :string
   (let [k (kv-find f p KI nk key)]
     (if (or (< k 0) (not (= (vector-at KI (+ (* 4 k) 2)) 8))) ""
-      (let [vs (vector-at KI (+ (* 4 k) 3)) ln (b/peek f (+ p vs))] (if (> ln 4096) "" (s/mem->string f (+ p (+ vs 8)) ln))))))
+      (let [vs (vector-at KI (+ (* 4 k) 3)) ln (b/peek f (+ p vs))] (if (> ln limit) "" (s/mem->string f (+ p (+ vs 8)) ln))))))
+(defn- kv-str [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 KI :vector-i64 nk :i64 key :string] :string (kv-str-max f p KI nk key 4096))
 (defn- kv-num [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 KI :vector-i64 nk :i64 key :string] :i64
   (let [k (kv-find f p KI nk key)]
     (if (< k 0) -1
@@ -369,25 +388,159 @@
 
 (defn- row [k :string v :string] :string (s/cat4 "    " (s/pad-right k 20) v "\n"))
 
-(defn show [f [:fn [[:i64 :i64 :i64] :i64]] raw :string] :i64
+(defn- indent [t :string] :string
+  (let [n (s/line-count t)] (loop [k 0 acc ""] (if (= k n) acc (recur (+ k 1) (s/cat4 acc "    " (s/line-at t k) "\n"))))))
+
+;; the license of a model: the model file's text, else the library's id and URL recorded at pull
+(defn- license-text [m :string cfg :string] :string
+  (let [l (mf/license-of cfg)]
+    (cond (> (string-length l) 0) l
+          (> (string-length (s/field m "license")) 0) (s/cat3 (s/field m "license") "\n" (s/field m "license-url"))
+          :else "")))
+
+(defn- params-block [cfg :string w :i64 ind :string] :string
+  (let [np (mf/num-predict-of cfg) th (mf/think-of cfg)]
+    (string-concat (if (> (string-length np) 0) (s/cat4 ind (s/pad-right "num_predict" w) np "\n") "")
+                   (if (> (string-length th) 0) (s/cat4 ind (s/pad-right "think" w) th "\n") ""))))
+
+;; the chat template of the GGUF blob, or empty
+(defn- template-of [f [:fn [[:i64 :i64 :i64] :i64]] blob :string] :string
+  (let [size (vector-at (s/stat f blob) 0)
+        fd (s/i32 (s/call f "open" (s/cs f blob) 0 0))
+        p (if (or (< fd 0) (< size 32)) 0 (s/cc6 f (b/sym f "mmap") 0 size 1 2 fd 0))]
+    (if (not (and (> p 0) (not (= p -1)) (= (b/u32le f p 0) 1179993927))) ""
+      (let [nk (b/peek f (+ p 16)) KI (b/kv-index f p nk size)] (kv-str-max f p KI nk "tokenizer.chat_template" 1048576)))))
+
+;; kusanagi show MODEL [--modelfile|--parameters|--template|--system|--license]
+(defn show [f [:fn [[:i64 :i64 :i64] :i64]] raw :string what :string] :i64
   (let [full (need-name f raw) m (st/manifest f full)]
     (if (= (string-length m) 0) (s/die f (s/cat3 "model '" raw "' not found"))
       (let [blob (st/blob-path f (st/manifest-digest m))
-            size (vector-at (s/stat f blob) 0)
-            fd (s/i32 (s/call f "open" (s/cs f blob) 0 0))
-            p (if (or (< fd 0) (< size 32)) 0 (s/cc6 f (b/sym f "mmap") 0 size 1 2 fd 0))
-            gguf (and (> p 0) (not (= p -1)) (= (b/u32le f p 0) 1179993927))]
-        (if (not gguf)
-          (s/out f (s/cat4 "  Model\n" (row "format" "not GGUF") (row "size" (s/human-bytes size)) "\n"))
-          (let [nt (b/peek f (+ p 8)) nk (b/peek f (+ p 16))
-                KI (b/kv-index f p nk size)
-                arch (kv-str f p KI nk "general.architecture")
-                ctx (kv-num f p KI nk (string-concat arch ".context_length"))
-                emb (kv-num f p KI nk (string-concat arch ".embedding_length"))
-                ft (kv-num f p KI nk "general.file_type")
-                pc (param-count f p (vector-at KI (* 4 nk)) nt)
-                think (kv-has f p KI nk "tokenizer.chat_template" "<think>")]
-            (s/out f (s/cat4 (s/cat4 "  Model\n" (row "architecture" arch) (row "parameters" (human-params pc)) (row "context length" (string-from-i64 ctx)))
-                             (s/cat3 (row "embedding length" (string-from-i64 emb)) (row "quantization" (quant-name ft)) "\n")
-                             (s/cat3 "  Capabilities\n    completion\n" (if think "    thinking\n" "") "")
-                             (s/cat4 "\n  Engine\n" (row "context length" "512") (row "digest" (string-concat "sha256:" (st/manifest-digest m))) "\n")))))))))
+            cfg (config-of f m)
+            lic (license-text m cfg)
+            sys (mf/system-of cfg)]
+        (cond
+          (s/eq? what "--modelfile")
+          (s/out f (s/cat4 ";; Model file generated by kusanagi show\n;; To build a new model file based on this one, replace the from line with:\n"
+                           (s/cat3 ";; (from " (sf/quote-str full) ")\n\n")
+                           (mf/render blob (mf/num-predict-of cfg) (mf/think-of cfg) sys lic) ""))
+          (s/eq? what "--parameters") (s/out f (params-block cfg 31 ""))
+          (s/eq? what "--system") (s/out f (if (> (string-length sys) 0) (string-concat sys "\n") ""))
+          (s/eq? what "--license") (s/out f (if (> (string-length lic) 0) (string-concat lic "\n") ""))
+          (s/eq? what "--template") (let [t (template-of f blob)] (s/out f (if (> (string-length t) 0) (if (s/ends? t "\n") t (string-concat t "\n")) "")))
+          :else
+          (let [size (vector-at (s/stat f blob) 0)
+                fd (s/i32 (s/call f "open" (s/cs f blob) 0 0))
+                p (if (or (< fd 0) (< size 32)) 0 (s/cc6 f (b/sym f "mmap") 0 size 1 2 fd 0))
+                gguf (and (> p 0) (not (= p -1)) (= (b/u32le f p 0) 1179993927))
+                pb (params-block cfg 20 "    ")
+                extra (s/cat3 (if (> (string-length pb) 0) (s/cat3 "  Parameters\n" pb "\n") "")
+                              (if (> (string-length sys) 0) (s/cat3 "  System\n" (indent sys) "\n") "")
+                              (if (> (string-length lic) 0) (s/cat3 "  License\n" (indent (s/sub lic 0 (let [i (s/index lic "\n\n")] (if (< i 0) (string-length lic) i)))) "\n") ""))]
+            (if (not gguf)
+              (s/out f (s/cat4 "  Model\n" (row "format" "not GGUF") (row "size" (s/human-bytes size)) (string-concat "\n" extra)))
+              (let [nt (b/peek f (+ p 8)) nk (b/peek f (+ p 16))
+                    KI (b/kv-index f p nk size)
+                    arch (kv-str f p KI nk "general.architecture")
+                    ctx (kv-num f p KI nk (string-concat arch ".context_length"))
+                    emb (kv-num f p KI nk (string-concat arch ".embedding_length"))
+                    ft (kv-num f p KI nk "general.file_type")
+                    pc (param-count f p (vector-at KI (* 4 nk)) nt)
+                    think (kv-has f p KI nk "tokenizer.chat_template" "<think>")]
+                (s/out f (s/cat4 (s/cat4 "  Model\n" (row "architecture" arch) (row "parameters" (human-params pc)) (row "context length" (string-from-i64 ctx)))
+                                 (s/cat3 (row "embedding length" (string-from-i64 emb)) (row "quantization" (quant-name ft)) "\n")
+                                 (s/cat3 "  Capabilities\n    completion\n" (if think "    thinking\n" "") "\n")
+                                 (s/cat4 extra "  Engine\n" (row "context length" "512") (s/cat3 (row "digest" (string-concat "sha256:" (st/manifest-digest m))) "\n" ""))))))))))))
+
+;; ---- create ----
+;; the SHA-256 of a file, or empty when it cannot be opened
+(defn- sha-of [f [:fn [[:i64 :i64 :i64] :i64]] path :string] :string
+  (let [fd (s/i32 (s/call f "open" (s/cs f path) 0 0))
+        got (if (< fd 0) "" (b/sha-file f (vector-i64 0 0 0 (s/b-malloc f)) fd))
+        c (if (< fd 0) 0 (s/call f "close" fd 0 0))]
+    got))
+
+;; copy src to dst: a copy-on-write clone where the file system has one (APFS), else a byte copy; 0 or -1
+(defn- copy-file [f [:fn [[:i64 :i64 :i64] :i64]] src :string dst :string] :i64
+  (if (= (s/i32 (s/call f "clonefile" (s/cs f src) (s/cs f dst) 0)) 0) 0
+    (let [in (s/i32 (s/call f "open" (s/cs f src) 0 0))
+          out (if (< in 0) -1 (s/i32 (s/call f "creat" (s/cs f dst) 420 0)))
+          cap 8388608 buf (s/malloc f cap)
+          r (if (< out 0) -1
+              (loop [ok 0]
+                (let [got (b/cc f (b/sym f "read") in buf cap 0 0)]
+                  (cond (= got 0) 0
+                        (< (s/i32 got) 0) -1
+                        (= (b/cc f (b/sym f "write") out buf got 0 0) got) (recur 0)
+                        :else -1))))
+          c1 (if (< in 0) 0 (s/call f "close" in 0 0))
+          c2 (if (< out 0) 0 (s/call f "close" out 0 0))]
+      r)))
+
+;; place the file at path in the store as a blob named by its SHA-256 (copied first, hashed after, so the blob
+;; is what was hashed); the hex, or dies
+(defn- place-blob! [f [:fn [[:i64 :i64 :i64] :i64]] path :string gguf :bool] :string
+  (let [d (s/mkdirs f (string-concat (st/models f) "/blobs"))
+        part (s/cat4 (st/models f) "/blobs/create-" (string-from-i64 (s/pid f)) "-partial")
+        x (s/rm-file f part)
+        c (if (< (vector-at (s/stat f path) 0) 0) (s/die f (s/cat3 "open " path ": no such file or directory")) 0)
+        cp (if (< (copy-file f path part) 0) (let [r (s/rm-file f part)] (s/die f (s/cat3 "cannot copy " path " into the model store"))) 0)
+        hex (sha-of f part)
+        hd (s/malloc f 8)
+        fd (s/i32 (s/call f "open" (s/cs f part) 0 0))
+        rd (if (< fd 0) 0 (b/cc f (b/sym f "pread") fd hd 4 0 0))
+        cl (if (< fd 0) 0 (s/call f "close" fd 0 0))
+        magic (if (= rd 4) (b/u32le f hd 0) 0)
+        blob (st/blob-path f hex)
+        w (if gguf (s/err f (s/cat3 "copying file sha256:" hex " 100%\n")) 0)]
+    (cond
+      (not (st/hex64? hex)) (let [r (s/rm-file f part) x (s/die f (string-concat "cannot hash " path))] "")
+      (and gguf (not (= magic 1179993927))) (let [r (s/rm-file f part) x (s/die f (s/cat3 "invalid file magic: " path " is not a GGUF file"))] "")
+      (s/exists? f blob) (let [r (s/rm-file f part) u (if gguf 0 (s/err f (s/cat3 "using existing layer sha256:" hex "\n")))] hex)
+      (= (s/mv f part blob) 0) (let [u (if gguf 0 (s/err f (s/cat3 "creating new layer sha256:" hex "\n")))] hex)
+      :else (let [r (s/rm-file f part) x (s/die f "cannot write the blob")] ""))))
+
+(defn- dir-of [p :string] :string
+  (loop [i (- (string-length p) 1)]
+    (cond (< i 0) "." (= (s/byte-of p i) 47) (if (= i 0) "/" (s/sub p 0 i)) :else (recur (- i 1)))))
+
+;; from as a path, relative to the model file's directory; ~/ is $HOME
+(defn- resolve-from [f [:fn [[:i64 :i64 :i64] :i64]] file :string from :string] :string
+  (cond (s/starts? from "/") from
+        (s/starts? from "~/") (s/cat3 (s/getenv f "HOME") "/" (s/sub from 2 (string-length from)))
+        :else (s/cat3 (dir-of file) "/" from)))
+
+;; kusanagi create MODEL -f FILE: build MODEL from the model file FILE. from a file copies the GGUF into the store;
+;; from a model pulls it from the library when it is missing and inherits its parameters, system and license.
+(defn create [f [:fn [[:i64 :i64 :i64] :i64]] raw :string file :string] :i64
+  (let [full (need-name f raw)
+        text (s/slurp f file)
+        u0 (if (and (= (string-length text) 0) (< (vector-at (s/stat f file) 0) 0)) (s/die f (s/cat3 "open " file ": no such file or directory")) 0)
+        e (mf/check text)
+        u1 (if (> (string-length e) 0) (s/die f (s/cat4 "invalid model file " file ": " e)) 0)
+        w0 (s/err f "gathering model components\n")
+        from (mf/from-of text)
+        base (if (mf/path? from) ""
+               (let [bn (st/normalize from)
+                     u (if (= (string-length bn) 0) (s/die f (s/cat3 "invalid model name in from: \"" from "\"")) 0)
+                     u2 (if (= (string-length (st/manifest f bn)) 0) (let [r (pull! f bn)] (if (> (string-length r) 0) (s/die f r) 0)) 0)]
+                 bn))
+        bm (if (> (string-length base) 0) (st/manifest f base) "")
+        bcfg (config-of f bm)
+        hex (if (> (string-length base) 0) (st/manifest-digest bm) (place-blob! f (resolve-from f file from) true))
+        w1 (s/err f (s/cat3 "parsing GGUF\nusing existing layer sha256:" hex "\n"))
+        np (if (> (string-length (mf/num-predict-of text)) 0) (mf/num-predict-of text) (mf/num-predict-of bcfg))
+        th (if (> (string-length (mf/think-of text)) 0) (mf/think-of text) (mf/think-of bcfg))
+        sys (if (> (string-length (mf/system-of text)) 0) (mf/system-of text) (mf/system-of bcfg))
+        lic (if (> (string-length (mf/license-of text)) 0) (mf/license-of text) (mf/license-of bcfg))
+        canon (mf/render (string-concat "sha256:" hex) np th sys lic)
+        cpath (s/cat4 (st/models f) "/blobs/config-" (string-from-i64 (s/pid f)) ".kotoba")
+        wr (if (< (s/spit f cpath canon) 0) (s/die f "cannot write the model file into the store") 0)
+        chex (place-blob! f cpath false)
+        rmc (s/rm-file f cpath)
+        size (vector-at (s/stat f (st/blob-path f hex)) 0)
+        blic (if (and (= (string-length lic) 0) (> (string-length (s/field bm "license")) 0))
+               (s/cat4 "license " (s/field bm "license") "\nlicense-url " (string-concat (s/field bm "license-url") "\n")) "")
+        w2 (s/err f "writing manifest\n")
+        m (st/write-manifest f full hex size (s/cat4 (s/cat3 "from " from "\n") (s/cat3 "config " chex "\n") blic ""))]
+    (if (= m 0) (s/err f "success\n") (s/die f "cannot write the manifest"))))

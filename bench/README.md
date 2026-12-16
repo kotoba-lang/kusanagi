@@ -26,6 +26,7 @@ versions and argv. Method: [docs/benchmarks.md](../docs/benchmarks.md).
 | [2026-11-17-qwen35-mvs](results/2026-11-17-qwen35-mvs/README.md) | same | Qwen3.5-4B Q4_K_M | — (build comparison only) | small-batch matvec with weights in registers (not merged): 8-token pass 40.6–66.2 ms against 25.6 for `mm8` |
 | [2026-12-16-e4-serve](results/2026-12-16-e4-serve/README.md) | same | Qwen3.5-4B Q4_K_M | — (serve check, loaded host) | kusanagi-serve `/v1`: 7/7 cases equal the engine's greedy oracle, prompt ids equal llama.cpp's |
 | [2026-12-16-serve-check](results/2026-12-16-serve-check/README.md) | same | Qwen3.5-4B Q4_K_M | — (serve check, loaded host) | the E4 check before and after the kusanagi rename: token-identical, ids `chatcmpl-kusanagi-N` |
+| [2026-12-16-s-model-store](results/2026-12-16-s-model-store/README.md) | same | qwen2.5:0.5b Q4_K_M, Qwen3.5-4B Q4_K_M | — (store check, loaded host) | s-model-store: library manifest, `pull qwen2.5:0.5b` with a tampered blob refused, `create -f` Kotoba model file -> show -> run |
 
 | Tool | Does |
 | --- | --- |

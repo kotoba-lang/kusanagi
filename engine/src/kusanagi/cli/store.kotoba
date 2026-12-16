@@ -1,30 +1,22 @@
 (ns kusanagi.cli.store
   (:require [kusanagi.engine.base :as b]
-            [kusanagi.cli.sys :as s]))
+            [kusanagi.cli.sys :as s]
+            [kusanagi.cli.sform :as sf]
+            [kusanagi.cli.library :as lib]))
 
 ;; The model store and the library the CLI pulls from (docs/engine-cli.md).
 ;;
 ;; Store, under $KUSANAGI_MODELS (default $KUSANAGI_HOME/models, $KUSANAGI_HOME default ~/.kusanagi):
 ;;   blobs/sha256-<hex>            the model file, named by its SHA-256
 ;;   manifests/<name>/<tag>        line 1 the blob's SHA-256 (so kusanagi-serve --digest reads the manifest), then
-;;                                 "key value" lines: model, url, size, pulled
+;;                                 "key value" lines: model, size, pulled, then for a pulled model url, license and
+;;                                 license-url, for a created one from and config (the SHA-256 of its model file blob)
 ;; Run state, under $KUSANAGI_HOME/run/<port>: the kusanagi-serve the CLI started on that port (pid, model, digest).
 ;;
-;; Library: one entry per line, "name:tag https-url sha256 size". The built-in entries below are the whole library
-;; today; $KUSANAGI_LIBRARY may name a file with more entries in the same format (a built-in name cannot be
-;; redefined there). Step s-model-store replaces `library-text` with the digest-pinned library manifest; nothing
-;; else here depends on where the entries come from.
-
-(defn builtin-library [] :string
-  (s/cat3
-    "qwen3.5:4b https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf 00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4 2740937888\n"
-    "qwen3.5:latest https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf 00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4 2740937888\n"
-    ""))
-
-(defn library-text [f [:fn [[:i64 :i64 :i64] :i64]]] :string
-  (let [extra (s/getenv f "KUSANAGI_LIBRARY")]
-    (if (= (string-length extra) 0) (builtin-library)
-      (string-concat (builtin-library) (s/slurp f extra)))))
+;; Library: the digest-pinned library manifest engine/library.kotoba (Kotoba S-form, embedded at build time as
+;; kusanagi.cli.library by engine/tools/gen-library.mts), then $KUSANAGI_LIBRARY, a file with more (model ...) entries
+;; in the same form (a built-in name cannot be redefined there). `entries` is the one place entries come from; a
+;; $KUSANAGI_LIBRARY file that does not read is ignored, the built-in manifest still applies.
 
 ;; ---- names ----
 (defn- name-byte? [c :i64] :bool
@@ -51,23 +43,65 @@
             (< e 0) ""
             :else (recur (+ i 1) (+ e 1))))))
 
-(defn- hex64? [h :string] :bool
+(defn hex64? [h :string] :bool
   (let [v (vector-i64-from-bytes (string-to-utf8 h))]
     (and (= (vector-count v) 64)
          (loop [i 0] (if (= i 64) true (let [c (vector-at v i)] (if (or (and (>= c 48) (<= c 57)) (and (>= c 97) (<= c 102))) (recur (+ i 1)) false)))))))
 
-;; the library line for the normalized name (first match wins, so built-ins cannot be redefined), or ""; a line
-;; whose URL is not https or whose digest is not 64 lowercase hex characters is never returned
+(defn- spaceless? [x :string] :bool (and (> (string-length x) 0) (< (s/index x " ") 0) (< (s/index x "\n") 0)))
+
+;; the value after the keyword key in the (model "name" :k v ...) list at k, "" when absent
+(defn- entry-value [v :vector-i64 T :vector-i64 k :i64 key :string] :string
+  (let [e (sf/list-end T k)]
+    (loop [j (+ k 3)]
+      (cond (>= (+ j 1) e) ""
+            (sf/atom-is? v T j key) (sf/text v T (+ j 1))
+            :else (recur (sf/next-form T (+ j 1)))))))
+
+;; one library entry as the line "name url sha256 size license license-url runs", or "" when the (model ...) list
+;; at k is not a usable entry: the URL and license URL must be https, the digest 64 lowercase hex digits, the size
+;; a number and the license named
+(defn- entry-line [v :vector-i64 T :vector-i64 k :i64] :string
+  (if (not (and (sf/tok-list? T k) (sf/atom-is? v T (+ k 1) "model") (sf/tok-str? T (+ k 2)))) ""
+    (let [nm (sf/text v T (+ k 2))
+          url (entry-value v T k ":url") hex (entry-value v T k ":sha256") size (entry-value v T k ":size")
+          lic (entry-value v T k ":license") lurl (entry-value v T k ":license-url")
+          runs (if (s/eq? (entry-value v T k ":runs") "true") "true" "false")]
+      (if (and (spaceless? nm) (s/starts? url "https://") (spaceless? url) (hex64? hex) (> (s/parse-nat size) 0)
+               (spaceless? lic) (s/starts? lurl "https://") (spaceless? lurl))
+        (s/cat4 (s/cat4 nm " " url " ") (s/cat4 hex " " size " ") (s/cat4 lic " " lurl " ") runs)
+        ""))))
+
+;; every usable entry of the library, one line each, in manifest order. A text that does not read as S-form (or
+;; whose top-level form is not (library ...)) gives no entries.
+(defn- entries-of [t :string] :string
+  (let [v (sf/bytes-of t) T (sf/tokens v) n (if (sf/ok? T) (sf/count-of T) 0)]
+    (loop [k 0 acc ""]
+      (if (>= k n) acc
+        (if (and (sf/tok-list? T k) (sf/atom-is? v T (+ k 1) "library"))
+          (let [e (sf/list-end T k)
+                add (loop [j (+ k 2) x ""]
+                      (if (>= j e) x
+                        (let [l (entry-line v T j)] (recur (sf/next-form T j) (if (> (string-length l) 0) (s/cat3 x l "\n") x)))))]
+            (recur (sf/next-form T k) (string-concat acc add)))
+          (recur (sf/next-form T k) acc))))))
+
+(defn entries [f [:fn [[:i64 :i64 :i64] :i64]]] :string
+  (let [extra (s/getenv f "KUSANAGI_LIBRARY")]
+    (string-concat (entries-of (lib/manifest-text)) (if (= (string-length extra) 0) "" (entries-of (s/slurp f extra))))))
+
+;; the library line for the normalized name (first match wins, so built-ins cannot be redefined), or ""
 (defn lookup [f [:fn [[:i64 :i64 :i64] :i64]] full :string] :string
-  (let [t (library-text f) n (s/line-count t)]
+  (let [t (entries f) n (s/line-count t)]
     (loop [k 0]
       (if (= k n) ""
-        (let [l (s/line-at t k)]
-          (if (and (s/eq? (word l 0) full) (s/starts? (word l 1) "https://") (hex64? (word l 2)) (>= (s/parse-nat (word l 3)) 0))
-            l (recur (+ k 1))))))))
+        (let [l (s/line-at t k)] (if (s/eq? (word l 0) full) l (recur (+ k 1))))))))
 (defn entry-url [l :string] :string (word l 1))
 (defn entry-digest [l :string] :string (word l 2))
 (defn entry-size [l :string] :i64 (s/parse-nat (word l 3)))
+(defn entry-license [l :string] :string (word l 4))
+(defn entry-license-url [l :string] :string (word l 5))
+(defn entry-runs? [l :string] :bool (s/eq? (word l 6) "true"))
 
 ;; ---- paths ----
 (defn home [f [:fn [[:i64 :i64 :i64] :i64]]] :string
@@ -86,13 +120,13 @@
   (let [m (s/slurp f (manifest-path f full))] (if (hex64? (s/line-at m 0)) m "")))
 (defn manifest-digest [m :string] :string (s/line-at m 0))
 
-(defn write-manifest [f [:fn [[:i64 :i64 :i64] :i64]] full :string hex :string url :string size :i64] :i64
+(defn write-manifest [f [:fn [[:i64 :i64 :i64] :i64]] full :string hex :string size :i64 extra :string] :i64
   (let [d (s/mkdirs f (manifest-dir f full))]
     (s/spit f (manifest-path f full)
             (s/cat4 (string-concat hex "\n")
                     (s/cat3 "model " full "\n")
-                    (s/cat3 "url " url "\n")
-                    (s/cat4 "size " (string-from-i64 size) "\npulled " (s/cat3 (string-from-i64 (s/now f)) "\n" ""))))))
+                    (s/cat4 "size " (string-from-i64 size) "\npulled " (s/cat3 (string-from-i64 (s/now f)) "\n" ""))
+                    extra))))
 
 ;; every pulled model, one normalized name per line, sorted
 (defn all-models [f [:fn [[:i64 :i64 :i64] :i64]]] :string
@@ -113,6 +147,14 @@
       (if (= k n) false
         (let [o (s/line-at all k)]
           (if (and (not (s/eq? o full)) (s/eq? (manifest-digest (manifest f o)) hex)) true (recur (+ k 1))))))))
+
+;; 1 when a model other than full has a manifest whose key field is hex (config blobs of created models)
+(defn field-shared? [f [:fn [[:i64 :i64 :i64] :i64]] full :string key :string hex :string] :bool
+  (let [all (all-models f) n (s/line-count all)]
+    (loop [k 0]
+      (if (= k n) false
+        (let [o (s/line-at all k)]
+          (if (and (not (s/eq? o full)) (s/eq? (s/field (manifest f o) key) hex)) true (recur (+ k 1))))))))
 
 ;; ---- run state ----
 (defn state-path [f [:fn [[:i64 :i64 :i64] :i64]] port :i64] :string (s/cat3 (run-dir f) "/" (string-from-i64 port)))
