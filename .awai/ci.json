@@ -25,6 +25,10 @@
         {
           "id": "serve-contract",
           "run": "node --test engine/tools/serve-contract.test.mts"
+        },
+        {
+          "id": "cli-contract",
+          "run": "node --test engine/tools/cli-contract.test.mts"
         }
       ]
     },
