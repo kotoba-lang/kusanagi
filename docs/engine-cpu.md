@@ -37,7 +37,28 @@ nothing can be captured or collide (its tests are in `engine/tools/cpu-contract.
 build host, not part of the program; the program that runs is the Amu-built static ELF alone, with no loader and no
 libc. Removing the step needs Amu to take several modules in `--format b2` (gap `amu-b2-modules` in the OaC).
 
-Run (both platforms):
+**wasm32-wasi** (s-wasm-wasi; any host with Amu's full compiler, then any WASI preview 1 runtime): the gate only,
+since WASI preview 1 has no sockets.
+
+```
+node engine/tools/bundle.mts --entry engine/cpu-gate.kotoba --root engine/src --root engine/plat/wasi --out cpu-gate.kotoba
+$AMU/seed/bootstrap/aarch64-macos/amu-full-root.macho compile cpu-gate.kotoba --target wasm32-wasi --output kusanagi-cpu-gate.wasm 3<.
+```
+
+(on x86_64-linux: `KEXE_CAP_RESOURCES_35=$PWD $AMU/bin/x86_64-linux/amu compile $PWD/cpu-gate.kotoba --target
+wasm32-wasi --output $PWD/kusanagi-cpu-gate.wasm`). `--target wasm32-wasi` (amu ADR 0414) links Amu's wasm32 runtime
+over `wasi_snapshot_preview1`; `engine/plat/wasi` gives the engine's boot function over that runtime's `kxrt-w-` API
+(raw memory, argv, read-only files under the first preopened directory, write, the monotonic clock). The module's only
+host is the WASI runtime, and it reads only the directory given to it:
+
+```
+mkdir root && ln Qwen3.5-4B-Q4_K_M.gguf root/model.gguf && cp model.sha256 root/
+wasmtime run --dir root::. kusanagi-cpu-gate.wasm --model model.gguf --digest model.sha256 --ids 760,6511,314 --steps 8
+```
+
+The whole weight file is read into the module's linear memory (2.7 GB of the 4 GiB a wasm32 module can address).
+
+Run (aarch64-macos and x86_64-linux):
 
 ```
 printf %s 00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4 > model.sha256
@@ -122,3 +143,6 @@ Metal E2 gate program on the same ids). `serve` sends each case to the CPU serve
 the server logs with llama.cpp's, its tokens with the oracle and its text with the E4 reply. On Linux run it with
 loopback only: `unshare -rn sh -c "ip link set lo up && exec node engine/tools/cpu-check.mts serve ..."`. The record
 of the runs is [bench/results/2026-12-16-s-cpu](../bench/results/2026-12-16-s-cpu/README.md).
+For wasm32-wasi, add `--bin WASMTIME --wasm kusanagi-cpu-gate.wasm` to `gate`; that record is
+[bench/results/2026-12-17-s-wasm-wasi](../bench/results/2026-12-17-s-wasm-wasi/README.md) (all 7 cases equal the oracle under
+wasmtime on gad).

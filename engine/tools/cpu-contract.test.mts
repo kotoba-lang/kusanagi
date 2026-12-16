@@ -17,10 +17,15 @@ const cpuDir = "engine/src/kusanagi/engine/cpu/";
 const cpuMods = readdirSync(root + cpuDir).filter((f) => f.endsWith(".kotoba")).map((f) => [f, read(cpuDir + f)] as const);
 const linux = read("engine/plat/linux/kusanagi/engine/plat.kotoba");
 const macos = read("engine/plat/macos/kusanagi/engine/plat.kotoba");
+const wasi = read("engine/plat/wasi/kusanagi/engine/plat.kotoba");
 const serve = read("engine/src/kusanagi/engine/srv/serve.kotoba");
 const doc = read("docs/engine-cpu.md");
 const ENTRIES = ["engine/cpu-gate.kotoba", "engine/serve-cpu.kotoba"];
 const linuxBundle = (e: string) => bundle(root + e, [root + "engine/src", root + "engine/plat/linux"]);
+const wasiBundle = (e: string) => bundle(root + e, [root + "engine/src", root + "engine/plat/wasi"]);
+// Amu's wasm32-wasi guest API (amu ADR 0414, seed/82 xw-rt-head-w)
+const KXRT_W = ["load64", "store64", "load8", "store8", "state", "alloc", "argc", "argv", "open", "pread", "read", "size",
+  "close", "write", "now-ns", "exit"].map((n) => `kxrt-w-${n}`);
 
 const requires = (src: string) => [...src.matchAll(/\[(kusanagi\.[\w.-]+) :as/g)].map((m) => m[1]);
 
@@ -59,6 +64,21 @@ describe("CPU backend contract", () => {
     for (let i = 0; i < table.length; i++) assert.ok(linux.includes(`(= id ${i + 2})`), `op 3 serves id ${i + 2} (${table[i]})`);
   });
 
+  it("the wasi platform reaches the host only through Amu's kxrt-w- API, with linux's name table (s-wasm-wasi)", () => {
+    const calls = new Set([...wasi.matchAll(/\((kxrt-[\w-]+)/g)].map((m) => m[1]));
+    for (const c of calls) assert.ok(KXRT_W.includes(c), `${c} is outside the wasm32-wasi API`);
+    const table = (src: string) => src.match(/\(defn- name-list \[\] :string\s+"([^"]+)"/)![1];
+    assert.equal(table(wasi), table(linux));
+    const names = table(wasi).trim().split(/\s+/);
+    for (let i = 0; i < names.length; i++) assert.ok(wasi.includes(`(= id ${i + 2})`) || (i + 2 >= 17 && i + 2 <= 21), `op 3 serves id ${i + 2}`);
+    assert.match(wasi, /\(defn- open-ro \[p :i64 fl :i64\] :i64 \(if \(= \(bit-and fl 4294967295\) 0\) \(kxrt-w-open p \(strlen p\)\) -22\)\)/);
+    assert.match(wasi, /\(and \(>= id 17\) \(<= id 21\)\) -38/, "sockets answer -ENOSYS");
+    assert.match(wasi, /\(defn name \[\] :string "wasm32-wasi"\)/);
+    const b = wasiBundle("engine/cpu-gate.kotoba");
+    assert.equal(b, wasiBundle("engine/cpu-gate.kotoba"), "deterministic");
+    for (const bad of ["typed-cap-call", "kxrt-b-", "MTLCreateSystemDefaultDevice"]) assert.ok(!b.includes(bad), `the wasi gate bundle holds ${bad}`);
+  });
+
   it("serves on the CPU with the same loopback-only server and default port", () => {
     const e = read("engine/serve-cpu.kotoba");
     assert.match(e, /\(s\/listen! f S\)/);
@@ -73,6 +93,8 @@ describe("CPU backend contract", () => {
       "node engine/tools/bundle.mts --entry engine/serve-cpu.kotoba --root engine/src --root engine/plat/linux",
       "--target x86_64-linux",
       "--format b2",
+      "node engine/tools/bundle.mts --entry engine/cpu-gate.kotoba --root engine/src --root engine/plat/wasi",
+      "--target wasm32-wasi",
     ]) assert.ok(doc.includes(cmd), `docs/engine-cpu.md: ${cmd}`);
   });
 });

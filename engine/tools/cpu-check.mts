@@ -5,6 +5,10 @@
 // SHA-256 sums of every file under --out.
 //
 //   gate:  node engine/tools/cpu-check.mts gate --bin kusanagi-cpu-gate --model M.gguf --out DIR [--jobs 7] [--cases a,b]
+//          WASI (s-wasm-wasi): --bin WASMTIME --wasm kusanagi-cpu-gate.wasm; the module runs as
+//          `WASMTIME run --dir ROOT::. MODULE --model model.gguf --digest model.sha256 ...` with ROOT = OUT/wasm32-wasi/root
+//          holding a hard link to the model and the digest file (the module's only preopened directory); ROOT is
+//          removed after the run, so the record and its sums hold only the run's output
 //   serve: node engine/tools/cpu-check.mts serve --bin kusanagi-serve-cpu --model M.gguf --out DIR [--port 18434]
 //          [--cases a,b] [--stream a,b]
 //   sums:  node engine/tools/cpu-check.mts sums --out DIR   (rewrite DIR/SHA256SUMS, after merging hosts' records)
@@ -15,7 +19,7 @@
 // only (Linux: unshare -rn, then bring lo up).
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createReadStream, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync, openSync } from "node:fs";
+import { createReadStream, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, openSync } from "node:fs";
 import { request } from "node:http";
 import { cpus, totalmem, loadavg, platform, arch } from "node:os";
 import { join, resolve, dirname, relative } from "node:path";
@@ -38,7 +42,9 @@ if (mode !== "gate" && mode !== "serve") fail("usage: cpu-check.mts gate|serve|s
 const bin = resolve(opt("bin") ?? fail("--bin"));
 const model = resolve(opt("model") ?? fail("--model"));
 const out = resolve(opt("out") ?? fail("--out"));
-const plat = `${arch() === "arm64" ? "aarch64" : arch() === "x64" ? "x86_64" : arch()}-${platform() === "darwin" ? "macos" : platform()}`;
+const wasm = opt("wasm") ? resolve(opt("wasm")!) : null;
+if (wasm && mode !== "gate") fail("--wasm is for gate only (WASI preview 1 has no sockets)");
+const plat = wasm ? "wasm32-wasi" : `${arch() === "arm64" ? "aarch64" : arch() === "x64" ? "x86_64" : arch()}-${platform() === "darwin" ? "macos" : platform()}`;
 const dir = join(out, plat);
 mkdirSync(dir, { recursive: true });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -54,7 +60,18 @@ const digestFile = join(dir, "model.sha256");
 writeFileSync(digestFile, PIN);
 const have = await new Promise<string>((ok, no) => { const h = createHash("sha256"); createReadStream(model).on("data", (d) => h.update(d)).on("end", () => ok(h.digest("hex"))).on("error", no); });
 if (have !== PIN) fail(`model digest ${have} is not the pinned ${PIN}`);
-const host = { platform: plat, cpu: cpus()[0]?.model, cpus: cpus().length, memBytes: totalmem(), loadavgStart: loadavg(), node: process.version, date: new Date().toISOString(), binSha256: sha(readFileSync(bin)) };
+const host = { platform: plat, os: `${arch()}-${platform()}`, cpu: cpus()[0]?.model, cpus: cpus().length, memBytes: totalmem(), loadavgStart: loadavg(), node: process.version, date: new Date().toISOString(), binSha256: sha(readFileSync(bin)), ...(wasm ? { wasmSha256: sha(readFileSync(wasm)) } : {}) };
+// the WASI module's preopened directory: the model (a hard link, never a copy) and its digest file
+const root = join(dir, "root");
+if (wasm) {
+  mkdirSync(root, { recursive: true });
+  if (!existsSync(join(root, "model.gguf"))) linkSync(model, join(root, "model.gguf"));
+  writeFileSync(join(root, "model.sha256"), PIN);
+}
+// the gate's arguments, and the command that runs it
+const gateArgs = (rest: string[]) => wasm
+  ? ["run", "--dir", `${root}::.`, wasm, "--model", "model.gguf", "--digest", "model.sha256", ...rest]
+  : ["--model", model, "--digest", digestFile, ...rest];
 
 function run(args: string[], errPath: string): Promise<number> {
   return new Promise((ok) => {
@@ -73,7 +90,7 @@ if (mode === "gate") {
       const prompt: number[] = c.serverLog.stream.prompt;
       const want: number[] = c.oracle.greedy;
       const err = join(dir, `gate-${c.name}.stderr.txt`);
-      const code = await run(["--model", model, "--digest", digestFile, "--ids", prompt.join(","), "--steps", String(want.length)], err);
+      const code = await run(gateArgs(["--ids", prompt.join(","), "--steps", String(want.length)]), err);
       const log = readFileSync(err, "utf8").split("\n");
       const got = ids(log.find((l) => l.startsWith("greedy ")) ?? "greedy", "greedy");
       const ns = /cpu-ns .*prompt-tokens (\d+) prompt (\d+) decode-steps (\d+) decode (\d+)/.exec(log.find((l) => l.startsWith("cpu-ns")) ?? "");
@@ -175,6 +192,7 @@ if (mode === "gate") {
   writeFileSync(join(dir, "serve.json"), JSON.stringify({ host: { ...host, port, loadavgEnd: loadavg() }, models, results, rows }, null, 2) + "\n");
 }
 
+if (wasm) rmSync(root, { recursive: true, force: true });
 sums(out);
 const ok = rows.every((r) => r.equalsEngineOracle && r.promptIdsEqualLlama && r.streamEqualsNonStream !== false && (r.exit ?? 0) === 0 && (r.status ?? 200) === 200);
 console.log(JSON.stringify(rows.map(({ greedy, ...r }) => r), null, 2));
