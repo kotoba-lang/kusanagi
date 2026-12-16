@@ -1,4 +1,4 @@
-(ns murakumo.q8-matvec (:export [main]))
+(ns kusanagi.q8-matvec (:export [main]))
 
 ;; One Q8_0 x Q8_0 matrix-vector product, the operation that dominates a
 ;; batch-1 decode step (llama.cpp's CPU path: ggml_vec_dot_q8_0_q8_0).

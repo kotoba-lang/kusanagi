@@ -1,4 +1,4 @@
-(ns murakumo.timestep (:export [main]))
+(ns kusanagi.timestep (:export [main]))
 
 ;; Sinusoidal timestep embedding in f32, the first stage of an SDXL UNet's time
 ;; conditioning. For t = @TS@ * i (i < @NT@) and half = @DIM@ / 2:

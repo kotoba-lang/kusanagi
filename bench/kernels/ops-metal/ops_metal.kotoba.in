@@ -1,4 +1,4 @@
-(ns murakumo.ops-metal (:export [main]))
+(ns kusanagi.ops-metal (:export [main]))
 
 ;; Stage M, slice 5 (JUN-927, ADR-261106): the normalisation, activation and data-movement
 ;; kernels of an SDXL block on the Apple GPU, one program per operation, reached from Amu

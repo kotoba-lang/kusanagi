@@ -1,0 +1,128 @@
+{
+  "rows": [
+    {
+      "name": "gate-chat",
+      "route": "/v1/chat/completions",
+      "promptTokens": 34,
+      "completionTokens": 32,
+      "finish": "length",
+      "streamEqualsNonStream": true,
+      "streamDone": true,
+      "equalsEngineOracle": true,
+      "promptIdsEqualLlama": true,
+      "tokensEqualLlamaPrefix": "13/32"
+    },
+    {
+      "name": "capital",
+      "route": "/v1/chat/completions",
+      "promptTokens": 24,
+      "completionTokens": 2,
+      "finish": "stop",
+      "streamEqualsNonStream": true,
+      "streamDone": true,
+      "equalsEngineOracle": true,
+      "promptIdsEqualLlama": true,
+      "tokensEqualLlamaPrefix": "2/2"
+    },
+    {
+      "name": "system-ja",
+      "route": "/v1/chat/completions",
+      "promptTokens": 38,
+      "completionTokens": 7,
+      "finish": "stop",
+      "streamEqualsNonStream": true,
+      "streamDone": true,
+      "equalsEngineOracle": true,
+      "promptIdsEqualLlama": true,
+      "tokensEqualLlamaPrefix": "7/7"
+    },
+    {
+      "name": "code",
+      "route": "/v1/chat/completions",
+      "promptTokens": 26,
+      "completionTokens": 48,
+      "finish": "length",
+      "streamEqualsNonStream": true,
+      "streamDone": true,
+      "equalsEngineOracle": true,
+      "promptIdsEqualLlama": true,
+      "tokensEqualLlamaPrefix": "48/48"
+    },
+    {
+      "name": "multi-turn",
+      "route": "/v1/chat/completions",
+      "promptTokens": 41,
+      "completionTokens": 8,
+      "finish": "stop",
+      "streamEqualsNonStream": true,
+      "streamDone": true,
+      "equalsEngineOracle": true,
+      "promptIdsEqualLlama": true,
+      "tokensEqualLlamaPrefix": "8/8"
+    },
+    {
+      "name": "thinking",
+      "route": "/v1/chat/completions",
+      "promptTokens": 19,
+      "completionTokens": 48,
+      "finish": "length",
+      "streamEqualsNonStream": true,
+      "streamDone": true,
+      "equalsEngineOracle": true,
+      "promptIdsEqualLlama": true,
+      "tokensEqualLlamaPrefix": "48/48"
+    },
+    {
+      "name": "completion",
+      "route": "/v1/completions",
+      "promptTokens": 7,
+      "completionTokens": 24,
+      "finish": "length",
+      "streamEqualsNonStream": true,
+      "streamDone": true,
+      "equalsEngineOracle": true,
+      "promptIdsEqualLlama": true,
+      "tokensEqualLlamaPrefix": "24/24"
+    }
+  ],
+  "allOracle": true,
+  "allStream": true,
+  "allPromptIdsLlama": true,
+  "processTreeChildren": 0,
+  "bench": {
+    "engine": [
+      {
+        "ttftMs": 509.53608299999905,
+        "decodeTokS": 14.004382158637672,
+        "promptMs": 498.273
+      },
+      {
+        "ttftMs": 375.7817500000019,
+        "decodeTokS": 15.695352952030182,
+        "promptMs": 371.307
+      },
+      {
+        "ttftMs": 300.06183299999975,
+        "decodeTokS": 18.796803300185836,
+        "promptMs": 290.19
+      }
+    ],
+    "llama": [
+      {
+        "ttftMs": 156.81937500002095,
+        "decodeTokS": 19.937596891618753,
+        "promptMs": 84.055
+      },
+      {
+        "ttftMs": 129.79100000002654,
+        "decodeTokS": 16.56407158965656,
+        "promptMs": 104.675
+      },
+      {
+        "ttftMs": 114.52370799996424,
+        "decodeTokS": 16.272237870904522,
+        "promptMs": 107.888
+      }
+    ]
+  }
+}

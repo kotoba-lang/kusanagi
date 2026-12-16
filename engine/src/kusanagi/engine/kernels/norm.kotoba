@@ -1,4 +1,4 @@
-(ns murakumo.engine.kernels.norm)
+(ns kusanagi.engine.kernels.norm)
 
 ;; RMSNorm of one row and the SwiGLU product (decode).
 (defn source [] :string

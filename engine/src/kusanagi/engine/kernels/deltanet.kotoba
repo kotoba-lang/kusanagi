@@ -1,4 +1,4 @@
-(ns murakumo.engine.kernels.deltanet)
+(ns kusanagi.engine.kernels.deltanet)
 
 ;; Gated DeltaNet layer kernel (decode, one token): the causal depthwise conv1d with its 3-step state, the delta-rule
 ;; state update and readout, and the gated RMSNorm, fused into one threadgroup per value head. Layout as the qwen35

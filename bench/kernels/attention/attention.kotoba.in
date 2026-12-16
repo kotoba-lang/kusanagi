@@ -1,4 +1,4 @@
-(ns murakumo.attention (:export [main]))
+(ns kusanagi.attention (:export [main]))
 
 ;; Non-causal multi-head scaled dot-product attention in f32: the block inside
 ;; every SpatialTransformer (self-attention when @LQ@ = @LK@, cross-attention

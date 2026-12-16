@@ -1,4 +1,4 @@
-(ns murakumo.engine.kernels.dflash)
+(ns kusanagi.engine.kernels.dflash)
 
 ;; Kernels of the DFlash block drafter (z-lab/Qwen3.5-4B-DFlash, a 6-layer Qwen3 stack): the copy that captures the
 ;; main model's hidden rows, the Qwen3 q/k norm with full NEOX RoPE (head dim 128, 32 q heads, 8 kv heads), and the

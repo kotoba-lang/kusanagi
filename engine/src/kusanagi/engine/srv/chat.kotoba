@@ -1,8 +1,8 @@
-(ns murakumo.engine.srv.chat
-  (:require [murakumo.engine.base :as b]
-            [murakumo.engine.srv.buf :as u]
-            [murakumo.engine.srv.json :as j]
-            [murakumo.engine.srv.tok :as t]))
+(ns kusanagi.engine.srv.chat
+  (:require [kusanagi.engine.base :as b]
+            [kusanagi.engine.srv.buf :as u]
+            [kusanagi.engine.srv.json :as j]
+            [kusanagi.engine.srv.tok :as t]))
 
 ;; The Qwen3.5 chat template (chat_template.jinja of Qwen/Qwen3.5-4B, the template the GGUF carries), written out for
 ;; the parts an OpenAI chat request uses: a leading system message, user, assistant and tool messages, the

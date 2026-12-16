@@ -1,4 +1,4 @@
-(ns murakumo.batch-metal (:export [main]))
+(ns kusanagi.batch-metal (:export [main]))
 
 ;; Stage M, slice 6 (JUN-927, ADR-261106): what a dispatch costs when many share a command buffer.
 ;; The program times @D@ dispatches of a trivial kernel (out[i] = a[i] + b[i], @NTHREADS@ threads) three

@@ -1,5 +1,5 @@
-(ns murakumo.engine.metal
-  (:require [murakumo.engine.base :as b]))
+(ns kusanagi.engine.metal
+  (:require [kusanagi.engine.base :as b]))
 
 ;; Metal helpers of the engine library (docs/engine-profiles.md). A context X carries what every dispatch needs:
 ;;   0 setComputePipelineState:  1 setBytes:length:atIndex:  2 dispatchThreadgroups:threadsPerThreadgroup:
@@ -9,7 +9,7 @@
 ;;   11 a 16-word parameter vector and 12 a 28-word matvec-group vector, both reused (stored as handles, so a token
 ;;   allocates no vector for its dispatch parameters: the vector heap is never reclaimed, and a server runs forever)
 ;; Pipelines live in their own vector, indexed by the kernel ids of the kernel library.
-;; R (murakumo.engine.base): 0 objc_msgSend 1 sel_registerName 2 objc_getClass 3 malloc; a loaded model also caches
+;; R (kusanagi.engine.base): 0 objc_msgSend 1 sel_registerName 2 objc_getClass 3 malloc; a loaded model also caches
 ;; the selectors every token sends (b/sel allocates a C string and a vector on each call):
 ;;   4 memoryBarrierWithScope:  5 commandBuffer  6 computeCommandEncoderWithDispatchType:  7 endEncoding  8 commit
 ;;   9 waitUntilCompleted  10 status

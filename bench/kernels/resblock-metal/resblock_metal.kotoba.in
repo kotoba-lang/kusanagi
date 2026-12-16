@@ -1,4 +1,4 @@
-(ns murakumo.resblock-metal (:export [main]))
+(ns kusanagi.resblock-metal (:export [main]))
 
 ;; Stage M, slice 8 (JUN-927, ADR-261106): an SDXL-style ResBlock run end to end on the Apple GPU
 ;; from one Kotoba program built by Amu selfhost (amu ADR 0405, profile amu-program-metal), all of

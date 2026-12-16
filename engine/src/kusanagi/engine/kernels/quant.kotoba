@@ -1,4 +1,4 @@
-(ns murakumo.engine.kernels.quant)
+(ns kusanagi.engine.kernels.quant)
 
 ;; Quantized matvec and embedding kernels, one template instantiated per GGUF dtype (Q8_0, Q4_K, Q5_K, Q6_K): the
 ;; plan picks the instantiation from each tensor's dtype (docs/engine-profiles.md). The block layouts are GGUF's:
@@ -423,7 +423,7 @@ template [[host_name(\"emb_q5_k\")]] kernel void embq<13> EMB_ARGS;
 template [[host_name(\"emb_q6_k\")]] kernel void embq<14> EMB_ARGS;
 ")
 
-;; kernel ids: the matvec and embedding instantiation for a GGUF dtype (the pipeline order of murakumo.engine.kernels)
+;; kernel ids: the matvec and embedding instantiation for a GGUF dtype (the pipeline order of kusanagi.engine.kernels)
 (defn mv-id [dt :i64] :i64 (cond (= dt 8) 0 (= dt 12) 1 (= dt 13) 2 (= dt 14) 3 (= dt 30) 18 :else (vector-at [0] 1)))
 (defn emb-id [dt :i64] :i64 (+ 4 (mv-id dt)))
 ;; the two-token matvec (kernel ids 14..17); BF16 (dtype 30) rows: 18 one token, 19 two

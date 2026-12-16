@@ -1,4 +1,4 @@
-(ns murakumo.upsample (:export [main]))
+(ns kusanagi.upsample (:export [main]))
 
 ;; Nearest-neighbour 2x upsample of a [@C@, @H@, @W@] f32 tensor to
 ;; [@C@, 2*@H@, 2*@W@]: the Upsample in front of the 3x3 conv in every UNet and VAE

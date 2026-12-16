@@ -1,4 +1,4 @@
-(ns murakumo.gemm-metal (:export [main]))
+(ns kusanagi.gemm-metal (:export [main]))
 
 ;; Stage M, slice 1 (JUN-927, ADR-261106): one f16 matrix multiply C[@M@,@N@] =
 ;; A[@M@,@K@] . B[@K@,@N@] on the Apple GPU's matrix units (simdgroup_matrix),

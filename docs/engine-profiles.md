@@ -8,7 +8,7 @@ until it is ported (see "Migration").
 ## Layers
 
 ```
-engine/src/murakumo/engine/
+engine/src/kusanagi/engine/
   base.kotoba        boot-function wrappers (memory, C calls, dlsym, Objective-C messages, stderr); SHA-256 of the
                      model file against the pinned digest before any other read; GGUF index (KVs, tensor infos,
                      typed lookups, tensor sizes for every supported dtype)

@@ -1,4 +1,4 @@
-(ns murakumo.geglu (:export [main]))
+(ns kusanagi.geglu (:export [main]))
 
 ;; GEGLU in f32: x is [@R@, 2*@N@]; the first @N@ columns are the value a, the last
 ;; @N@ the gate g; out = a * gelu(g), gelu(g) = 0.5 * g * (1 + erf(g / sqrt(2))).

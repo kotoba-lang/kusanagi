@@ -1,4 +1,4 @@
-(ns murakumo.conv-epilogue-metal (:export [main]))
+(ns kusanagi.conv-epilogue-metal (:export [main]))
 
 ;; Stage M, slice 4 (JUN-927, ADR-261106): the convolution kernel of slice 2, generalised to the
 ;; cases an SDXL UNet and VAE need, as an implicit GEMM on the Apple GPU's matrix units, reached

@@ -1,4 +1,4 @@
-(ns murakumo.matmul (:export [main]))
+(ns kusanagi.matmul (:export [main]))
 
 ;; Linear layer C = A.B + bias in f32: the Q/K/V, output and feed-forward
 ;; projections of a transformer block. A is [@M@, @K@], B is [@K@, @N@] row-major,

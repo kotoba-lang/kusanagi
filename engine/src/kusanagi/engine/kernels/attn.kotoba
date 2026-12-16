@@ -1,4 +1,4 @@
-(ns murakumo.engine.kernels.attn)
+(ns kusanagi.engine.kernels.attn)
 
 ;; Gated full attention (decode, one token), Qwen3.5 / Qwen3-Next style: q | gate per head, RMSNorm of q and k per
 ;; head, NEOX RoPE on the first 64 of 256 dims, causal GQA attention, the output times sigmoid(gate).

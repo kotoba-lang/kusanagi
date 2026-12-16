@@ -84,7 +84,7 @@ async function sse(url: string, body: unknown) {
   const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const ct = r.headers.get("content-type");
   const dec = new TextDecoder();
-  let buf = "", content = "", reasoning = "", first = -1, finish: string | null = null, usage: unknown = null, timings: unknown = null, done = false, chunks = 0;
+  let buf = "", content = "", reasoning = "", id: string | null = null, first = -1, finish: string | null = null, usage: unknown = null, timings: unknown = null, done = false, chunks = 0;
   for await (const part of r.body as AsyncIterable<Uint8Array>) {
     buf += dec.decode(part, { stream: true });
     let i;
@@ -94,6 +94,7 @@ async function sse(url: string, body: unknown) {
       const d = ev.slice(6);
       if (d === "[DONE]") { done = true; continue; }
       const j = JSON.parse(d); chunks++;
+      if (id === null && typeof j.id === "string") id = j.id;
       if (j.usage) usage = j.usage;
       if (j.timings) timings = j.timings;
       const ch = j.choices?.[0];
@@ -106,7 +107,7 @@ async function sse(url: string, body: unknown) {
       if (ch.finish_reason) finish = ch.finish_reason;
     }
   }
-  return { status: r.status, contentType: ct, content, reasoning, finish, usage, timings, done, chunks, clientTtftMs: first, clientTotalMs: performance.now() - t0 };
+  return { status: r.status, contentType: ct, id, content, reasoning, finish, usage, timings, done, chunks, clientTtftMs: first, clientTotalMs: performance.now() - t0 };
 }
 async function post(url: string, body: unknown) {
   const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -228,6 +229,8 @@ const rows = cases.map((c) => {
     equalsEngineOracle: eq(s.greedy, c.oracle.greedy),
     promptIdsEqualLlama: c.llama ? eq(s.prompt, c.llama.prompt) : null,
     tokensEqualLlamaPrefix: c.llama ? `${prefix(s.greedy, c.llama.tokens)}/${s.greedy.length}` : null,
+    // response ids: chatcmpl-kusanagi-N on /v1/chat/completions, cmpl-kusanagi-N on /v1/completions
+    idsKusanagi: [c.stream.id, c.nonStream.json.id].every((x) => (c.kind === "completion" ? /^cmpl-kusanagi-\d+$/ : /^chatcmpl-kusanagi-\d+$/).test(String(x))),
   };
 });
 const summary = {
@@ -235,6 +238,7 @@ const summary = {
   allOracle: rows.every((r) => r.equalsEngineOracle),
   allStream: rows.every((r) => r.streamEqualsNonStream && r.streamDone),
   allPromptIdsLlama: rows.every((r) => r.promptIdsEqualLlama !== false),
+  allIdsKusanagi: rows.every((r) => r.idsKusanagi),
   processTreeChildren: (raw.processTree as any).children.length,
   bench: {
     engine: bench.engine.map((b: any) => ({ ttftMs: b.clientTtftMs, decodeTokS: b.timings ? (b.timings.predicted_n / (b.timings.predicted_ms / 1000)) : null, promptMs: b.timings?.prompt_ms })),
@@ -247,4 +251,4 @@ const files = ["raw/results.json", "raw/serve.stderr.txt", ...(skipLlama ? [] : 
 writeFileSync(join(out, "SHA256SUMS"), files.map((f) => `${sha(readFileSync(join(out, f)))}  ${f}`).join("\n") + "\n");
 rmSync(wk, { recursive: true, force: true });
 console.log(JSON.stringify(summary, null, 2));
-process.exit(summary.allOracle && summary.allStream && summary.allPromptIdsLlama ? 0 : 1);
+process.exit(summary.allOracle && summary.allStream && summary.allPromptIdsLlama && summary.allIdsKusanagi ? 0 : 1);

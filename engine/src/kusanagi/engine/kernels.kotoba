@@ -1,10 +1,10 @@
-(ns murakumo.engine.kernels
-  (:require [murakumo.engine.kernels.quant :as quant]
-            [murakumo.engine.kernels.norm :as norm]
-            [murakumo.engine.kernels.deltanet :as dnet]
-            [murakumo.engine.kernels.attn :as attn]
-            [murakumo.engine.kernels.head :as head]
-            [murakumo.engine.kernels.dflash :as dflash]))
+(ns kusanagi.engine.kernels
+  (:require [kusanagi.engine.kernels.quant :as quant]
+            [kusanagi.engine.kernels.norm :as norm]
+            [kusanagi.engine.kernels.deltanet :as dnet]
+            [kusanagi.engine.kernels.attn :as attn]
+            [kusanagi.engine.kernels.head :as head]
+            [kusanagi.engine.kernels.dflash :as dflash]))
 
 ;; The kernel library: one MSL source of every kernel the plans use, and the pipeline order (kernel ids):
 ;;   0..3 mv_q8_0 mvk_q4_k mvk_q5_k mv_q6_k  4..7 emb_q8_0 emb_q4_k emb_q5_k emb_q6_k  8 rms1  9 swiglu

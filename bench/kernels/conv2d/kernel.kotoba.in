@@ -1,4 +1,4 @@
-(ns murakumo.conv2d (:export [main]))
+(ns kusanagi.conv2d (:export [main]))
 
 ;; 2D convolution, NCHW, batch 1, bias, f32, square window @KS@ (1 or 3), stride
 ;; @STRIDE@ (1 or 2), padding @KS@/2: the 1x1 projections, the 3x3 stride-1 convs and

@@ -1,0 +1,2179 @@
+{
+  "processTree": {
+    "ps": "  PID  PPID COMM\n68997 67995 /private/var/folders/h_/bx1m0lv90qxb1sdrx5tqn8b80000gn/T/e4-serve-JHtiVv/kusanagi-serve\n",
+    "children": [],
+    "otoolL": "/private/var/folders/h_/bx1m0lv90qxb1sdrx5tqn8b80000gn/T/e4-serve-JHtiVv/kusanagi-serve:\n\t/usr/lib/libSystem.B.dylib (compatibility version 0.0.0, current version 0.0.0)\n"
+  },
+  "api": {
+    "models": {
+      "object": "list",
+      "data": [
+        {
+          "id": "qwen3.5-4b",
+          "object": "model",
+          "created": 1797414595,
+          "owned_by": "kusanagi"
+        }
+      ]
+    },
+    "model": {
+      "id": "qwen3.5-4b",
+      "object": "model",
+      "created": 1797414595,
+      "owned_by": "kusanagi"
+    },
+    "errors": {
+      "badJson": {
+        "status": 400,
+        "json": {
+          "error": {
+            "message": "the request body is not valid JSON",
+            "type": "invalid_request_error",
+            "param": null,
+            "code": null
+          }
+        }
+      },
+      "wrongModel": {
+        "status": 404,
+        "json": {
+          "error": {
+            "message": "model not found; this server serves qwen3.5-4b",
+            "type": "invalid_request_error",
+            "param": null,
+            "code": null
+          }
+        }
+      },
+      "noMessages": {
+        "status": 400,
+        "json": {
+          "error": {
+            "message": "messages must be a non-empty array",
+            "type": "invalid_request_error",
+            "param": null,
+            "code": null
+          }
+        }
+      },
+      "tooLong": {
+        "status": 400,
+        "json": {
+          "error": {
+            "message": "the prompt does not fit the context of this engine (512 tokens)",
+            "type": "invalid_request_error",
+            "param": null,
+            "code": null
+          }
+        }
+      },
+      "notFound": {
+        "status": 404
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "gate-chat",
+      "kind": "chat",
+      "think": false,
+      "maxTokens": 32,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Explain how a bicycle stays upright while it is moving. Write a few short paragraphs for a curious teenager."
+        }
+      ],
+      "stream": {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "id": "chatcmpl-kusanagi-1",
+        "content": "When you first try to ride a bike, it feels like you're constantly fighting to keep from falling over. You lean left, then right, trying to balance",
+        "reasoning": "",
+        "finish": "length",
+        "usage": {
+          "prompt_tokens": 34,
+          "completion_tokens": 32,
+          "total_tokens": 66
+        },
+        "timings": {
+          "prompt_n": 34,
+          "prompt_ms": 993.834,
+          "predicted_n": 31,
+          "predicted_ms": 537.012,
+          "ttft_ms": 993.834
+        },
+        "done": true,
+        "chunks": 35,
+        "clientTtftMs": 1058.9652090000018,
+        "clientTotalMs": 1602.6618339999986
+      },
+      "nonStream": {
+        "status": 200,
+        "json": {
+          "id": "chatcmpl-kusanagi-2",
+          "object": "chat.completion",
+          "created": 1797414655,
+          "model": "qwen3.5-4b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "When you first try to ride a bike, it feels like you're constantly fighting to keep from falling over. You lean left, then right, trying to balance",
+                "reasoning_content": ""
+              },
+              "logprobs": null,
+              "finish_reason": "length"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 34,
+            "completion_tokens": 32,
+            "total_tokens": 66
+          },
+          "timings": {
+            "prompt_n": 34,
+            "prompt_ms": 196.037,
+            "predicted_n": 31,
+            "predicted_ms": 2074.762,
+            "ttft_ms": 196.037
+          }
+        }
+      },
+      "serverLog": {
+        "stream": {
+          "line": "serve-req 1 prompt-tokens 34 completion-tokens 32 ttft-ns 993834291 decode-ns 537012666 finish length",
+          "prompt": [
+            248045,
+            846,
+            198,
+            814,
+            20139,
+            1204,
+            264,
+            33828,
+            25710,
+            46966,
+            1345,
+            424,
+            369,
+            6992,
+            13,
+            9357,
+            264,
+            2342,
+            2716,
+            41228,
+            364,
+            264,
+            21520,
+            30501,
+            13,
+            248046,
+            198,
+            248045,
+            74455,
+            198,
+            248068,
+            271,
+            248069,
+            271
+          ],
+          "greedy": [
+            4350,
+            488,
+            1118,
+            1380,
+            310,
+            11538,
+            264,
+            12591,
+            11,
+            424,
+            10751,
+            1040,
+            488,
+            2224,
+            14537,
+            10488,
+            310,
+            2426,
+            494,
+            15218,
+            888,
+            13,
+            1394,
+            15192,
+            2047,
+            11,
+            1179,
+            1245,
+            11,
+            4313,
+            310,
+            7915
+          ]
+        },
+        "nonStream": {
+          "line": "serve-req 2 prompt-tokens 34 completion-tokens 32 ttft-ns 196037250 decode-ns 2074762750 finish length",
+          "prompt": [
+            248045,
+            846,
+            198,
+            814,
+            20139,
+            1204,
+            264,
+            33828,
+            25710,
+            46966,
+            1345,
+            424,
+            369,
+            6992,
+            13,
+            9357,
+            264,
+            2342,
+            2716,
+            41228,
+            364,
+            264,
+            21520,
+            30501,
+            13,
+            248046,
+            198,
+            248045,
+            74455,
+            198,
+            248068,
+            271,
+            248069,
+            271
+          ],
+          "greedy": [
+            4350,
+            488,
+            1118,
+            1380,
+            310,
+            11538,
+            264,
+            12591,
+            11,
+            424,
+            10751,
+            1040,
+            488,
+            2224,
+            14537,
+            10488,
+            310,
+            2426,
+            494,
+            15218,
+            888,
+            13,
+            1394,
+            15192,
+            2047,
+            11,
+            1179,
+            1245,
+            11,
+            4313,
+            310,
+            7915
+          ]
+        }
+      },
+      "oracle": {
+        "greedy": [
+          4350,
+          488,
+          1118,
+          1380,
+          310,
+          11538,
+          264,
+          12591,
+          11,
+          424,
+          10751,
+          1040,
+          488,
+          2224,
+          14537,
+          10488,
+          310,
+          2426,
+          494,
+          15218,
+          888,
+          13,
+          1394,
+          15192,
+          2047,
+          11,
+          1179,
+          1245,
+          11,
+          4313,
+          310,
+          7915
+        ],
+        "stderr": "q35-passes 16:394857250 16:34650500 2:22812875\ngreedy 4350 488 1118 1380 310 11538 264 12591 11 424 10751 1040 488 2224 14537 10488 310 2426 494 15218 888 13 1394 15192 2047 11 1179 1245 11 4313 310 7915\nq35-ns prompt-tokens 34 prompt 452420750 decode-steps 31 decode 515944291\nq35-split encode 9738833 gpu-wait 958436166\n"
+      },
+      "llama": {
+        "prompt": [
+          248045,
+          846,
+          198,
+          814,
+          20139,
+          1204,
+          264,
+          33828,
+          25710,
+          46966,
+          1345,
+          424,
+          369,
+          6992,
+          13,
+          9357,
+          264,
+          2342,
+          2716,
+          41228,
+          364,
+          264,
+          21520,
+          30501,
+          13,
+          248046,
+          198,
+          248045,
+          74455,
+          198,
+          248068,
+          271,
+          248069,
+          271
+        ],
+        "tokens": [
+          4350,
+          488,
+          1118,
+          1380,
+          310,
+          11538,
+          264,
+          12591,
+          11,
+          424,
+          10751,
+          1040,
+          488,
+          513,
+          14537,
+          10488,
+          310,
+          2426,
+          494,
+          15218,
+          888,
+          13,
+          4213,
+          11,
+          2957,
+          488,
+          8457,
+          1010,
+          4478,
+          11,
+          279,
+          12591
+        ],
+        "text": "When you first try to ride a bike, it feels like you are constantly fighting to keep from falling over. However, once you gain some speed, the bike"
+      }
+    },
+    {
+      "name": "capital",
+      "kind": "chat",
+      "think": false,
+      "maxTokens": 32,
+      "messages": [
+        {
+          "role": "user",
+          "content": "What is the capital of France? Answer in one word."
+        }
+      ],
+      "stream": {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "id": "chatcmpl-kusanagi-3",
+        "content": "Paris",
+        "reasoning": "",
+        "finish": "stop",
+        "usage": {
+          "prompt_tokens": 24,
+          "completion_tokens": 2,
+          "total_tokens": 26
+        },
+        "timings": {
+          "prompt_n": 24,
+          "prompt_ms": 115.11,
+          "predicted_n": 1,
+          "predicted_ms": 46.211,
+          "ttft_ms": 115.11
+        },
+        "done": true,
+        "chunks": 4,
+        "clientTtftMs": 203.26537500000268,
+        "clientTotalMs": 422.9536669999943
+      },
+      "nonStream": {
+        "status": 200,
+        "json": {
+          "id": "chatcmpl-kusanagi-4",
+          "object": "chat.completion",
+          "created": 1797414659,
+          "model": "qwen3.5-4b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "Paris",
+                "reasoning_content": ""
+              },
+              "logprobs": null,
+              "finish_reason": "stop"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 24,
+            "completion_tokens": 2,
+            "total_tokens": 26
+          },
+          "timings": {
+            "prompt_n": 24,
+            "prompt_ms": 121.891,
+            "predicted_n": 1,
+            "predicted_ms": 78.523,
+            "ttft_ms": 121.891
+          }
+        }
+      },
+      "serverLog": {
+        "stream": {
+          "line": "serve-req 3 prompt-tokens 24 completion-tokens 2 ttft-ns 115110000 decode-ns 46211958 finish stop",
+          "prompt": [
+            248045,
+            846,
+            198,
+            3710,
+            369,
+            279,
+            6511,
+            314,
+            9338,
+            30,
+            21134,
+            303,
+            799,
+            3299,
+            13,
+            248046,
+            198,
+            248045,
+            74455,
+            198,
+            248068,
+            271,
+            248069,
+            271
+          ],
+          "greedy": [
+            57590,
+            248046
+          ]
+        },
+        "nonStream": {
+          "line": "serve-req 4 prompt-tokens 24 completion-tokens 2 ttft-ns 121891416 decode-ns 78523833 finish stop",
+          "prompt": [
+            248045,
+            846,
+            198,
+            3710,
+            369,
+            279,
+            6511,
+            314,
+            9338,
+            30,
+            21134,
+            303,
+            799,
+            3299,
+            13,
+            248046,
+            198,
+            248045,
+            74455,
+            198,
+            248068,
+            271,
+            248069,
+            271
+          ],
+          "greedy": [
+            57590,
+            248046
+          ]
+        }
+      },
+      "oracle": {
+        "greedy": [
+          57590,
+          248046
+        ],
+        "stderr": "q35-passes 16:363198500 8:28799541\ngreedy 57590 248046\nq35-ns prompt-tokens 24 prompt 392184500 decode-steps 1 decode 17587208\nq35-split encode 2718208 gpu-wait 406833416\n"
+      },
+      "llama": {
+        "prompt": [
+          248045,
+          846,
+          198,
+          3710,
+          369,
+          279,
+          6511,
+          314,
+          9338,
+          30,
+          21134,
+          303,
+          799,
+          3299,
+          13,
+          248046,
+          198,
+          248045,
+          74455,
+          198,
+          248068,
+          271,
+          248069,
+          271
+        ],
+        "tokens": [
+          57590,
+          248046
+        ],
+        "text": "Paris"
+      }
+    },
+    {
+      "name": "system-ja",
+      "kind": "chat",
+      "think": false,
+      "maxTokens": 32,
+      "messages": [
+        {
+          "role": "system",
+          "content": "あなたは簡潔に答えるアシスタントです。"
+        },
+        {
+          "role": "user",
+          "content": "日本の首都はどこですか？理由も一文で。"
+        }
+      ],
+      "stream": {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "id": "chatcmpl-kusanagi-5",
+        "content": "日本の首都は東京です。",
+        "reasoning": "",
+        "finish": "stop",
+        "usage": {
+          "prompt_tokens": 38,
+          "completion_tokens": 7,
+          "total_tokens": 45
+        },
+        "timings": {
+          "prompt_n": 38,
+          "prompt_ms": 216.804,
+          "predicted_n": 6,
+          "predicted_ms": 214.469,
+          "ttft_ms": 216.804
+        },
+        "done": true,
+        "chunks": 9,
+        "clientTtftMs": 333.48741699999664,
+        "clientTotalMs": 558.5215420000022
+      },
+      "nonStream": {
+        "status": 200,
+        "json": {
+          "id": "chatcmpl-kusanagi-6",
+          "object": "chat.completion",
+          "created": 1797414660,
+          "model": "qwen3.5-4b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "日本の首都は東京です。",
+                "reasoning_content": ""
+              },
+              "logprobs": null,
+              "finish_reason": "stop"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 38,
+            "completion_tokens": 7,
+            "total_tokens": 45
+          },
+          "timings": {
+            "prompt_n": 38,
+            "prompt_ms": 265.867,
+            "predicted_n": 6,
+            "predicted_ms": 469.958,
+            "ttft_ms": 265.867
+          }
+        }
+      },
+      "serverLog": {
+        "stream": {
+          "line": "serve-req 5 prompt-tokens 38 completion-tokens 7 ttft-ns 216804416 decode-ns 214469916 finish stop",
+          "prompt": [
+            248045,
+            8678,
+            198,
+            234251,
+            99058,
+            103019,
+            19054,
+            96517,
+            149405,
+            214151,
+            149673,
+            49588,
+            36298,
+            1710,
+            248046,
+            198,
+            248045,
+            846,
+            198,
+            161607,
+            110161,
+            236576,
+            173399,
+            10992,
+            99222,
+            30831,
+            123070,
+            15685,
+            1710,
+            248046,
+            198,
+            248045,
+            74455,
+            198,
+            248068,
+            271,
+            248069,
+            271
+          ],
+          "greedy": [
+            161607,
+            110161,
+            14876,
+            115197,
+            36298,
+            1710,
+            248046
+          ]
+        },
+        "nonStream": {
+          "line": "serve-req 6 prompt-tokens 38 completion-tokens 7 ttft-ns 265867875 decode-ns 469958833 finish stop",
+          "prompt": [
+            248045,
+            8678,
+            198,
+            234251,
+            99058,
+            103019,
+            19054,
+            96517,
+            149405,
+            214151,
+            149673,
+            49588,
+            36298,
+            1710,
+            248046,
+            198,
+            248045,
+            846,
+            198,
+            161607,
+            110161,
+            236576,
+            173399,
+            10992,
+            99222,
+            30831,
+            123070,
+            15685,
+            1710,
+            248046,
+            198,
+            248045,
+            74455,
+            198,
+            248068,
+            271,
+            248069,
+            271
+          ],
+          "greedy": [
+            161607,
+            110161,
+            14876,
+            115197,
+            36298,
+            1710,
+            248046
+          ]
+        }
+      },
+      "oracle": {
+        "greedy": [
+          161607,
+          110161,
+          14876,
+          115197,
+          36298,
+          1710,
+          248046
+        ],
+        "stderr": "q35-passes 16:782504375 16:36222375 6:28601333\ngreedy 161607 110161 14876 115197 36298 1710 248046\nq35-ns prompt-tokens 38 prompt 847442083 decode-steps 6 decode 100773041\nq35-split encode 7156458 gpu-wait 940898041\n"
+      },
+      "llama": {
+        "prompt": [
+          248045,
+          8678,
+          198,
+          234251,
+          99058,
+          103019,
+          19054,
+          96517,
+          149405,
+          214151,
+          149673,
+          49588,
+          36298,
+          1710,
+          248046,
+          198,
+          248045,
+          846,
+          198,
+          161607,
+          110161,
+          236576,
+          173399,
+          10992,
+          99222,
+          30831,
+          123070,
+          15685,
+          1710,
+          248046,
+          198,
+          248045,
+          74455,
+          198,
+          248068,
+          271,
+          248069,
+          271
+        ],
+        "tokens": [
+          161607,
+          110161,
+          14876,
+          115197,
+          36298,
+          1710,
+          248046
+        ],
+        "text": "日本の首都は東京です。"
+      }
+    },
+    {
+      "name": "code",
+      "kind": "chat",
+      "think": false,
+      "maxTokens": 48,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Write a Python function that returns the n-th Fibonacci number iteratively."
+        }
+      ],
+      "stream": {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "id": "chatcmpl-kusanagi-7",
+        "content": "```python\ndef nth_fibonacci(n: int) -> int:\n    \"\"\"\n    Return the n-th Fibonacci number iteratively.\n    \n    Sequence: F(0) = 0, F(1) = ",
+        "reasoning": "",
+        "finish": "length",
+        "usage": {
+          "prompt_tokens": 26,
+          "completion_tokens": 48,
+          "total_tokens": 74
+        },
+        "timings": {
+          "prompt_n": 26,
+          "prompt_ms": 153.808,
+          "predicted_n": 47,
+          "predicted_ms": 2769.948,
+          "ttft_ms": 153.808
+        },
+        "done": true,
+        "chunks": 51,
+        "clientTtftMs": 203.35470799999894,
+        "clientTotalMs": 2963.464333000011
+      },
+      "nonStream": {
+        "status": 200,
+        "json": {
+          "id": "chatcmpl-kusanagi-8",
+          "object": "chat.completion",
+          "created": 1797414664,
+          "model": "qwen3.5-4b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "```python\ndef nth_fibonacci(n: int) -> int:\n    \"\"\"\n    Return the n-th Fibonacci number iteratively.\n    \n    Sequence: F(0) = 0, F(1) = ",
+                "reasoning_content": ""
+              },
+              "logprobs": null,
+              "finish_reason": "length"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 26,
+            "completion_tokens": 48,
+            "total_tokens": 74
+          },
+          "timings": {
+            "prompt_n": 26,
+            "prompt_ms": 304.621,
+            "predicted_n": 47,
+            "predicted_ms": 2591.94,
+            "ttft_ms": 304.621
+          }
+        }
+      },
+      "serverLog": {
+        "stream": {
+          "line": "serve-req 7 prompt-tokens 26 completion-tokens 48 ttft-ns 153808416 decode-ns 2769948041 finish length",
+          "prompt": [
+            248045,
+            846,
+            198,
+            7734,
+            264,
+            12654,
+            709,
+            421,
+            4523,
+            279,
+            307,
+            7324,
+            76938,
+            1324,
+            5199,
+            7638,
+            13,
+            248046,
+            198,
+            248045,
+            74455,
+            198,
+            248068,
+            271,
+            248069,
+            271
+          ],
+          "greedy": [
+            71093,
+            12305,
+            198,
+            727,
+            53277,
+            736,
+            564,
+            38044,
+            1393,
+            25,
+            514,
+            8,
+            1411,
+            514,
+            25,
+            198,
+            262,
+            4071,
+            198,
+            262,
+            3301,
+            279,
+            307,
+            7324,
+            76938,
+            1324,
+            5199,
+            7638,
+            13,
+            198,
+            1031,
+            262,
+            27929,
+            25,
+            426,
+            7,
+            15,
+            8,
+            283,
+            220,
+            15,
+            11,
+            426,
+            7,
+            16,
+            8,
+            283,
+            220
+          ]
+        },
+        "nonStream": {
+          "line": "serve-req 8 prompt-tokens 26 completion-tokens 48 ttft-ns 304621291 decode-ns 2591940416 finish length",
+          "prompt": [
+            248045,
+            846,
+            198,
+            7734,
+            264,
+            12654,
+            709,
+            421,
+            4523,
+            279,
+            307,
+            7324,
+            76938,
+            1324,
+            5199,
+            7638,
+            13,
+            248046,
+            198,
+            248045,
+            74455,
+            198,
+            248068,
+            271,
+            248069,
+            271
+          ],
+          "greedy": [
+            71093,
+            12305,
+            198,
+            727,
+            53277,
+            736,
+            564,
+            38044,
+            1393,
+            25,
+            514,
+            8,
+            1411,
+            514,
+            25,
+            198,
+            262,
+            4071,
+            198,
+            262,
+            3301,
+            279,
+            307,
+            7324,
+            76938,
+            1324,
+            5199,
+            7638,
+            13,
+            198,
+            1031,
+            262,
+            27929,
+            25,
+            426,
+            7,
+            15,
+            8,
+            283,
+            220,
+            15,
+            11,
+            426,
+            7,
+            16,
+            8,
+            283,
+            220
+          ]
+        }
+      },
+      "oracle": {
+        "greedy": [
+          71093,
+          12305,
+          198,
+          727,
+          53277,
+          736,
+          564,
+          38044,
+          1393,
+          25,
+          514,
+          8,
+          1411,
+          514,
+          25,
+          198,
+          262,
+          4071,
+          198,
+          262,
+          3301,
+          279,
+          307,
+          7324,
+          76938,
+          1324,
+          5199,
+          7638,
+          13,
+          198,
+          1031,
+          262,
+          27929,
+          25,
+          426,
+          7,
+          15,
+          8,
+          283,
+          220,
+          15,
+          11,
+          426,
+          7,
+          16,
+          8,
+          283,
+          220
+        ],
+        "stderr": "q35-passes 16:273556541 10:36788750\ngreedy 71093 12305 198 727 53277 736 564 38044 1393 25 514 8 1411 514 25 198 262 4071 198 262 3301 279 307 7324 76938 1324 5199 7638 13 198 1031 262 27929 25 426 7 15 8 283 220 15 11 426 7 16 8 283 220\nq35-ns prompt-tokens 26 prompt 310966041 decode-steps 47 decode 786595208\nq35-split encode 19212458 gpu-wait 1077540000\n"
+      },
+      "llama": {
+        "prompt": [
+          248045,
+          846,
+          198,
+          7734,
+          264,
+          12654,
+          709,
+          421,
+          4523,
+          279,
+          307,
+          7324,
+          76938,
+          1324,
+          5199,
+          7638,
+          13,
+          248046,
+          198,
+          248045,
+          74455,
+          198,
+          248068,
+          271,
+          248069,
+          271
+        ],
+        "tokens": [
+          71093,
+          12305,
+          198,
+          727,
+          53277,
+          736,
+          564,
+          38044,
+          1393,
+          25,
+          514,
+          8,
+          1411,
+          514,
+          25,
+          198,
+          262,
+          4071,
+          198,
+          262,
+          3301,
+          279,
+          307,
+          7324,
+          76938,
+          1324,
+          5199,
+          7638,
+          13,
+          198,
+          1031,
+          262,
+          27929,
+          25,
+          426,
+          7,
+          15,
+          8,
+          283,
+          220,
+          15,
+          11,
+          426,
+          7,
+          16,
+          8,
+          283,
+          220
+        ],
+        "text": "```python\ndef nth_fibonacci(n: int) -> int:\n    \"\"\"\n    Return the n-th Fibonacci number iteratively.\n    \n    Sequence: F(0) = 0, F(1) = "
+      }
+    },
+    {
+      "name": "multi-turn",
+      "kind": "chat",
+      "think": false,
+      "maxTokens": 32,
+      "messages": [
+        {
+          "role": "user",
+          "content": "My name is Aiko."
+        },
+        {
+          "role": "assistant",
+          "content": "Nice to meet you, Aiko!"
+        },
+        {
+          "role": "user",
+          "content": "What is my name?"
+        }
+      ],
+      "stream": {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "id": "chatcmpl-kusanagi-9",
+        "content": "Your name is **Aiko**.",
+        "reasoning": "",
+        "finish": "stop",
+        "usage": {
+          "prompt_tokens": 41,
+          "completion_tokens": 8,
+          "total_tokens": 49
+        },
+        "timings": {
+          "prompt_n": 41,
+          "prompt_ms": 403.365,
+          "predicted_n": 7,
+          "predicted_ms": 496.027,
+          "ttft_ms": 403.365
+        },
+        "done": true,
+        "chunks": 10,
+        "clientTtftMs": 418.5014579999988,
+        "clientTotalMs": 916.3531660000008
+      },
+      "nonStream": {
+        "status": 200,
+        "json": {
+          "id": "chatcmpl-kusanagi-10",
+          "object": "chat.completion",
+          "created": 1797414667,
+          "model": "qwen3.5-4b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "Your name is **Aiko**.",
+                "reasoning_content": ""
+              },
+              "logprobs": null,
+              "finish_reason": "stop"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 41,
+            "completion_tokens": 8,
+            "total_tokens": 49
+          },
+          "timings": {
+            "prompt_n": 41,
+            "prompt_ms": 395.632,
+            "predicted_n": 7,
+            "predicted_ms": 464.346,
+            "ttft_ms": 395.632
+          }
+        }
+      },
+      "serverLog": {
+        "stream": {
+          "line": "serve-req 9 prompt-tokens 41 completion-tokens 8 ttft-ns 403365458 decode-ns 496027583 finish stop",
+          "prompt": [
+            248045,
+            846,
+            198,
+            4888,
+            803,
+            369,
+            357,
+            22891,
+            13,
+            248046,
+            198,
+            248045,
+            74455,
+            198,
+            43478,
+            310,
+            3258,
+            488,
+            11,
+            357,
+            22891,
+            0,
+            248046,
+            198,
+            248045,
+            846,
+            198,
+            3710,
+            369,
+            821,
+            803,
+            30,
+            248046,
+            198,
+            248045,
+            74455,
+            198,
+            248068,
+            271,
+            248069,
+            271
+          ],
+          "greedy": [
+            7525,
+            803,
+            369,
+            2972,
+            32,
+            22891,
+            159034,
+            248046
+          ]
+        },
+        "nonStream": {
+          "line": "serve-req 10 prompt-tokens 41 completion-tokens 8 ttft-ns 395632666 decode-ns 464346625 finish stop",
+          "prompt": [
+            248045,
+            846,
+            198,
+            4888,
+            803,
+            369,
+            357,
+            22891,
+            13,
+            248046,
+            198,
+            248045,
+            74455,
+            198,
+            43478,
+            310,
+            3258,
+            488,
+            11,
+            357,
+            22891,
+            0,
+            248046,
+            198,
+            248045,
+            846,
+            198,
+            3710,
+            369,
+            821,
+            803,
+            30,
+            248046,
+            198,
+            248045,
+            74455,
+            198,
+            248068,
+            271,
+            248069,
+            271
+          ],
+          "greedy": [
+            7525,
+            803,
+            369,
+            2972,
+            32,
+            22891,
+            159034,
+            248046
+          ]
+        }
+      },
+      "oracle": {
+        "greedy": [
+          7525,
+          803,
+          369,
+          2972,
+          32,
+          22891,
+          159034,
+          248046
+        ],
+        "stderr": "q35-passes 16:327114083 16:34832708 9:36433458\ngreedy 7525 803 369 2972 32 22891 159034 248046\nq35-ns prompt-tokens 41 prompt 398511750 decode-steps 7 decode 117756625\nq35-split encode 4993458 gpu-wait 511075583\n"
+      },
+      "llama": {
+        "prompt": [
+          248045,
+          846,
+          198,
+          4888,
+          803,
+          369,
+          357,
+          22891,
+          13,
+          248046,
+          198,
+          248045,
+          74455,
+          198,
+          43478,
+          310,
+          3258,
+          488,
+          11,
+          357,
+          22891,
+          0,
+          248046,
+          198,
+          248045,
+          846,
+          198,
+          3710,
+          369,
+          821,
+          803,
+          30,
+          248046,
+          198,
+          248045,
+          74455,
+          198,
+          248068,
+          271,
+          248069,
+          271
+        ],
+        "tokens": [
+          7525,
+          803,
+          369,
+          2972,
+          32,
+          22891,
+          159034,
+          248046
+        ],
+        "text": "Your name is **Aiko**."
+      }
+    },
+    {
+      "name": "thinking",
+      "kind": "chat",
+      "think": true,
+      "maxTokens": 48,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Is 391 a prime number?"
+        }
+      ],
+      "stream": {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "id": "chatcmpl-kusanagi-11",
+        "content": "",
+        "reasoning": "Thinking Process:\n\n1.  **Analyze the Request:** The user is asking whether the number 391 is a prime number.\n\n2.  **Define Prime Number:** A prime number is a natural number greater than ",
+        "finish": "length",
+        "usage": {
+          "prompt_tokens": 19,
+          "completion_tokens": 48,
+          "total_tokens": 67
+        },
+        "timings": {
+          "prompt_n": 19,
+          "prompt_ms": 217.89,
+          "predicted_n": 47,
+          "predicted_ms": 2660.039,
+          "ttft_ms": 217.89
+        },
+        "done": true,
+        "chunks": 51,
+        "clientTtftMs": 229.9532920000056,
+        "clientTotalMs": 2890.793374999994
+      },
+      "nonStream": {
+        "status": 200,
+        "json": {
+          "id": "chatcmpl-kusanagi-12",
+          "object": "chat.completion",
+          "created": 1797414671,
+          "model": "qwen3.5-4b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "",
+                "reasoning_content": "Thinking Process:\n\n1.  **Analyze the Request:** The user is asking whether the number 391 is a prime number.\n\n2.  **Define Prime Number:** A prime number is a natural number greater than "
+              },
+              "logprobs": null,
+              "finish_reason": "length"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 19,
+            "completion_tokens": 48,
+            "total_tokens": 67
+          },
+          "timings": {
+            "prompt_n": 19,
+            "prompt_ms": 216.468,
+            "predicted_n": 47,
+            "predicted_ms": 2622.688,
+            "ttft_ms": 216.468
+          }
+        }
+      },
+      "serverLog": {
+        "stream": {
+          "line": "serve-req 11 prompt-tokens 19 completion-tokens 48 ttft-ns 217890583 decode-ns 2660039166 finish length",
+          "prompt": [
+            248045,
+            846,
+            198,
+            3742,
+            220,
+            18,
+            24,
+            16,
+            264,
+            9944,
+            1324,
+            30,
+            248046,
+            198,
+            248045,
+            74455,
+            198,
+            248068,
+            198
+          ],
+          "greedy": [
+            90700,
+            8340,
+            25,
+            271,
+            16,
+            13,
+            220,
+            2972,
+            2014,
+            53983,
+            279,
+            5952,
+            64700,
+            561,
+            1156,
+            369,
+            9859,
+            3315,
+            279,
+            1324,
+            220,
+            18,
+            24,
+            16,
+            369,
+            264,
+            9944,
+            1324,
+            13,
+            271,
+            17,
+            13,
+            220,
+            2972,
+            34167,
+            12159,
+            5447,
+            64700,
+            357,
+            9944,
+            1324,
+            369,
+            264,
+            5629,
+            1324,
+            6826,
+            1056,
+            220
+          ]
+        },
+        "nonStream": {
+          "line": "serve-req 12 prompt-tokens 19 completion-tokens 48 ttft-ns 216468458 decode-ns 2622688166 finish length",
+          "prompt": [
+            248045,
+            846,
+            198,
+            3742,
+            220,
+            18,
+            24,
+            16,
+            264,
+            9944,
+            1324,
+            30,
+            248046,
+            198,
+            248045,
+            74455,
+            198,
+            248068,
+            198
+          ],
+          "greedy": [
+            90700,
+            8340,
+            25,
+            271,
+            16,
+            13,
+            220,
+            2972,
+            2014,
+            53983,
+            279,
+            5952,
+            64700,
+            561,
+            1156,
+            369,
+            9859,
+            3315,
+            279,
+            1324,
+            220,
+            18,
+            24,
+            16,
+            369,
+            264,
+            9944,
+            1324,
+            13,
+            271,
+            17,
+            13,
+            220,
+            2972,
+            34167,
+            12159,
+            5447,
+            64700,
+            357,
+            9944,
+            1324,
+            369,
+            264,
+            5629,
+            1324,
+            6826,
+            1056,
+            220
+          ]
+        }
+      },
+      "oracle": {
+        "greedy": [
+          90700,
+          8340,
+          25,
+          271,
+          16,
+          13,
+          220,
+          2972,
+          2014,
+          53983,
+          279,
+          5952,
+          64700,
+          561,
+          1156,
+          369,
+          9859,
+          3315,
+          279,
+          1324,
+          220,
+          18,
+          24,
+          16,
+          369,
+          264,
+          9944,
+          1324,
+          13,
+          271,
+          17,
+          13,
+          220,
+          2972,
+          34167,
+          12159,
+          5447,
+          64700,
+          357,
+          9944,
+          1324,
+          369,
+          264,
+          5629,
+          1324,
+          6826,
+          1056,
+          220
+        ],
+        "stderr": "q35-passes 16:992972541 3:28689000\ngreedy 90700 8340 25 271 16 13 220 2972 2014 53983 279 5952 64700 561 1156 369 9859 3315 279 1324 220 18 24 16 369 264 9944 1324 13 271 17 13 220 2972 34167 12159 5447 64700 357 9944 1324 369 264 5629 1324 6826 1056 220\nq35-ns prompt-tokens 19 prompt 1021762625 decode-steps 47 decode 1254744291\nq35-split encode 500802250 gpu-wait 1775307916\n"
+      },
+      "llama": {
+        "prompt": [
+          248045,
+          846,
+          198,
+          3742,
+          220,
+          18,
+          24,
+          16,
+          264,
+          9944,
+          1324,
+          30,
+          248046,
+          198,
+          248045,
+          74455,
+          198,
+          248068,
+          198
+        ],
+        "tokens": [
+          90700,
+          8340,
+          25,
+          271,
+          16,
+          13,
+          220,
+          2972,
+          2014,
+          53983,
+          279,
+          5952,
+          64700,
+          561,
+          1156,
+          369,
+          9859,
+          3315,
+          279,
+          1324,
+          220,
+          18,
+          24,
+          16,
+          369,
+          264,
+          9944,
+          1324,
+          13,
+          271,
+          17,
+          13,
+          220,
+          2972,
+          34167,
+          12159,
+          5447,
+          64700,
+          357,
+          9944,
+          1324,
+          369,
+          264,
+          5629,
+          1324,
+          6826,
+          1056,
+          220
+        ],
+        "text": "Thinking Process:\n\n1.  **Analyze the Request:** The user is asking whether the number 391 is a prime number.\n\n2.  **Define Prime Number:** A prime number is a natural number greater than "
+      }
+    },
+    {
+      "name": "completion",
+      "kind": "completion",
+      "prompt": "The three primary colors of light are",
+      "think": false,
+      "maxTokens": 24,
+      "messages": [],
+      "stream": {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "id": "cmpl-kusanagi-13",
+        "content": " red, green, and blue. When these colors are combined in equal intensities, they produce white light. This phenomenon",
+        "reasoning": "",
+        "finish": "length",
+        "usage": {
+          "prompt_tokens": 7,
+          "completion_tokens": 24,
+          "total_tokens": 31
+        },
+        "timings": {
+          "prompt_n": 7,
+          "prompt_ms": 87.338,
+          "predicted_n": 23,
+          "predicted_ms": 1204.131,
+          "ttft_ms": 87.338
+        },
+        "done": true,
+        "chunks": 26,
+        "clientTtftMs": 100.75249999998778,
+        "clientTotalMs": 1303.6202090000006
+      },
+      "nonStream": {
+        "status": 200,
+        "json": {
+          "id": "cmpl-kusanagi-14",
+          "object": "text_completion",
+          "created": 1797414675,
+          "model": "qwen3.5-4b",
+          "choices": [
+            {
+              "index": 0,
+              "text": " red, green, and blue. When these colors are combined in equal intensities, they produce white light. This phenomenon",
+              "logprobs": null,
+              "finish_reason": "length"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 7,
+            "completion_tokens": 24,
+            "total_tokens": 31
+          },
+          "timings": {
+            "prompt_n": 7,
+            "prompt_ms": 91.341,
+            "predicted_n": 23,
+            "predicted_ms": 1331.558,
+            "ttft_ms": 91.341
+          }
+        }
+      },
+      "serverLog": {
+        "stream": {
+          "line": "serve-req 13 prompt-tokens 7 completion-tokens 24 ttft-ns 87338708 decode-ns 1204131208 finish length",
+          "prompt": [
+            760,
+            2250,
+            5839,
+            7736,
+            314,
+            3000,
+            513
+          ],
+          "greedy": [
+            2438,
+            11,
+            5983,
+            11,
+            321,
+            6105,
+            13,
+            3095,
+            1439,
+            7736,
+            513,
+            10539,
+            303,
+            5951,
+            23484,
+            1313,
+            11,
+            781,
+            7936,
+            4022,
+            3000,
+            13,
+            1061,
+            24057
+          ]
+        },
+        "nonStream": {
+          "line": "serve-req 14 prompt-tokens 7 completion-tokens 24 ttft-ns 91341166 decode-ns 1331558500 finish length",
+          "prompt": [
+            760,
+            2250,
+            5839,
+            7736,
+            314,
+            3000,
+            513
+          ],
+          "greedy": [
+            2438,
+            11,
+            5983,
+            11,
+            321,
+            6105,
+            13,
+            3095,
+            1439,
+            7736,
+            513,
+            10539,
+            303,
+            5951,
+            23484,
+            1313,
+            11,
+            781,
+            7936,
+            4022,
+            3000,
+            13,
+            1061,
+            24057
+          ]
+        }
+      },
+      "oracle": {
+        "greedy": [
+          2438,
+          11,
+          5983,
+          11,
+          321,
+          6105,
+          13,
+          3095,
+          1439,
+          7736,
+          513,
+          10539,
+          303,
+          5951,
+          23484,
+          1313,
+          11,
+          781,
+          7936,
+          4022,
+          3000,
+          13,
+          1061,
+          24057
+        ],
+        "stderr": "q35-passes 7:714107208\ngreedy 2438 11 5983 11 321 6105 13 3095 1439 7736 513 10539 303 5951 23484 1313 11 781 7936 4022 3000 13 1061 24057\nq35-ns prompt-tokens 7 prompt 714142958 decode-steps 23 decode 383124250\nq35-split encode 14958583 gpu-wait 1082168416\n"
+      },
+      "llama": {
+        "prompt": [
+          760,
+          2250,
+          5839,
+          7736,
+          314,
+          3000,
+          513
+        ],
+        "tokens": [
+          2438,
+          11,
+          5983,
+          11,
+          321,
+          6105,
+          13,
+          3095,
+          1439,
+          7736,
+          513,
+          10539,
+          303,
+          5951,
+          23484,
+          1313,
+          11,
+          781,
+          7936,
+          4022,
+          3000,
+          13,
+          1061,
+          24057
+        ],
+        "text": " red, green, and blue. When these colors are combined in equal intensities, they produce white light. This phenomenon"
+      }
+    }
+  ],
+  "llamaVersion": "version: 0.7.0 (build 11669, commit 620d2225c)\nbuilt with AppleClang 21.0.0.21000334 for Darwin arm64",
+  "bench": {
+    "engine": [
+      {
+        "round": 1,
+        "loadavg": [
+          65.97705078125,
+          25.6279296875,
+          18.53662109375
+        ],
+        "clientTtftMs": 309.5970410000009,
+        "clientTotalMs": 7355.653541000007,
+        "timings": {
+          "prompt_n": 34,
+          "prompt_ms": 292.767,
+          "predicted_n": 127,
+          "predicted_ms": 7038.143,
+          "ttft_ms": 292.767
+        },
+        "usage": {
+          "prompt_tokens": 34,
+          "completion_tokens": 128,
+          "total_tokens": 162
+        },
+        "finish": "length",
+        "serverLog": "serve-req 15 prompt-tokens 34 completion-tokens 128 ttft-ns 292767500 decode-ns 7038143208 finish length"
+      },
+      {
+        "round": 2,
+        "loadavg": [
+          73.244140625,
+          28.55859375,
+          19.66162109375
+        ],
+        "clientTtftMs": 323.3019159999967,
+        "clientTotalMs": 7420.722875000007,
+        "timings": {
+          "prompt_n": 34,
+          "prompt_ms": 295.716,
+          "predicted_n": 127,
+          "predicted_ms": 7095.905,
+          "ttft_ms": 295.716
+        },
+        "usage": {
+          "prompt_tokens": 34,
+          "completion_tokens": 128,
+          "total_tokens": 162
+        },
+        "finish": "length",
+        "serverLog": "serve-req 16 prompt-tokens 34 completion-tokens 128 ttft-ns 295716791 decode-ns 7095905708 finish length"
+      },
+      {
+        "round": 3,
+        "loadavg": [
+          77.86865234375,
+          30.25927734375,
+          20.31396484375
+        ],
+        "clientTtftMs": 318.90483299999323,
+        "clientTotalMs": 7785.728541999997,
+        "timings": {
+          "prompt_n": 34,
+          "prompt_ms": 311.827,
+          "predicted_n": 127,
+          "predicted_ms": 7450.462,
+          "ttft_ms": 311.827
+        },
+        "usage": {
+          "prompt_tokens": 34,
+          "completion_tokens": 128,
+          "total_tokens": 162
+        },
+        "finish": "length",
+        "serverLog": "serve-req 17 prompt-tokens 34 completion-tokens 128 ttft-ns 311827750 decode-ns 7450462041 finish length"
+      }
+    ],
+    "llama": [
+      {
+        "round": 1,
+        "loadavg": [
+          23.64453125,
+          25.20263671875,
+          21.9287109375
+        ],
+        "clientTtftMs": 630.0186249999679,
+        "clientTotalMs": 8722.261916999996,
+        "timings": {
+          "cache_n": 30,
+          "prompt_n": 4,
+          "prompt_ms": 341.891,
+          "prompt_per_token_ms": 85.47275,
+          "prompt_per_second": 11.699635263870649,
+          "predicted_n": 128,
+          "predicted_ms": 8090.129,
+          "predicted_per_token_ms": 63.7018031496063,
+          "predicted_per_second": 15.69814276138242
+        },
+        "usage": {
+          "completion_tokens": 128,
+          "prompt_tokens": 34,
+          "total_tokens": 162,
+          "prompt_tokens_details": {
+            "cached_tokens": 30
+          }
+        },
+        "finish": "length"
+      },
+      {
+        "round": 2,
+        "loadavg": [
+          24.736328125,
+          25.3916015625,
+          22.03369140625
+        ],
+        "clientTtftMs": 406.65124999999534,
+        "clientTotalMs": 8375.046458000026,
+        "timings": {
+          "cache_n": 30,
+          "prompt_n": 4,
+          "prompt_ms": 199.042,
+          "prompt_per_token_ms": 49.7605,
+          "prompt_per_second": 20.09626109062409,
+          "predicted_n": 128,
+          "predicted_ms": 7969.052,
+          "predicted_per_token_ms": 62.748440944881885,
+          "predicted_per_second": 15.936650934138715
+        },
+        "usage": {
+          "completion_tokens": 128,
+          "prompt_tokens": 34,
+          "total_tokens": 162,
+          "prompt_tokens_details": {
+            "cached_tokens": 30
+          }
+        },
+        "finish": "length"
+      },
+      {
+        "round": 3,
+        "loadavg": [
+          25.12548828125,
+          25.458984375,
+          22.0966796875
+        ],
+        "clientTtftMs": 99.12266699998872,
+        "clientTotalMs": 7884.880166999996,
+        "timings": {
+          "cache_n": 30,
+          "prompt_n": 4,
+          "prompt_ms": 93.671,
+          "prompt_per_token_ms": 23.41775,
+          "prompt_per_second": 42.702650767046364,
+          "predicted_n": 128,
+          "predicted_ms": 7783.267,
+          "predicted_per_token_ms": 61.28556692913386,
+          "predicted_per_second": 16.31705555006657
+        },
+        "usage": {
+          "completion_tokens": 128,
+          "prompt_tokens": 34,
+          "total_tokens": 162,
+          "prompt_tokens_details": {
+            "cached_tokens": 30
+          }
+        },
+        "finish": "length"
+      }
+    ]
+  },
+  "host": {
+    "cpu": "Apple M1 Max",
+    "cpus": 10,
+    "memBytes": 34359738368,
+    "node": "v26.0.0",
+    "date": "2026-12-16T09:58:27.318Z"
+  }
+}

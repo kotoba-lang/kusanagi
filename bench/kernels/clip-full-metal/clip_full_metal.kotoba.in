@@ -1,4 +1,4 @@
-(ns murakumo.clip-tower-metal (:export [main]))
+(ns kusanagi.clip-tower-metal (:export [main]))
 
 ;; I3b, second slice (JUN-927, ADR-261106): a CLIP text tower (the structure of Hugging Face's CLIPTextModel) run on the
 ;; Apple GPU from one Kotoba program on the Metal route (amu ADR 0405, profile amu-program-metal), reading its weights

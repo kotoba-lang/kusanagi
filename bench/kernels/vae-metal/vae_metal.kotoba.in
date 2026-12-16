@@ -1,4 +1,4 @@
-(ns murakumo.vae-metal (:export [main]))
+(ns kusanagi.vae-metal (:export [main]))
 
 ;; Stage M, slice 10 (JUN-927, ADR-261106): ComfyUI's UNetModel, in a mini configuration, run end to end on the Apple GPU from ONE Kotoba
 ;; program on the Metal route (amu ADR 0405, profile amu-program-metal), with its weights read from a safetensors file under ComfyUI's own

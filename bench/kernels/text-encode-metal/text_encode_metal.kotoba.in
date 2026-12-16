@@ -1,4 +1,4 @@
-(ns murakumo.clip-tower-metal (:export [main]))
+(ns kusanagi.clip-tower-metal (:export [main]))
 
 ;; I3b, third slice (JUN-927, ADR-261106): prompt text in, hidden states out. The CLIP tokenizer of
 ;; clip_tokenizer_metal.kotoba.in (vocab @VOCAB@, merges @MERGES@; the prompt is the first line of @PROMPT@) feeds the

@@ -1,4 +1,4 @@
-(ns murakumo.gemm-f16-metal (:export [main]))
+(ns kusanagi.gemm-f16-metal (:export [main]))
 
 ;; Stage M, slice 7 (JUN-927, ADR-261106): the f16 matrix-unit GEMM of slice 1 on data that are NOT
 ;; small integers, so f16 rounding and float32 accumulation order are exercised. A[@M@,@K@] and

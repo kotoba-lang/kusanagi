@@ -288,5 +288,5 @@ export function renderMarkdown(data: OntologyData): string {
 }
 
 export function renderJson(data: OntologyData): string {
-  return `${JSON.stringify({ schema: "murakumo.engine-comparison.v1", scores: scoreAll(data), ...data }, null, 2)}\n`;
+  return `${JSON.stringify({ schema: "kusanagi.engine-comparison.v1", scores: scoreAll(data), ...data }, null, 2)}\n`;
 }

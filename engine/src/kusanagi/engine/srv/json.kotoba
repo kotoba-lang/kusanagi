@@ -1,6 +1,6 @@
-(ns murakumo.engine.srv.json
-  (:require [murakumo.engine.base :as b]
-            [murakumo.engine.srv.buf :as u]))
+(ns kusanagi.engine.srv.json
+  (:require [kusanagi.engine.base :as b]
+            [kusanagi.engine.srv.buf :as u]))
 
 ;; A JSON reader over request bytes in memory (RFC 8259, nesting up to 32, at most (max-nodes) values), into one
 ;; reused node vector J: J 0 node count, J 1 the value node a parse step produced, then 6 words per node:

@@ -1,4 +1,4 @@
-(ns murakumo.clip-tokenizer-metal (:export [main]))
+(ns kusanagi.clip-tokenizer-metal (:export [main]))
 
 ;; I3b, first slice (JUN-927, ADR-261106): the CLIP byte-pair tokenizer in Kotoba, on the Metal route (amu ADR 0405,
 ;; profile amu-program-metal: libSystem through dyld, so open / pread are ordinary C calls). It reads

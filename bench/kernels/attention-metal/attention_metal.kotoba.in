@@ -1,4 +1,4 @@
-(ns murakumo.attention-metal (:export [main]))
+(ns kusanagi.attention-metal (:export [main]))
 
 ;; Stage M, slice 3 (JUN-927, ADR-261106): non-causal multi-head scaled dot-product
 ;; attention, fused, on the Apple GPU's matrix units, reached from Amu selfhost through

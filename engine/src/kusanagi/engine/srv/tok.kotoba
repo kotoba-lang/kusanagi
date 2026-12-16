@@ -1,14 +1,14 @@
-(ns murakumo.engine.srv.tok
-  (:require [murakumo.engine.base :as b]
-            [murakumo.engine.ucd :as ucd]
-            [murakumo.engine.srv.buf :as u]))
+(ns kusanagi.engine.srv.tok
+  (:require [kusanagi.engine.base :as b]
+            [kusanagi.engine.ucd :as ucd]
+            [kusanagi.engine.srv.buf :as u]))
 
 ;; The model's own tokenizer, read from the GGUF (tokenizer.ggml.tokens, .merges, .token_type): byte-level BPE as
 ;; Qwen3.5 ships it (tokenizer.json: Split on the regex below, ByteLevel without prefix space, BPE without
 ;; ignore_merges, NFC normalizer). Special tokens (types 3 control and 4 user-defined) are matched in the text first,
 ;; as llama.cpp tokenizes a rendered chat template. The pre-tokenizer regex
 ;;   (?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?[\p{L}\p{M}]+|\p{N}| ?[^\s\p{L}\p{M}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+
-;; is written out as a scanner over codepoints (classes from murakumo.engine.ucd).
+;; is written out as a scanner over codepoints (classes from kusanagi.engine.ucd).
 ;; Not done: NFC normalization (text that is not already NFC tokenizes differently from the reference).
 ;;
 ;; T (one vector of words; vectors are handles):

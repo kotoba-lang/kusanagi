@@ -1,4 +1,4 @@
-(ns murakumo.engine.kernels.head)
+(ns kusanagi.engine.kernels.head)
 
 ;; argmax of the logits (first index on ties): c n, f logits off, g out word (uint), also logged at word h + e
 ;; (e the position); one 1024-thread threadgroup per token (threadgroup y is token y: logits at f + y b, out word

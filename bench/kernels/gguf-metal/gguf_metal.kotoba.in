@@ -1,4 +1,4 @@
-(ns murakumo.gguf-metal (:export [main]))
+(ns kusanagi.gguf-metal (:export [main]))
 
 ;; E1, first slice (S1; AWAI-2851): read a GGUF file from a Kotoba program on the Metal route
 ;; (amu ADR 0405, profile amu-program-metal, which gives the program libSystem through dyld, so open / pread /
