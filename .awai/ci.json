@@ -1,0 +1,19 @@
+{
+  "schema": "awai-repo-ci.v1",
+  "image": "awai-ci-node24:20261216",
+  "jobs": [
+    {
+      "id": "policy",
+      "steps": [
+        {
+          "id": "repo-policy",
+          "run": "node scripts/ci/policy.mts"
+        },
+        {
+          "id": "policy-unit",
+          "run": "node --test scripts/ci/policy.test.mts"
+        }
+      ]
+    }
+  ]
+}

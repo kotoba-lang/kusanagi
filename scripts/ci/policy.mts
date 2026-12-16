@@ -1,0 +1,64 @@
+/**
+ * Repository policy gate for kotoba-lang/kusanagi (run by Awai CI, `.awai/ci.json`).
+ *
+ * - zero .sh / .mjs, except the frozen legacy list below, which may only shrink
+ *   (decision d-legacy-sh in osdk/positioning-gap: the bench/kernels gate drivers
+ *   that moved from kotoba-lang/murakumo with history and retire at E7);
+ * - no port 8788 and no *.gftd.* host in tracked text.
+ *
+ *   node scripts/ci/policy.mts            # check the working tree
+ */
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
+
+/** Frozen. Remove entries as files are ported or retired; never add one. */
+export const LEGACY_SCRIPTS: readonly string[] = [];
+
+const SKIP_DIRS = new Set([".git", "node_modules", ".agent-output"]);
+const TEXT_MAX = 2 * 1024 * 1024;
+
+export function walk(root: string, dir = root, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    if (SKIP_DIRS.has(name)) continue;
+    const p = join(dir, name);
+    const st = statSync(p);
+    if (st.isDirectory()) walk(root, p, out);
+    else out.push(relative(root, p));
+  }
+  return out.sort();
+}
+
+export interface PolicyResult {
+  ok: boolean;
+  errors: string[];
+}
+
+export function checkPolicy(files: string[], read: (f: string) => string | null, legacy: readonly string[] = LEGACY_SCRIPTS): PolicyResult {
+  const errors: string[] = [];
+  const allowed = new Set(legacy);
+  for (const f of files) {
+    if (/\.(sh|mjs)$/.test(f) && !allowed.has(f)) errors.push(`${f}: zero .sh/.mjs policy (not in the frozen legacy list)`);
+    if (f === "scripts/ci/policy.mts" || f === "scripts/ci/policy.test.mts") continue;
+    const text = read(f);
+    if (text === null) continue;
+    if (/\b8788\b/.test(text)) errors.push(`${f}: names port 8788`);
+    if (/[a-z0-9-]+\.gftd\.[a-z]/i.test(text)) errors.push(`${f}: names a *.gftd.* host`);
+  }
+  return { ok: errors.length === 0, errors };
+}
+
+if (import.meta.main) {
+  const root = resolve(import.meta.dirname, "..", "..");
+  const files = walk(root);
+  const res = checkPolicy(files, (f) => {
+    const p = join(root, f);
+    if (statSync(p).size > TEXT_MAX) return null;
+    const buf = readFileSync(p);
+    return buf.includes(0) ? null : buf.toString("utf8");
+  });
+  if (!res.ok) {
+    for (const e of res.errors) console.error(e);
+    process.exit(1);
+  }
+  console.log(`policy ok: ${files.length} files, ${LEGACY_SCRIPTS.length} frozen legacy scripts`);
+}
