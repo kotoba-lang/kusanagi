@@ -1,0 +1,130 @@
+(ns kusanagi.cli.store
+  (:require [kusanagi.engine.base :as b]
+            [kusanagi.cli.sys :as s]))
+
+;; The model store and the library the CLI pulls from (docs/engine-cli.md).
+;;
+;; Store, under $KUSANAGI_MODELS (default $KUSANAGI_HOME/models, $KUSANAGI_HOME default ~/.kusanagi):
+;;   blobs/sha256-<hex>            the model file, named by its SHA-256
+;;   manifests/<name>/<tag>        line 1 the blob's SHA-256 (so kusanagi-serve --digest reads the manifest), then
+;;                                 "key value" lines: model, url, size, pulled
+;; Run state, under $KUSANAGI_HOME/run/<port>: the kusanagi-serve the CLI started on that port (pid, model, digest).
+;;
+;; Library: one entry per line, "name:tag https-url sha256 size". The built-in entries below are the whole library
+;; today; $KUSANAGI_LIBRARY may name a file with more entries in the same format (a built-in name cannot be
+;; redefined there). Step s-model-store replaces `library-text` with the digest-pinned library manifest; nothing
+;; else here depends on where the entries come from.
+
+(defn builtin-library [] :string
+  (s/cat3
+    "qwen3.5:4b https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf 00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4 2740937888\n"
+    "qwen3.5:latest https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf 00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4 2740937888\n"
+    ""))
+
+(defn library-text [f [:fn [[:i64 :i64 :i64] :i64]]] :string
+  (let [extra (s/getenv f "KUSANAGI_LIBRARY")]
+    (if (= (string-length extra) 0) (builtin-library)
+      (string-concat (builtin-library) (s/slurp f extra)))))
+
+;; ---- names ----
+(defn- name-byte? [c :i64] :bool
+  (or (and (>= c 97) (<= c 122)) (and (>= c 48) (<= c 57)) (= c 46) (= c 45) (= c 95)))
+(defn- name-part? [p :string] :bool
+  (let [v (vector-i64-from-bytes (string-to-utf8 p)) n (vector-count v)]
+    (and (> n 0) (< n 80) (not (s/eq? p ".")) (not (s/eq? p ".."))
+         (loop [i 0] (if (= i n) true (if (name-byte? (vector-at v i)) (recur (+ i 1)) false))))))
+
+;; "qwen3.5" -> "qwen3.5:latest"; "" when the name is not lowercase [a-z0-9._-] with an optional :tag
+(defn normalize [n :string] :string
+  (let [i (s/index n ":")
+        nm (if (< i 0) n (s/sub n 0 i))
+        tg (if (< i 0) "latest" (s/sub n (+ i 1) (string-length n)))]
+    (if (and (name-part? nm) (name-part? tg)) (s/cat3 nm ":" tg) "")))
+(defn model-of [full :string] :string (s/sub full 0 (s/index full ":")))
+(defn tag-of [full :string] :string (s/sub full (+ (s/index full ":") 1) (string-length full)))
+
+;; ---- library ----
+(defn- word [l :string k :i64] :string
+  (loop [i 0 a 0]
+    (let [e (s/index-from l " " a) e2 (if (< e 0) (string-length l) e)]
+      (cond (= i k) (if (> a (string-length l)) "" (s/sub l a e2))
+            (< e 0) ""
+            :else (recur (+ i 1) (+ e 1))))))
+
+(defn- hex64? [h :string] :bool
+  (let [v (vector-i64-from-bytes (string-to-utf8 h))]
+    (and (= (vector-count v) 64)
+         (loop [i 0] (if (= i 64) true (let [c (vector-at v i)] (if (or (and (>= c 48) (<= c 57)) (and (>= c 97) (<= c 102))) (recur (+ i 1)) false)))))))
+
+;; the library line for the normalized name (first match wins, so built-ins cannot be redefined), or ""; a line
+;; whose URL is not https or whose digest is not 64 lowercase hex characters is never returned
+(defn lookup [f [:fn [[:i64 :i64 :i64] :i64]] full :string] :string
+  (let [t (library-text f) n (s/line-count t)]
+    (loop [k 0]
+      (if (= k n) ""
+        (let [l (s/line-at t k)]
+          (if (and (s/eq? (word l 0) full) (s/starts? (word l 1) "https://") (hex64? (word l 2)) (>= (s/parse-nat (word l 3)) 0))
+            l (recur (+ k 1))))))))
+(defn entry-url [l :string] :string (word l 1))
+(defn entry-digest [l :string] :string (word l 2))
+(defn entry-size [l :string] :i64 (s/parse-nat (word l 3)))
+
+;; ---- paths ----
+(defn home [f [:fn [[:i64 :i64 :i64] :i64]]] :string
+  (let [h (s/getenv f "KUSANAGI_HOME")] (if (> (string-length h) 0) h (string-concat (s/getenv f "HOME") "/.kusanagi"))))
+(defn models [f [:fn [[:i64 :i64 :i64] :i64]]] :string
+  (let [m (s/getenv f "KUSANAGI_MODELS")] (if (> (string-length m) 0) m (string-concat (home f) "/models"))))
+(defn blob-path [f [:fn [[:i64 :i64 :i64] :i64]] hex :string] :string (s/cat3 (models f) "/blobs/sha256-" hex))
+(defn manifest-dir [f [:fn [[:i64 :i64 :i64] :i64]] full :string] :string (s/cat3 (models f) "/manifests/" (model-of full)))
+(defn manifest-path [f [:fn [[:i64 :i64 :i64] :i64]] full :string] :string (s/cat3 (manifest-dir f full) "/" (tag-of full)))
+(defn run-dir [f [:fn [[:i64 :i64 :i64] :i64]]] :string (string-concat (home f) "/run"))
+(defn log-path [f [:fn [[:i64 :i64 :i64] :i64]] port :i64] :string (s/cat4 (home f) "/logs/serve-" (string-from-i64 port) ".log"))
+
+;; ---- manifests ----
+;; the manifest text of the model, "" when it is not pulled
+(defn manifest [f [:fn [[:i64 :i64 :i64] :i64]] full :string] :string
+  (let [m (s/slurp f (manifest-path f full))] (if (hex64? (s/line-at m 0)) m "")))
+(defn manifest-digest [m :string] :string (s/line-at m 0))
+
+(defn write-manifest [f [:fn [[:i64 :i64 :i64] :i64]] full :string hex :string url :string size :i64] :i64
+  (let [d (s/mkdirs f (manifest-dir f full))]
+    (s/spit f (manifest-path f full)
+            (s/cat4 (string-concat hex "\n")
+                    (s/cat3 "model " full "\n")
+                    (s/cat3 "url " url "\n")
+                    (s/cat4 "size " (string-from-i64 size) "\npulled " (s/cat3 (string-from-i64 (s/now f)) "\n" ""))))))
+
+;; every pulled model, one normalized name per line, sorted
+(defn all-models [f [:fn [[:i64 :i64 :i64] :i64]]] :string
+  (let [root (string-concat (models f) "/manifests") names (s/list-dir f root) n (s/line-count names)]
+    (loop [k 0 acc ""]
+      (if (= k n) acc
+        (let [nm (s/line-at names k) tags (s/list-dir f (s/cat3 root "/" nm)) tn (s/line-count tags)
+              add (loop [j 0 x ""]
+                    (if (= j tn) x
+                      (let [full (s/cat3 nm ":" (s/line-at tags j))]
+                        (recur (+ j 1) (if (and (> (string-length (normalize full)) 0) (> (string-length (manifest f full)) 0)) (s/cat3 x full "\n") x)))))]
+          (recur (+ k 1) (string-concat acc add)))))))
+
+;; 1 when a pulled model other than full uses the blob hex
+(defn blob-shared? [f [:fn [[:i64 :i64 :i64] :i64]] full :string hex :string] :bool
+  (let [all (all-models f) n (s/line-count all)]
+    (loop [k 0]
+      (if (= k n) false
+        (let [o (s/line-at all k)]
+          (if (and (not (s/eq? o full)) (s/eq? (manifest-digest (manifest f o)) hex)) true (recur (+ k 1))))))))
+
+;; ---- run state ----
+(defn state-path [f [:fn [[:i64 :i64 :i64] :i64]] port :i64] :string (s/cat3 (run-dir f) "/" (string-from-i64 port)))
+(defn write-state [f [:fn [[:i64 :i64 :i64] :i64]] port :i64 pid :i64 full :string hex :string] :i64
+  (let [d (s/mkdirs f (run-dir f))]
+    (s/spit f (state-path f port)
+            (s/cat4 (s/cat3 "pid " (string-from-i64 pid) "\n") (s/cat3 "model " full "\n") (s/cat3 "digest " hex "\n")
+                    (s/cat3 "started " (string-from-i64 (s/now f)) "\n")))))
+;; the state of the server the CLI started on port, "" when there is none or its process is gone (or is not a
+;; kusanagi-serve: a reused pid is never signalled)
+(defn live-state [f [:fn [[:i64 :i64 :i64] :i64]] port :i64] :string
+  (let [st (s/slurp f (state-path f port)) p (s/parse-nat (s/field st "pid"))]
+    (if (and (> p 0) (s/alive? f p) (s/ends? (s/pid-path f p) "/kusanagi-serve")) st "")))
+;; every port with a state file, one per line
+(defn state-ports [f [:fn [[:i64 :i64 :i64] :i64]]] :string (s/list-dir f (run-dir f)))

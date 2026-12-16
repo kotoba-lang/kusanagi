@@ -1,0 +1,193 @@
+(ns kusanagi.cli.net
+  (:require [kusanagi.engine.base :as b]
+            [kusanagi.cli.sys :as s]))
+
+;; The CLI's network layer (docs/engine-cli.md).
+;; - A loopback HTTP/1.1 client for kusanagi-serve: it connects to 127.0.0.1 only; there is no host argument.
+;; - The HTTPS download for pull: CFNetwork's HTTP stream (an OS framework reached through dlsym, like Metal; amu
+;;   ADR 0405), redirects followed, refused unless the URL and the final URL after redirects are https.
+;; - JSON string escaping and decoding for the few fields the CLI reads from the server's replies.
+
+;; ---- JSON ----
+(defn- hex4 [c :i64] :string
+  (let [h "0123456789abcdef"]
+    (s/cat4 "\\u00" (s/sub h (quot c 16) (+ (quot c 16) 1)) (s/sub h (rem c 16) (+ (rem c 16) 1)) "")))
+
+;; store c at k, the next index
+(defn- put [o :vector-i64 k :i64 c :i64] :i64 (let [z (vector-assoc! o k c)] (+ k 1)))
+
+;; s as a JSON string literal (with its quotes); bytes from 0x80 pass through (the input is UTF-8)
+(defn json-str [s :string] :string
+  (let [v (vector-i64-from-bytes (string-to-utf8 s)) n (vector-count v)
+        o (vector-alloc (+ (* n 6) 2))
+        e (loop [i 0 k (put o 0 34)]
+            (if (= i n) (put o k 34)
+              (let [c (vector-at v i)]
+                (cond
+                  (= c 34) (recur (+ i 1) (put o (put o k 92) 34))
+                  (= c 92) (recur (+ i 1) (put o (put o k 92) 92))
+                  (= c 10) (recur (+ i 1) (put o (put o k 92) 110))
+                  (= c 13) (recur (+ i 1) (put o (put o k 92) 114))
+                  (= c 9) (recur (+ i 1) (put o (put o k 92) 116))
+                  (< c 32) (let [hx (vector-i64-from-bytes (string-to-utf8 (hex4 c)))]
+                             (recur (+ i 1) (loop [j 0 kk k] (if (= j 6) kk (recur (+ j 1) (put o kk (vector-at hx j)))))))
+                  :else (recur (+ i 1) (put o k c))))))]
+    (s/bytes->string (s/prefix o e))))
+
+(defn- hexval [c :i64] :i64
+  (cond (and (>= c 48) (<= c 57)) (- c 48) (and (>= c 97) (<= c 102)) (- c 87) (and (>= c 65) (<= c 70)) (- c 55) :else 0))
+(defn- hex-at [v :vector-i64 i :i64] :i64
+  (+ (* 4096 (hexval (vector-at v i))) (+ (* 256 (hexval (vector-at v (+ i 1)))) (+ (* 16 (hexval (vector-at v (+ i 2)))) (hexval (vector-at v (+ i 3)))))))
+(defn- utf8! [o :vector-i64 k :i64 cp :i64] :i64
+  (cond
+    (< cp 128) (let [z (vector-assoc! o k cp)] (+ k 1))
+    (< cp 2048) (let [z0 (vector-assoc! o k (+ 192 (i64-shift-right cp 6))) z1 (vector-assoc! o (+ k 1) (+ 128 (bit-and cp 63)))] (+ k 2))
+    (< cp 65536) (let [z0 (vector-assoc! o k (+ 224 (i64-shift-right cp 12))) z1 (vector-assoc! o (+ k 1) (+ 128 (bit-and (i64-shift-right cp 6) 63)))
+                       z2 (vector-assoc! o (+ k 2) (+ 128 (bit-and cp 63)))] (+ k 3))
+    :else (let [z0 (vector-assoc! o k (+ 240 (i64-shift-right cp 18))) z1 (vector-assoc! o (+ k 1) (+ 128 (bit-and (i64-shift-right cp 12) 63)))
+                z2 (vector-assoc! o (+ k 2) (+ 128 (bit-and (i64-shift-right cp 6) 63))) z3 (vector-assoc! o (+ k 3) (+ 128 (bit-and cp 63)))] (+ k 4))))
+
+;; the decoded JSON string whose first character (after the opening quote) is at index a of s
+(defn json-unquote-at [s :string a :i64] :string
+  (let [v (vector-i64-from-bytes (string-to-utf8 s)) n (vector-count v)
+        o (vector-alloc (+ n 4))
+        e (loop [i a k 0]
+            (if (>= i n) k
+              (let [c (vector-at v i)]
+                (cond
+                  (= c 34) k
+                  (and (= c 92) (< (+ i 1) n))
+                  (let [d (vector-at v (+ i 1))]
+                    (cond
+                      (= d 110) (recur (+ i 2) (utf8! o k 10))
+                      (= d 116) (recur (+ i 2) (utf8! o k 9))
+                      (= d 114) (recur (+ i 2) (utf8! o k 13))
+                      (= d 98) (recur (+ i 2) (utf8! o k 8))
+                      (= d 102) (recur (+ i 2) (utf8! o k 12))
+                      (and (= d 117) (< (+ i 5) n))
+                      (let [hi (hex-at v (+ i 2))]
+                        (if (and (>= hi 55296) (<= hi 56319) (< (+ i 11) n) (= (vector-at v (+ i 6)) 92) (= (vector-at v (+ i 7)) 117))
+                          (let [lo (hex-at v (+ i 8))]
+                            (recur (+ i 12) (utf8! o k (+ 65536 (+ (* (- hi 55296) 1024) (- lo 56320))))))
+                          (recur (+ i 6) (utf8! o k hi))))
+                      :else (recur (+ i 2) (utf8! o k d))))
+                  :else (let [z (vector-assoc! o k c)] (recur (+ i 1) (+ k 1)))))))]
+    (s/bytes->string (s/prefix o e))))
+
+;; the decoded string value of "key":"..." in s, or "" (absent is the same as empty for the CLI)
+(defn json-field [s :string key :string] :string
+  (let [p (s/cat3 "\"" key "\":\"") i (s/index s p)]
+    (if (< i 0) "" (json-unquote-at s (+ i (string-length p))))))
+;; the number after "key": in s, or -1
+(defn json-num [s :string key :string] :i64
+  (let [p (s/cat3 "\"" key "\":") i (s/index s p)]
+    (if (< i 0) -1 (s/parse-nat (s/sub s (+ i (string-length p)) (string-length s))))))
+
+;; ---- loopback HTTP client ----
+;; a socket connected to 127.0.0.1:port, or -1
+(defn connect [f [:fn [[:i64 :i64 :i64] :i64]] port :i64] :i64
+  (let [fd (s/i32 (b/cc f (b/sym f "socket") 2 1 0 0 0))]
+    (if (< fd 0) -1
+      (let [sa (s/malloc f 16) z0 (b/poke f sa 0) z1 (b/poke f (+ sa 8) 0)
+            a0 (b/poke8 f sa 16) a1 (b/poke8 f (+ sa 1) 2)
+            a2 (b/poke8 f (+ sa 2) (bit-and (i64-shift-right port 8) 255)) a3 (b/poke8 f (+ sa 3) (bit-and port 255))
+            a4 (b/poke8 f (+ sa 4) 127) a5 (b/poke8 f (+ sa 5) 0) a6 (b/poke8 f (+ sa 6) 0) a7 (b/poke8 f (+ sa 7) 1)
+            r (s/i32 (b/cc f (b/sym f "connect") fd sa 16 0 0))]
+        (if (= r 0) fd (let [c (s/call f "close" fd 0 0)] -1))))))
+
+(defn- send-all [f [:fn [[:i64 :i64 :i64] :i64]] fd :i64 s :string] :i64
+  (let [p (s/cs f s) n (string-length s)]
+    (loop [k 0]
+      (if (>= k n) 0
+        (let [w (s/i32 (b/cc f (b/sym f "write") fd (+ p k) (- n k) 0 0))]
+          (if (<= w 0) -1 (recur (+ k w))))))))
+
+(defn- request-text [method :string path :string body :string] :string
+  (s/cat4 (s/cat4 method " " path " HTTP/1.1\r\nHost: 127.0.0.1\r\nUser-Agent: kusanagi\r\nConnection: close\r\n")
+          (if (> (string-length body) 0) "Content-Type: application/json\r\n" "")
+          (s/cat3 "Content-Length: " (string-from-i64 (string-length body)) "\r\n\r\n")
+          body))
+
+;; send a request; the connected socket, or -1 when nothing listens on the port
+(defn open-request [f [:fn [[:i64 :i64 :i64] :i64]] port :i64 method :string path :string body :string] :i64
+  (let [fd (connect f port)]
+    (if (< fd 0) -1
+      (if (= (send-all f fd (request-text method path body)) 0) fd (let [c (s/call f "close" fd 0 0)] -1)))))
+
+;; the whole reply (the server closes the connection after it), "" when nothing listens on the port
+(defn request [f [:fn [[:i64 :i64 :i64] :i64]] port :i64 method :string path :string body :string] :string
+  (let [fd (open-request f port method path body)]
+    (if (< fd 0) ""
+      (let [cap 65536 buf (s/malloc f cap)
+            all (loop [acc ""]
+                  (let [r (s/i32 (b/cc f (b/sym f "read") fd buf cap 0 0))]
+                    (if (<= r 0) acc (recur (string-concat acc (s/mem->string f buf r))))))
+            c (s/call f "close" fd 0 0)]
+        all))))
+
+(defn status [resp :string] :i64 (if (s/starts? resp "HTTP/1.") (s/parse-nat (s/sub resp 9 (string-length resp))) -1))
+(defn body [resp :string] :string
+  (let [i (s/index resp "\r\n\r\n")] (if (< i 0) "" (s/sub resp (+ i 4) (string-length resp)))))
+
+;; 1 when a kusanagi-serve answers /health on the port
+(defn healthy? [f [:fn [[:i64 :i64 :i64] :i64]] port :i64] :bool
+  (let [r (request f port "GET" "/health" "")] (and (= (status r) 200) (>= (s/index r "\"ok\"") 0))))
+
+;; ---- HTTPS download (pull) ----
+(defn- cf-str [f [:fn [[:i64 :i64 :i64] :i64]] txt :string] :i64
+  (b/cc f (b/sym f "CFStringCreateWithCString") 0 (s/cs f txt) 134217984 0 0))
+(defn- cf-const [f [:fn [[:i64 :i64 :i64] :i64]] name :string] :i64 (b/peek f (b/sym f name)))
+(defn- cf-url-text [f [:fn [[:i64 :i64 :i64] :i64]] url :i64] :string
+  (if (= url 0) ""
+    (let [str (b/cc f (b/sym f "CFURLGetString") url 0 0 0 0) buf (s/malloc f 8200)
+          ok (bit-and (b/cc f (b/sym f "CFStringGetCString") str buf 8192 134217984 0) 255)]
+      (if (= ok 0) "" (s/cstr-at f buf)))))
+
+(defn- frameworks! [f [:fn [[:i64 :i64 :i64] :i64]]] :i64
+  (let [dl (b/sym f "dlopen")
+        a (b/open-framework f dl "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+        c (b/open-framework f dl "/System/Library/Frameworks/CFNetwork.framework/CFNetwork")]
+    0))
+
+;; download the https URL into path (created or truncated), printing progress against the expected size to stderr.
+;; Returns "" on success or the reason it failed. The URL, and the final URL after redirects, must be https.
+(defn download [f [:fn [[:i64 :i64 :i64] :i64]] url :string path :string expect :i64 label :string] :string
+  (if (not (s/starts? url "https://")) "refused: pull downloads from https:// URLs only"
+    (let [fw (frameworks! f)
+          u (b/cc f (b/sym f "CFURLCreateWithBytes") 0 (s/cs f url) (string-length url) 134217984 0)
+          req (b/cc f (b/sym f "CFHTTPMessageCreateRequest") 0 (cf-str f "GET") u (cf-const f "kCFHTTPVersion1_1") 0)
+          h0 (b/cc f (b/sym f "CFHTTPMessageSetHeaderFieldValue") req (cf-str f "User-Agent") (cf-str f "kusanagi") 0 0)
+          rs (b/cc f (b/sym f "CFReadStreamCreateForHTTPRequest") 0 req 0 0 0)
+          p0 (b/cc f (b/sym f "CFReadStreamSetProperty") rs (cf-const f "kCFStreamPropertyHTTPShouldAutoredirect") (cf-const f "kCFBooleanTrue") 0 0)
+          op (bit-and (b/cc f (b/sym f "CFReadStreamOpen") rs 0 0 0 0) 255)]
+      (if (= op 0) "cannot open the HTTPS stream"
+        (let [fd (s/i32 (s/call f "creat" (s/cs f path) 420 0))]
+          (if (< fd 0) (s/cat3 "cannot write " path "")
+            (let [cap 1048576 buf (s/malloc f cap)
+                  t0 (s/now f)
+                  got (loop [t 0 shown -1 code 0]
+                        (let [n (b/cc f (b/sym f "CFReadStreamRead") rs buf cap 0 0)]
+                          (cond
+                            (< n 0) -1
+                            (= n 0) t
+                            :else
+                            (let [c1 (if (> code 0) code
+                                       (let [hd (b/cc f (b/sym f "CFReadStreamCopyProperty") rs (cf-const f "kCFStreamPropertyHTTPResponseHeader") 0 0 0)]
+                                         (if (= hd 0) 0 (b/cc f (b/sym f "CFHTTPMessageGetResponseStatusCode") hd 0 0 0 0))))]
+                              (if (not (= c1 200)) (- 0 (+ 1000 c1))
+                                (let [w (b/cc f (b/sym f "write") fd buf n 0 0)
+                                      t2 (+ t n)
+                                      pct (if (> expect 0) (quot (* t2 100) expect) 0)
+                                      sh (if (and (> pct shown) (s/tty? f 2))
+                                           (s/err f (s/cat4 "\rpulling " label (s/cat4 "... " (string-from-i64 pct) "% " (s/human-bytes t2)) "    ")) 0)]
+                                  (if (= w n) (recur t2 (if (s/tty? f 2) pct shown) c1) -2)))))))
+                  fin (cf-url-text f (b/cc f (b/sym f "CFReadStreamCopyProperty") rs (cf-const f "kCFStreamPropertyHTTPFinalURL") 0 0 0))
+                  cl (s/call f "close" fd 0 0)
+                  nl (if (s/tty? f 2) (s/err f "\n") 0)]
+              (cond
+                (= got -1) "the HTTPS download failed"
+                (= got -2) (s/cat3 "cannot write " path "")
+                (< got -1000) (s/cat3 "the server answered HTTP " (string-from-i64 (- (- 0 got) 1000)) "")
+                (and (> (string-length fin) 0) (not (s/starts? fin "https://"))) "refused: a redirect left https"
+                (and (> expect 0) (not (= got expect))) (s/cat4 "size mismatch: got " (string-from-i64 got) " bytes, expected " (string-from-i64 expect))
+                :else ""))))))))

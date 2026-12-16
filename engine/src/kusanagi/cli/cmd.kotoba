@@ -1,0 +1,393 @@
+(ns kusanagi.cli.cmd
+  (:require [kusanagi.engine.base :as b]
+            [kusanagi.cli.sys :as s]
+            [kusanagi.cli.net :as n]
+            [kusanagi.cli.store :as st]))
+
+;; The kusanagi commands (docs/engine-cli.md): serve, run, pull, list (ls), ps, rm, show, stop, with Ollama's
+;; command names, arguments, table columns and messages where the engine can give the same thing.
+
+(defn version [] :string "0.1.0")
+
+;; ---- port ----
+;; KUSANAGI_PORT (default 18434, kusanagi-serve's default); the fleet's ports are refused
+(defn port [f [:fn [[:i64 :i64 :i64] :i64]]] :i64
+  (let [e (s/getenv f "KUSANAGI_PORT")
+        p (if (= (string-length e) 0) 18434 (s/parse-nat e))]
+    (cond
+      (or (< p 1024) (> p 65535)) (let [x (s/die f "KUSANAGI_PORT must be a port in 1024 .. 65535")] 0)
+      (or (= p 8788) (= p 18230) (= p 18236) (= p 18237) (= p 18497)) (let [x (s/die f "KUSANAGI_PORT is a port of the fleet; choose another")] 0)
+      :else p)))
+
+(defn- serve-bin [f [:fn [[:i64 :i64 :i64] :i64]]] :string
+  (let [e (s/getenv f "KUSANAGI_SERVE") p (if (> (string-length e) 0) e (string-concat (s/exe-dir f) "/kusanagi-serve"))]
+    (cond (not (s/ends? p "/kusanagi-serve")) (let [x (s/die f "KUSANAGI_SERVE must name a file called kusanagi-serve")] "")
+          (not (s/exists? f p)) (let [x (s/die f (s/cat3 "kusanagi-serve not found at " p " (build it next to kusanagi, or set KUSANAGI_SERVE)"))] "")
+          :else p)))
+
+(defn- need-name [f [:fn [[:i64 :i64 :i64] :i64]] raw :string] :string
+  (let [full (st/normalize raw)]
+    (if (= (string-length full) 0) (let [x (s/die f (s/cat3 "invalid model name \"" raw "\""))] "") full)))
+
+;; ---- pull ----
+;; pull full from the library; "" on success, else the error
+(defn pull! [f [:fn [[:i64 :i64 :i64] :i64]] full :string] :string
+  (let [w0 (s/err f "pulling manifest\n")
+        e (st/lookup f full)]
+    (if (= (string-length e) 0) (s/cat3 "pull model manifest: \"" full "\" is not in the kusanagi library")
+      (let [hex (st/entry-digest e) url (st/entry-url e) size (st/entry-size e)
+            blob (st/blob-path f hex)
+            d (s/mkdirs f (string-concat (st/models f) "/blobs"))
+            have (s/stat f blob)
+            part (string-concat blob "-partial")
+            label (s/sub hex 0 12)
+            w1 (s/err f (s/cat4 "pulling " label ": " (string-concat (s/human-bytes size) "\n")))
+            dl (if (= (vector-at have 0) size) "" (n/download f url part size label))]
+        (if (> (string-length dl) 0) (let [r (s/rm-file f part)] dl)
+          (let [w2 (s/err f "verifying sha256 digest\n")
+                src (if (= (vector-at have 0) size) blob part)
+                fd (s/i32 (s/call f "open" (s/cs f src) 0 0))
+                got (if (< fd 0) "" (b/sha-file f (vector-i64 0 0 0 (s/b-malloc f)) fd))
+                c (if (< fd 0) 0 (s/call f "close" fd 0 0))]
+            (if (not (s/eq? got hex))
+              (let [r (s/rm-file f src)] (s/cat4 "digest mismatch, file must be downloaded again: expected sha256:" hex ", got sha256:" got))
+              (let [mv (if (s/eq? src part) (s/mv f part blob) 0)
+                    w3 (s/err f "writing manifest\n")
+                    m (st/write-manifest f full hex url size)]
+                (if (= m 0) (let [w4 (s/err f "success\n")] "") "cannot write the manifest")))))))))
+
+(defn pull [f [:fn [[:i64 :i64 :i64] :i64]] raw :string] :i64
+  (let [r (pull! f (need-name f raw))] (if (> (string-length r) 0) (s/die f r) 0)))
+
+;; ---- list ----
+(defn list-models [f [:fn [[:i64 :i64 :i64] :i64]]] :i64
+  (let [all (st/all-models f) k (s/line-count all)
+        w (s/out f (s/cat4 (s/pad-right "NAME" 24) (s/pad-right "ID" 16) (s/pad-right "SIZE" 10) "MODIFIED\n"))]
+    (loop [i 0]
+      (if (= i k) 0
+        (let [full (s/line-at all i) m (st/manifest f full)
+              t (s/parse-nat (s/field m "pulled"))
+              line (s/cat4 (s/pad-right full 24) (s/pad-right (s/sub (st/manifest-digest m) 0 12) 16)
+                           (s/pad-right (s/human-bytes (s/parse-nat (s/field m "size"))) 10)
+                           (string-concat (s/human-ago (- (s/now f) t)) "\n"))
+              x (s/out f line)]
+          (recur (+ i 1)))))))
+
+;; ---- server lifecycle ----
+;; stop the server pid: SIGTERM, then SIGKILL after 20 s; reaps it when it is this process's child
+(defn- stop-pid! [f [:fn [[:i64 :i64 :i64] :i64]] p :i64] :i64
+  (let [t (s/signal f p 15)]
+    (loop [i 0]
+      (let [r (s/reap f p)]
+        (cond (or (= r p) (not (s/alive? f p)) (= (string-length (s/pid-path f p)) 0)) 0
+              (= i 200) (let [k (s/signal f p 9) z (s/sleep-ms f 100) r2 (s/reap f p)] 0)
+              :else (let [z (s/sleep-ms f 100)] (recur (+ i 1))))))))
+
+;; the model the server on the port serves, "" when none answers
+(defn- served-model [f [:fn [[:i64 :i64 :i64] :i64]] p :i64] :string
+  (let [r (n/request f p "GET" "/v1/models" "")] (if (= (n/status r) 200) (n/json-field (n/body r) "id") "")))
+
+(defn- log-tail [f [:fn [[:i64 :i64 :i64] :i64]] path :string] :string
+  (let [t (s/slurp f path) n (string-length t)] (if (> n 2000) (s/sub t (- n 2000) n) t)))
+
+;; wait until the server pid answers /health (the digest check and the load take about a minute for 2.7 GB)
+(defn wait-ready! [f [:fn [[:i64 :i64 :i64] :i64]] full :string p :i64 pid :i64] :i64
+  (loop [i 0]
+    (cond
+      (n/healthy? f p) 0
+      (or (= (s/reap f pid) pid) (not (s/alive? f pid)))
+      (let [r (s/rm-file f (st/state-path f p))
+            w (s/err f (log-tail f (st/log-path f p)))]
+        (s/die f (s/cat3 "kusanagi-serve exited while loading " full (s/cat3 " (log: " (st/log-path f p) ")"))))
+      (= i 2400) (s/die f "kusanagi-serve did not become ready in 20 minutes")
+      :else (let [z (s/sleep-ms f 500)] (recur (+ i 1))))))
+
+;; make sure kusanagi-serve serves full on the port: start it when nothing listens; replace a server this CLI
+;; started for another model (one model per process, as Ollama swaps models)
+(defn ensure-server! [f [:fn [[:i64 :i64 :i64] :i64]] full :string p :i64] :i64
+  (let [cur (served-model f p) state (st/live-state f p)]
+    (cond
+      (s/eq? cur full) 0
+      (and (> (string-length cur) 0) (= (string-length state) 0))
+      (s/die f (s/cat4 "127.0.0.1:" (string-from-i64 p) " serves " (s/cat3 cur " and was not started by kusanagi; set KUSANAGI_PORT to another port" "")))
+      (and (> (string-length state) 0) (= (string-length cur) 0) (s/eq? (s/field state "model") full))
+      (wait-ready! f full p (s/parse-nat (s/field state "pid")))
+      :else
+      (let [old (if (> (string-length state) 0) (stop-pid! f (s/parse-nat (s/field state "pid"))) 0)
+            bin (serve-bin f)
+            m (st/manifest f full)
+            hex (st/manifest-digest m)
+            lg (st/log-path f p)
+            d (s/mkdirs f (string-concat (st/home f) "/logs"))
+            args (s/cat4 (string-concat bin "\n")
+                         (s/cat3 "--model\n" (st/blob-path f hex) "\n")
+                         (s/cat3 "--digest\n" (st/manifest-path f full) "\n")
+                         (s/cat4 "--port\n" (string-from-i64 p) "\n--name\n" (string-concat full "\n")))
+            pid (s/spawn-detached f bin args lg)]
+        (if (< pid 0) (s/die f "cannot start kusanagi-serve")
+          (let [w (st/write-state f p pid full hex)] (wait-ready! f full p pid)))))))
+
+;; ---- serve ----
+;; kusanagi serve [MODEL]: kusanagi-serve in the foreground (this process becomes it). kusanagi-serve loads one
+;; model per process, so serve needs a model unless exactly one is pulled.
+(defn serve [f [:fn [[:i64 :i64 :i64] :i64]] raw :string] :i64
+  (let [all (st/all-models f)
+        full (cond (> (string-length raw) 0) (need-name f raw)
+                   (= (s/line-count all) 1) (s/line-at all 0)
+                   :else (let [x (s/die f "serve needs a model: kusanagi serve MODEL (kusanagi-serve loads one model per process)")] ""))
+        m (st/manifest f full)
+        u (if (= (string-length m) 0) (s/die f (s/cat3 "model '" full "' not found, try pulling it first")) 0)
+        p (port f)
+        busy (if (n/healthy? f p) (s/die f (s/cat3 "listen tcp 127.0.0.1:" (string-from-i64 p) ": bind: address already in use")) 0)
+        bin (serve-bin f)
+        hex (st/manifest-digest m)
+        w (st/write-state f p (s/pid f) full hex)
+        args (s/cat4 (string-concat bin "\n")
+                     (s/cat3 "--model\n" (st/blob-path f hex) "\n")
+                     (s/cat3 "--digest\n" (st/manifest-path f full) "\n")
+                     (s/cat4 "--port\n" (string-from-i64 p) "\n--name\n" (string-concat full "\n")))
+        r (s/exec f bin args)]
+    (s/die f "cannot exec kusanagi-serve")))
+
+;; ---- run ----
+(defn- fmt2 [x100 :i64] :string
+  (let [w (quot x100 100) r (rem x100 100)] (s/cat3 (string-from-i64 w) (if (< r 10) ".0" ".") (string-from-i64 r))))
+
+(defn- fn-rate [count :i64 ms :i64] :string (if (<= ms 0) "0.00" (fmt2 (quot (* count 100000) ms))))
+
+;; Ollama's --verbose block from the server's timings (prompt and decode counts and milliseconds)
+(defn- verbose! [f [:fn [[:i64 :i64 :i64] :i64]] tim :string total-ms :i64] :i64
+  (let [pn (n/json-num tim "prompt_n") pm (n/json-num tim "prompt_ms")
+        dn (n/json-num tim "predicted_n") dm (n/json-num tim "predicted_ms")
+        rate (fn-rate pn pm) drate (fn-rate dn dm)]
+    (s/err f (s/cat4 (s/cat3 "total duration:       " (string-from-i64 total-ms) "ms\n")
+                     (s/cat4 "prompt eval count:    " (string-from-i64 pn) " token(s)\nprompt eval duration: " (s/cat3 (string-from-i64 pm) "ms\n" ""))
+                     (s/cat4 "prompt eval rate:     " rate " tokens/s\neval count:           " (s/cat3 (string-from-i64 dn) " token(s)\n" ""))
+                     (s/cat4 "eval duration:        " (string-from-i64 dm) "ms\neval rate:            " (s/cat3 drate " tokens/s\n" ""))))))
+
+;; one streamed chat request; prints the reply as it arrives and returns its content. fatal 1 exits on an error,
+;; 0 prints it and returns "".
+(defn chat! [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 full :string msgs :string think :i64 hide :i64 verbose :i64 fatal :i64] :string
+  (let [body (s/cat4 (s/cat3 "{\"model\":" (n/json-str full) ",\"messages\":[")
+                     (string-concat msgs "],\"stream\":true,\"stream_options\":{\"include_usage\":true},")
+                     (s/cat3 "\"chat_template_kwargs\":{\"enable_thinking\":" (if (= think 1) "true" "false") "}}")
+                     "")
+        t0 (s/now-ms f)
+        fd (n/open-request f p "POST" "/v1/chat/completions" body)
+        cap 65536 buf (s/malloc f cap)]
+    (if (< fd 0) (if (= fatal 1) (let [x (s/die f "could not connect to kusanagi-serve")] "") (let [x (s/err f "Error: could not connect to kusanagi-serve\n")] ""))
+      (loop [pend "" hdr 0 mode 0 acc "" tim ""]
+        (let [nl (if (= hdr 1) (s/index pend "\n") -1)]
+          (cond
+            (and (= hdr 0) (>= (s/index pend "\r\n\r\n") 0))
+            (let [hi (s/index pend "\r\n\r\n") code (n/status pend)]
+              (if (= code 200) (recur (s/sub pend (+ hi 4) (string-length pend)) 1 mode acc tim)
+                (let [rest (loop [a pend] (let [r (s/i32 (b/cc f (b/sym f "read") fd buf cap 0 0))] (if (<= r 0) a (recur (string-concat a (s/mem->string f buf r))))))
+                      c (s/call f "close" fd 0 0)
+                      msg (n/json-field rest "message")
+                      m2 (if (= (string-length msg) 0) (string-concat "kusanagi-serve answered HTTP " (string-from-i64 code)) msg)]
+                  (if (= fatal 1) (let [x (s/die f m2)] "") (let [x (s/err f (s/cat3 "Error: " m2 "\n"))] "")))))
+            (>= nl 0)
+            (let [line (s/sub pend 0 nl) rest (s/sub pend (+ nl 1) (string-length pend))]
+              (cond
+                (not (s/starts? line "data: ")) (recur rest hdr mode acc tim)
+                (s/starts? line "data: [DONE]")
+                (let [c (s/call f "close" fd 0 0)
+                      e (if (and (> (string-length acc) 0) (not (s/ends? acc "\n"))) (s/out f "\n") (if (= mode 1) (s/out f "\n") 0))
+                      v (if (= verbose 1) (verbose! f tim (- (s/now-ms f) t0)) 0)]
+                  acc)
+                :else
+                (let [pl (s/sub line 6 (string-length line))
+                      tim2 (if (>= (s/index pl "\"timings\"") 0) pl tim)
+                      rc (s/index pl "\"reasoning_content\":\"")
+                      ct (s/index pl "\"content\":\"")]
+                  (cond
+                    (>= rc 0)
+                    (let [txt (n/json-unquote-at pl (+ rc 21))
+                          h (if (and (= mode 0) (= hide 0) (> (string-length txt) 0)) (s/out f "Thinking...\n") 0)
+                          o (if (= hide 0) (s/out f txt) 0)]
+                      (recur rest hdr (if (> (string-length txt) 0) 1 mode) acc tim2))
+                    (>= ct 0)
+                    (let [txt (n/json-unquote-at pl (+ ct 11))
+                          h (if (and (= mode 1) (= hide 0) (> (string-length txt) 0)) (s/out f "\n...done thinking.\n\n") 0)
+                          o (s/out f txt)]
+                      (recur rest hdr (if (> (string-length txt) 0) 2 mode) (string-concat acc txt) tim2))
+                    :else (recur rest hdr mode acc tim2)))))
+            :else
+            (let [r (s/i32 (b/cc f (b/sym f "read") fd buf cap 0 0))]
+              (if (<= r 0)
+                (let [c (s/call f "close" fd 0 0)
+                      e (if (= hdr 0) (if (= fatal 1) (s/die f "kusanagi-serve closed the connection without a reply") (s/err f "Error: kusanagi-serve closed the connection without a reply\n")) 0)]
+                  acc)
+                (recur (string-concat pend (s/mem->string f buf r)) hdr mode acc tim)))))))))
+
+(defn- user-msg [txt :string] :string (s/cat3 "{\"role\":\"user\",\"content\":" (n/json-str txt) "}"))
+(defn- assistant-msg [txt :string] :string (s/cat3 "{\"role\":\"assistant\",\"content\":" (n/json-str txt) "}"))
+
+;; read one line from stdin: "L" + the line, or "" at end of input
+(defn- read-line [f [:fn [[:i64 :i64 :i64] :i64]]] :string
+  (let [b1 (s/malloc f 8)]
+    (loop [acc (vector-alloc 0) got 0]
+      (let [r (s/i32 (b/cc f (b/sym f "read") 0 b1 1 0 0))]
+        (cond
+          (<= r 0) (if (= got 0) "" (string-concat "L" (s/bytes->string acc)))
+          (= (b/byte-at f b1) 10) (string-concat "L" (s/bytes->string acc))
+          :else (recur (vector-conj acc (b/byte-at f b1)) 1))))))
+
+(defn- read-all-stdin [f [:fn [[:i64 :i64 :i64] :i64]]] :string
+  (let [cap 65536 buf (s/malloc f cap)]
+    (loop [acc ""]
+      (let [r (s/i32 (b/cc f (b/sym f "read") 0 buf cap 0 0))]
+        (if (<= r 0) acc (recur (string-concat acc (s/mem->string f buf r))))))))
+
+;; Ollama's multiline input: a line that starts with """ continues ("... ") until a line that ends with """
+(defn- multiline [f [:fn [[:i64 :i64 :i64] :i64]] first :string] :string
+  (if (not (s/starts? first "\"\"\"")) first
+    (let [body (s/sub first 3 (string-length first))]
+      (if (and (>= (string-length body) 3) (s/ends? body "\"\"\"")) (s/sub body 0 (- (string-length body) 3))
+        (loop [acc body]
+          (let [w (s/out f "... ") l (read-line f)]
+            (if (= (string-length l) 0) acc
+              (let [t (s/sub l 1 (string-length l)) joined (if (= (string-length acc) 0) t (s/cat3 acc "\n" t))]
+                (if (s/ends? t "\"\"\"") (s/sub joined 0 (- (string-length joined) 3)) (recur joined))))))))))
+
+(defn- interactive! [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 full :string think :i64 hide :i64 verbose :i64] :i64
+  (loop [hist ""]
+    (let [w (s/out f ">>> ") l (read-line f)]
+      (cond
+        (= (string-length l) 0) (let [x (s/out f "\n")] 0)
+        :else
+        (let [txt (multiline f (s/sub l 1 (string-length l)))]
+          (cond
+            (or (s/eq? txt "/bye") (s/eq? txt "/exit")) 0
+            (or (s/eq? txt "/?") (s/eq? txt "/help"))
+            (let [x (s/out f "Available Commands:\n  /clear          Clear session context\n  /bye            Exit\n  /?, /help       Help for a command\n\n")] (recur hist))
+            (s/eq? txt "/clear") (let [x (s/out f "Cleared session context\n")] (recur ""))
+            (= (string-length txt) 0) (recur hist)
+            :else
+            (let [h1 (if (= (string-length hist) 0) (user-msg txt) (s/cat3 hist "," (user-msg txt)))
+                  reply (chat! f p full h1 think hide verbose 0)
+                  nl (s/out f "\n")]
+              (recur (if (= (string-length reply) 0) hist (s/cat3 h1 "," (assistant-msg reply)))))))))))
+
+;; kusanagi run MODEL [PROMPT] [--think[=true|false]] [--hidethinking] [--verbose] [--nowordwrap]
+;; opts: one flag per line; words: the prompt words
+(defn run [f [:fn [[:i64 :i64 :i64] :i64]] raw :string words :string think :i64 hide :i64 verbose :i64] :i64
+  (let [full (need-name f raw)
+        pulled (if (= (string-length (st/manifest f full)) 0) (let [r (pull! f full)] (if (> (string-length r) 0) (s/die f r) 0)) 0)
+        p (port f)
+        up (ensure-server! f full p)
+        piped (if (s/tty? f 0) "" (if (= (string-length words) 0) (read-all-stdin f) ""))
+        prompt (if (> (string-length words) 0) words piped)]
+    (if (> (string-length prompt) 0)
+      (let [r (chat! f p full (user-msg prompt) think hide verbose 1)] 0)
+      (if (s/tty? f 0) (interactive! f p full think hide verbose) 0))))
+
+;; ---- ps ----
+(defn ps [f [:fn [[:i64 :i64 :i64] :i64]]] :i64
+  (let [ports (st/state-ports f) k (s/line-count ports)
+        w (s/out f (s/cat4 (s/pad-right "NAME" 24) (s/pad-right "ID" 16) (s/pad-right "SIZE" 10)
+                           (s/cat4 (s/pad-right "PROCESSOR" 12) (s/pad-right "CONTEXT" 10) (s/pad-right "PORT" 8) "UNTIL\n")))]
+    (loop [i 0]
+      (if (= i k) 0
+        (let [p (s/parse-nat (s/line-at ports i))
+              state (if (> p 0) (st/live-state f p) "")
+              full (s/field state "model")
+              ok (and (> (string-length state) 0) (s/eq? (served-model f p) full))
+              x (if ok
+                  (let [m (st/manifest f full)]
+                    (s/out f (s/cat4 (s/pad-right full 24) (s/pad-right (s/sub (s/field state "digest") 0 12) 16)
+                                     (s/pad-right (s/human-bytes (s/parse-nat (s/field m "size"))) 10)
+                                     (s/cat4 (s/pad-right "100% GPU" 12) (s/pad-right "512" 10) (s/pad-right (string-from-i64 p) 8) "Forever\n"))))
+                  (if (and (> p 0) (= (string-length state) 0)) (s/rm-file f (st/state-path f p)) 0))]
+          (recur (+ i 1)))))))
+
+;; ---- stop ----
+;; stop every server this CLI started for full; the number stopped
+(defn- stop-model! [f [:fn [[:i64 :i64 :i64] :i64]] full :string] :i64
+  (let [ports (st/state-ports f) k (s/line-count ports)]
+    (loop [i 0 c 0]
+      (if (= i k) c
+        (let [p (s/parse-nat (s/line-at ports i))
+              state (if (> p 0) (st/live-state f p) "")]
+          (if (and (> (string-length state) 0) (s/eq? (s/field state "model") full))
+            (let [x (stop-pid! f (s/parse-nat (s/field state "pid"))) r (s/rm-file f (st/state-path f p))] (recur (+ i 1) (+ c 1)))
+            (recur (+ i 1) c)))))))
+
+(defn stop [f [:fn [[:i64 :i64 :i64] :i64]] raw :string] :i64
+  (let [full (need-name f raw)]
+    (if (= (stop-model! f full) 0) (s/die f (s/cat3 "couldn't find model \"" raw "\" to stop")) 0)))
+
+;; ---- rm ----
+(defn rm [f [:fn [[:i64 :i64 :i64] :i64]] raw :string] :i64
+  (let [full (need-name f raw) m (st/manifest f full)]
+    (if (= (string-length m) 0) (s/die f (s/cat3 "model '" raw "' not found"))
+      (let [x (stop-model! f full)
+            hex (st/manifest-digest m)
+            shared (st/blob-shared? f full hex)
+            r0 (s/rm-file f (st/manifest-path f full))
+            r1 (s/rmdir f (st/manifest-dir f full))
+            r2 (if shared 0 (s/rm-file f (st/blob-path f hex)))]
+        (s/out f (s/cat3 "deleted '" full "'\n"))))))
+
+;; ---- show ----
+(defn- quant-name [ft :i64] :string
+  (cond (= ft 0) "F32" (= ft 1) "F16" (= ft 2) "Q4_0" (= ft 3) "Q4_1" (= ft 7) "Q8_0" (= ft 8) "Q5_0" (= ft 9) "Q5_1"
+        (= ft 10) "Q2_K" (= ft 11) "Q3_K_S" (= ft 12) "Q3_K_M" (= ft 13) "Q3_K_L" (= ft 14) "Q4_K_S" (= ft 15) "Q4_K_M"
+        (= ft 16) "Q5_K_S" (= ft 17) "Q5_K_M" (= ft 18) "Q6_K" (= ft 32) "BF16" :else (string-from-i64 ft)))
+
+(defn- human-params [n :i64] :string
+  (cond (>= n 1000000000) (s/cat3 (string-from-i64 (quot n 1000000000)) "." (string-concat (string-from-i64 (quot (rem n 1000000000) 100000000)) "B"))
+        (>= n 1000000) (s/cat3 (string-from-i64 (quot n 1000000)) "." (string-concat (string-from-i64 (quot (rem n 1000000) 100000)) "M"))
+        :else (string-from-i64 n)))
+
+;; index of KV key in the GGUF at p (KI from b/kv-index), or -1
+(defn- kv-find [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 KI :vector-i64 nk :i64 key :string] :i64
+  (loop [k 0] (if (= k nk) -1 (if (= (b/name-eq f (+ p (vector-at KI (* 4 k))) (vector-at KI (+ (* 4 k) 1)) key) 1) k (recur (+ k 1))))))
+(defn- kv-str [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 KI :vector-i64 nk :i64 key :string] :string
+  (let [k (kv-find f p KI nk key)]
+    (if (or (< k 0) (not (= (vector-at KI (+ (* 4 k) 2)) 8))) ""
+      (let [vs (vector-at KI (+ (* 4 k) 3)) ln (b/peek f (+ p vs))] (if (> ln 4096) "" (s/mem->string f (+ p (+ vs 8)) ln))))))
+(defn- kv-num [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 KI :vector-i64 nk :i64 key :string] :i64
+  (let [k (kv-find f p KI nk key)]
+    (if (< k 0) -1
+      (let [t (vector-at KI (+ (* 4 k) 2)) vs (vector-at KI (+ (* 4 k) 3))]
+        (cond (or (= t 4) (= t 5)) (b/u32le f p vs) (or (= t 10) (= t 11)) (b/peek f (+ p vs)) :else -1)))))
+;; 1 when the string KV key contains text
+(defn- kv-has [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 KI :vector-i64 nk :i64 key :string text :string] :bool
+  (let [k (kv-find f p KI nk key)]
+    (and (>= k 0) (= (vector-at KI (+ (* 4 k) 2)) 8)
+         (let [vs (vector-at KI (+ (* 4 k) 3))] (>= (b/find-bytes f (+ p (+ vs 8)) (b/peek f (+ p vs)) text) 0)))))
+
+;; the sum of the element counts of the tensor infos that start at index i
+(defn- param-count [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 i :i64 nt :i64] :i64
+  (loop [k 0 j i total 0]
+    (if (= k nt) total
+      (let [ln (b/peek f (+ p j)) a (+ (+ j 8) ln) nd (b/u32le f p a)
+            cnt (loop [d 0 x 1] (if (= d nd) x (recur (+ d 1) (* x (b/peek f (+ p (+ (+ a 4) (* 8 d))))))))]
+        (recur (+ k 1) (+ (+ a 4) (+ (* 8 nd) 12)) (+ total cnt))))))
+
+(defn- row [k :string v :string] :string (s/cat4 "    " (s/pad-right k 20) v "\n"))
+
+(defn show [f [:fn [[:i64 :i64 :i64] :i64]] raw :string] :i64
+  (let [full (need-name f raw) m (st/manifest f full)]
+    (if (= (string-length m) 0) (s/die f (s/cat3 "model '" raw "' not found"))
+      (let [blob (st/blob-path f (st/manifest-digest m))
+            size (vector-at (s/stat f blob) 0)
+            fd (s/i32 (s/call f "open" (s/cs f blob) 0 0))
+            p (if (or (< fd 0) (< size 32)) 0 (s/cc6 f (b/sym f "mmap") 0 size 1 2 fd 0))
+            gguf (and (> p 0) (not (= p -1)) (= (b/u32le f p 0) 1179993927))]
+        (if (not gguf)
+          (s/out f (s/cat4 "  Model\n" (row "format" "not GGUF") (row "size" (s/human-bytes size)) "\n"))
+          (let [nt (b/peek f (+ p 8)) nk (b/peek f (+ p 16))
+                KI (b/kv-index f p nk size)
+                arch (kv-str f p KI nk "general.architecture")
+                ctx (kv-num f p KI nk (string-concat arch ".context_length"))
+                emb (kv-num f p KI nk (string-concat arch ".embedding_length"))
+                ft (kv-num f p KI nk "general.file_type")
+                pc (param-count f p (vector-at KI (* 4 nk)) nt)
+                think (kv-has f p KI nk "tokenizer.chat_template" "<think>")]
+            (s/out f (s/cat4 (s/cat4 "  Model\n" (row "architecture" arch) (row "parameters" (human-params pc)) (row "context length" (string-from-i64 ctx)))
+                             (s/cat3 (row "embedding length" (string-from-i64 emb)) (row "quantization" (quant-name ft)) "\n")
+                             (s/cat3 "  Capabilities\n    completion\n" (if think "    thinking\n" "") "")
+                             (s/cat4 "\n  Engine\n" (row "context length" "512") (row "digest" (string-concat "sha256:" (st/manifest-digest m))) "\n")))))))))

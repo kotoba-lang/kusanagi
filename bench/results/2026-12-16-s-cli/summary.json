@@ -1,0 +1,390 @@
+{
+  "schema": "kusanagi-cli-check.v1",
+  "observedAt": "2026-12-16T10:45:05.887Z",
+  "passed": true,
+  "commandsCovered": [
+    "serve",
+    "run",
+    "pull",
+    "list",
+    "ps",
+    "rm",
+    "show",
+    "stop"
+  ],
+  "acceptance": {
+    "pullRunRm": true,
+    "model": "qwen3.5:4b",
+    "digest": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+    "downloaded": false
+  },
+  "host": {
+    "cpu": "Apple M1 Max",
+    "cores": 10,
+    "memGiB": 32
+  },
+  "amu": "017ed41f3ee23c419534dc7f4383ea98f27acc0a",
+  "kusanagiSha256": "dcda8bec725ab8ba3984d3ae2de7cc5887c8c7ff9aae33ec3f6bbedc50aadd95",
+  "kusanagiDylibs": [
+    "/usr/lib/libSystem.B.dylib"
+  ],
+  "processTree": [
+    "11770 11766 ./build/kusanagi-cpu-gate",
+    "31609     1 /private/var/folders/h_/bx1m0lv90qxb1sdrx5tqn8b80000gn/T/kusanagi-cli-xTUpgE/bin/kusanagi-serve"
+  ],
+  "sources": {
+    "engine/cli.kotoba": "27c53b6c6ccd058da6e31a253c89240c21f1ea46ae88a1b01e7af83e214dbbee",
+    "engine/src/kusanagi/cli/cmd.kotoba": "e211276e7307d7c2f813f53fa6e9b65be1eaa9a7ceef8673559139649cdb4b6e",
+    "engine/src/kusanagi/cli/net.kotoba": "261c3cbb71d00c9d211eb03ebf2e62906e21cf71138802e5e4d7b00e5bd2f9b9",
+    "engine/src/kusanagi/cli/store.kotoba": "2bd133ed5d94413f989b7ec50fae1650aa48918064564982d32decaf92db7e48",
+    "engine/src/kusanagi/cli/sys.kotoba": "091ad23d79675645d7c05c0ee034ae571498e81ac1b4d1d61eb2ebbc4e8426ba"
+  },
+  "checks": [
+    {
+      "command": "help",
+      "args": [],
+      "exit": 0,
+      "ms": 1682,
+      "checks": {
+        "exit0": true,
+        "listsAll": true
+      }
+    },
+    {
+      "command": "version",
+      "args": [
+        "--version"
+      ],
+      "exit": 0,
+      "ms": 7,
+      "checks": {
+        "exit0": true,
+        "text": true
+      }
+    },
+    {
+      "command": "unknown",
+      "args": [
+        "frobnicate"
+      ],
+      "exit": 1,
+      "ms": 7,
+      "checks": {
+        "exit1": true,
+        "msg": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "nothing:here"
+      ],
+      "exit": 1,
+      "ms": 6,
+      "checks": {
+        "exit1": true,
+        "msg": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "Bad Name"
+      ],
+      "exit": 1,
+      "ms": 5,
+      "checks": {
+        "exit1": true,
+        "msg": true
+      }
+    },
+    {
+      "command": "list",
+      "args": [],
+      "exit": 0,
+      "ms": 7,
+      "checks": {
+        "exit0": true,
+        "header": true,
+        "empty": true
+      }
+    },
+    {
+      "command": "ps",
+      "args": [],
+      "exit": 0,
+      "ms": 5,
+      "checks": {
+        "exit0": true,
+        "header": true,
+        "empty": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "tiny:tampered"
+      ],
+      "exit": 1,
+      "ms": 706,
+      "checks": {
+        "exit1": true,
+        "digestMismatch": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "tiny:plain"
+      ],
+      "exit": 1,
+      "ms": 10,
+      "checks": {
+        "exit1": true,
+        "refused": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "tiny:ok"
+      ],
+      "exit": 0,
+      "ms": 1001,
+      "checks": {
+        "exit0": true,
+        "steps": true,
+        "blob": true
+      }
+    },
+    {
+      "command": "list",
+      "args": [
+        "(ls)"
+      ],
+      "exit": 0,
+      "ms": 6,
+      "checks": {
+        "exit0": true,
+        "listsTiny": true,
+        "id": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "tiny:ok"
+      ],
+      "exit": 0,
+      "ms": 5,
+      "checks": {
+        "exit0": true,
+        "notGguf": true
+      }
+    },
+    {
+      "command": "rm",
+      "args": [
+        "tiny:ok"
+      ],
+      "exit": 0,
+      "ms": 7,
+      "checks": {
+        "exit0": true,
+        "msg": true,
+        "blobGone": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "qwen3.5:4b"
+      ],
+      "exit": 0,
+      "ms": 614110,
+      "checks": {
+        "exit0": true,
+        "success": true,
+        "blob": true,
+        "notRedefined": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "qwen3.5:4b"
+      ],
+      "exit": 0,
+      "ms": 125,
+      "checks": {
+        "exit0": true,
+        "arch": true,
+        "quant": true,
+        "thinking": true,
+        "digest": true
+      }
+    },
+    {
+      "command": "run",
+      "args": [
+        "qwen3.5:4b",
+        "What is the capital of France? Answer in one word.",
+        "--think=false"
+      ],
+      "exit": 0,
+      "ms": 761395,
+      "checks": {
+        "exit0": true,
+        "answered": true,
+        "paris": true,
+        "startedServer": true
+      }
+    },
+    {
+      "command": "v1-compare",
+      "args": [
+        "What is the capital of France? Answer in one word."
+      ],
+      "exit": 0,
+      "ms": 0,
+      "checks": {
+        "sameAsV1": true
+      }
+    },
+    {
+      "command": "ps",
+      "args": [],
+      "exit": 0,
+      "ms": 66,
+      "checks": {
+        "exit0": true,
+        "running": true,
+        "port": true,
+        "gpu": true
+      }
+    },
+    {
+      "command": "run",
+      "args": [
+        "qwen3.5:4b",
+        "What is the capital of France? Answer in one word.",
+        "--think=false",
+        "(server up)"
+      ],
+      "exit": 0,
+      "ms": 483,
+      "checks": {
+        "exit0": true,
+        "same": true
+      }
+    },
+    {
+      "command": "run",
+      "args": [
+        "qwen3.5:4b",
+        "--think=false",
+        "--verbose",
+        "(prompt on stdin)"
+      ],
+      "exit": 0,
+      "ms": 304,
+      "checks": {
+        "exit0": true,
+        "same": true,
+        "verbose": true
+      }
+    },
+    {
+      "command": "run",
+      "args": [
+        "qwen3.5:4b",
+        "Say hello.",
+        "(thinking on)"
+      ],
+      "exit": 0,
+      "ms": 22146,
+      "checks": {
+        "exit0": true,
+        "thinkingShown": true
+      }
+    },
+    {
+      "command": "stop",
+      "args": [
+        "qwen3.5:4b"
+      ],
+      "exit": 0,
+      "ms": 165,
+      "checks": {
+        "exit0": true
+      }
+    },
+    {
+      "command": "ps",
+      "args": [
+        "(after stop)"
+      ],
+      "exit": 0,
+      "ms": 71,
+      "checks": {
+        "exit0": true,
+        "empty": true
+      }
+    },
+    {
+      "command": "stop",
+      "args": [
+        "qwen3.5:4b",
+        "(not running)"
+      ],
+      "exit": 1,
+      "ms": 50,
+      "checks": {
+        "exit1": true,
+        "msg": true
+      }
+    },
+    {
+      "command": "serve",
+      "args": [
+        "qwen3.5:4b"
+      ],
+      "exit": null,
+      "ms": 320602,
+      "checks": {
+        "healthy": true,
+        "listening": true,
+        "samePid": true,
+        "secondRefused": true,
+        "stoppedByStop": true
+      }
+    },
+    {
+      "command": "rm",
+      "args": [
+        "qwen3.5:4b"
+      ],
+      "exit": 0,
+      "ms": 1650,
+      "checks": {
+        "exit0": true,
+        "msg": true,
+        "blobGone": true
+      }
+    },
+    {
+      "command": "list",
+      "args": [
+        "(after rm)"
+      ],
+      "exit": 0,
+      "ms": 6,
+      "checks": {
+        "exit0": true,
+        "empty": true
+      }
+    }
+  ]
+}

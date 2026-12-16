@@ -1,0 +1,404 @@
+{
+  "records": [
+    {
+      "command": "help",
+      "args": [],
+      "exit": 0,
+      "stdout": "Usage:\n  kusanagi [flags]\n  kusanagi [command]\n\nAvailable Commands:\n  serve       Start kusanagi-serve for a model\n  show        Show information for a model\n  run         Run a model\n  stop        Stop a running model\n  pull        Pull a model from the library\n  list        List models\n  ps          List running models\n  rm          Remove a model\n  help        Help about any command\n\nFlags:\n  -h, --help      help for kusanagi\n  -v, --version   Show version information\n\nUse \"kusanagi [command] --help\" for more information about a command.\n",
+      "stderr": "",
+      "ms": 1682,
+      "checks": {
+        "exit0": true,
+        "listsAll": true
+      }
+    },
+    {
+      "command": "version",
+      "args": [
+        "--version"
+      ],
+      "exit": 0,
+      "stdout": "kusanagi version is 0.1.0\n",
+      "stderr": "",
+      "ms": 7,
+      "checks": {
+        "exit0": true,
+        "text": true
+      }
+    },
+    {
+      "command": "unknown",
+      "args": [
+        "frobnicate"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Error: unknown command \"frobnicate\" for \"kusanagi\"\n",
+      "ms": 7,
+      "checks": {
+        "exit1": true,
+        "msg": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "nothing:here"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Error: model 'nothing:here' not found\n",
+      "ms": 6,
+      "checks": {
+        "exit1": true,
+        "msg": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "Bad Name"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Error: invalid model name \"Bad Name\"\n",
+      "ms": 5,
+      "checks": {
+        "exit1": true,
+        "msg": true
+      }
+    },
+    {
+      "command": "list",
+      "args": [],
+      "exit": 0,
+      "stdout": "NAME                    ID              SIZE      MODIFIED\n",
+      "stderr": "",
+      "ms": 7,
+      "checks": {
+        "exit0": true,
+        "header": true,
+        "empty": true
+      }
+    },
+    {
+      "command": "ps",
+      "args": [],
+      "exit": 0,
+      "stdout": "NAME                    ID              SIZE      PROCESSOR   CONTEXT   PORT    UNTIL\n",
+      "stderr": "",
+      "ms": 5,
+      "checks": {
+        "exit0": true,
+        "header": true,
+        "empty": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "tiny:tampered"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "pulling manifest\npulling 000000000000: 78 KB\nverifying sha256 digest\nError: digest mismatch, file must be downloaded again: expected sha256:0000000000000000000000000000000000000000000000000000000000000000, got sha256:28546f5fc4f22ee1b3f17b908957f17fcfa66174032136265bdb27f404bc1e6c\n",
+      "ms": 706,
+      "checks": {
+        "exit1": true,
+        "digestMismatch": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "tiny:plain"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "pulling manifest\nError: pull model manifest: \"tiny:plain\" is not in the kusanagi library\n",
+      "ms": 10,
+      "checks": {
+        "exit1": true,
+        "refused": true,
+        "noBlobLeft": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "tiny:ok"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "pulling manifest\npulling 28546f5fc4f2: 78 KB\nverifying sha256 digest\nwriting manifest\nsuccess\n",
+      "ms": 1001,
+      "checks": {
+        "exit0": true,
+        "steps": true,
+        "blob": true
+      }
+    },
+    {
+      "command": "list",
+      "args": [
+        "(ls)"
+      ],
+      "exit": 0,
+      "stdout": "NAME                    ID              SIZE      MODIFIED\ntiny:ok                 28546f5fc4f2    78 KB     1 second ago\n",
+      "stderr": "",
+      "ms": 6,
+      "checks": {
+        "exit0": true,
+        "listsTiny": true,
+        "id": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "tiny:ok"
+      ],
+      "exit": 0,
+      "stdout": "  Model\n    format              not GGUF\n    size                78 KB\n\n",
+      "stderr": "",
+      "ms": 5,
+      "checks": {
+        "exit0": true,
+        "notGguf": true
+      }
+    },
+    {
+      "command": "rm",
+      "args": [
+        "tiny:ok"
+      ],
+      "exit": 0,
+      "stdout": "deleted 'tiny:ok'\n",
+      "stderr": "",
+      "ms": 7,
+      "checks": {
+        "exit0": true,
+        "msg": true,
+        "blobGone": true
+      }
+    },
+    {
+      "command": "pull",
+      "args": [
+        "qwen3.5:4b"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "pulling manifest\npulling 00fe7986ff5f: 2.7 GB\nverifying sha256 digest\nwriting manifest\nsuccess\n",
+      "ms": 614110,
+      "checks": {
+        "exit0": true,
+        "success": true,
+        "blob": true,
+        "notRedefined": true
+      }
+    },
+    {
+      "command": "show",
+      "args": [
+        "qwen3.5:4b"
+      ],
+      "exit": 0,
+      "stdout": "  Model\n    architecture        qwen35\n    parameters          4.2B\n    context length      262144\n    embedding length    2560\n    quantization        Q4_K_M\n\n  Capabilities\n    completion\n    thinking\n\n  Engine\n    context length      512\n    digest              sha256:00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4\n\n",
+      "stderr": "",
+      "ms": 125,
+      "checks": {
+        "exit0": true,
+        "arch": true,
+        "quant": true,
+        "thinking": true,
+        "digest": true
+      }
+    },
+    {
+      "command": "run",
+      "args": [
+        "qwen3.5:4b",
+        "What is the capital of France? Answer in one word.",
+        "--think=false"
+      ],
+      "exit": 0,
+      "stdout": "Paris\n",
+      "stderr": "",
+      "ms": 761395,
+      "checks": {
+        "exit0": true,
+        "answered": true,
+        "paris": true,
+        "startedServer": true
+      }
+    },
+    {
+      "command": "v1-compare",
+      "args": [
+        "What is the capital of France? Answer in one word."
+      ],
+      "exit": 0,
+      "stdout": "Paris",
+      "stderr": "",
+      "ms": 0,
+      "checks": {
+        "sameAsV1": true
+      }
+    },
+    {
+      "command": "ps",
+      "args": [],
+      "exit": 0,
+      "stdout": "NAME                    ID              SIZE      PROCESSOR   CONTEXT   PORT    UNTIL\nqwen3.5:4b              00fe7986ff5f    2.7 GB    100% GPU    512       18444   Forever\n",
+      "stderr": "",
+      "ms": 66,
+      "checks": {
+        "exit0": true,
+        "running": true,
+        "port": true,
+        "gpu": true
+      }
+    },
+    {
+      "command": "run",
+      "args": [
+        "qwen3.5:4b",
+        "What is the capital of France? Answer in one word.",
+        "--think=false",
+        "(server up)"
+      ],
+      "exit": 0,
+      "stdout": "Paris\n",
+      "stderr": "",
+      "ms": 483,
+      "checks": {
+        "exit0": true,
+        "same": true
+      }
+    },
+    {
+      "command": "run",
+      "args": [
+        "qwen3.5:4b",
+        "--think=false",
+        "--verbose",
+        "(prompt on stdin)"
+      ],
+      "exit": 0,
+      "stdout": "Paris\n",
+      "stderr": "total duration:       213ms\nprompt eval count:    24 token(s)\nprompt eval duration: 81ms\nprompt eval rate:     296.29 tokens/s\neval count:           1 token(s)\neval duration:        68ms\neval rate:            14.70 tokens/s\n",
+      "ms": 304,
+      "checks": {
+        "exit0": true,
+        "same": true,
+        "verbose": true
+      }
+    },
+    {
+      "command": "run",
+      "args": [
+        "qwen3.5:4b",
+        "Say hello.",
+        "(thinking on)"
+      ],
+      "exit": 0,
+      "stdout": "Thinking...\nThinking Process:\n\n1.  **Analyze the Request:**\n    *   Input: \"Say hello.\"\n    *   Intent: The user wants a greeting.\n    *   Tone: Friendly, casual, polite.\n\n2.  **Determine the appropriate response:**\n    *   Acknowledge the request.\n    *   Provide a standard greeting.\n    *   Keep it concise.\n\n3.  **Draft options:**\n    *   \"Hello!\"\n    *   \"Hi there!\"\n    *   \"Hello! How can I help you today?\"\n    *   \"Hey! What's up?\"\n\n4.  **Select the best option:**\n    *   \"Hello! How can I help you today?\" is friendly and opens the door for further interaction.\n\n5.  **Final Polish:**\n    *   Keep it simple and warm.\n\n6.  **Output Generation:** \"Hello! How can I help you today?\" or just \"Hello!\" Let's go with a slightly more engaging one. \"Hello! How are you doing today?\" or \"Hello there! How can I assist you?\"\n\n    *   Decision: \"Hello! How can I help you today?\" (Standard, helpful AI persona).\n\n7.  **Final Output:** Hello! How can I help you today?\n\n...done thinking.\n\nHello! How can I help you today?\n",
+      "stderr": "",
+      "ms": 22146,
+      "checks": {
+        "exit0": true,
+        "thinkingShown": true
+      }
+    },
+    {
+      "command": "stop",
+      "args": [
+        "qwen3.5:4b"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "ms": 165,
+      "checks": {
+        "exit0": true
+      }
+    },
+    {
+      "command": "ps",
+      "args": [
+        "(after stop)"
+      ],
+      "exit": 0,
+      "stdout": "NAME                    ID              SIZE      PROCESSOR   CONTEXT   PORT    UNTIL\n",
+      "stderr": "",
+      "ms": 71,
+      "checks": {
+        "exit0": true,
+        "empty": true
+      }
+    },
+    {
+      "command": "stop",
+      "args": [
+        "qwen3.5:4b",
+        "(not running)"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Error: couldn't find model \"qwen3.5:4b\" to stop\n",
+      "ms": 50,
+      "checks": {
+        "exit1": true,
+        "msg": true
+      }
+    },
+    {
+      "command": "serve",
+      "args": [
+        "qwen3.5:4b"
+      ],
+      "exit": null,
+      "stdout": "kusanagi-serve listening on http://127.0.0.1:18444 model qwen3.5:4b\n",
+      "stderr": "",
+      "ms": 320602,
+      "checks": {
+        "healthy": true,
+        "listening": true,
+        "samePid": true,
+        "secondRefused": true,
+        "stoppedByStop": true
+      }
+    },
+    {
+      "command": "rm",
+      "args": [
+        "qwen3.5:4b"
+      ],
+      "exit": 0,
+      "stdout": "deleted 'qwen3.5:4b'\n",
+      "stderr": "",
+      "ms": 1650,
+      "checks": {
+        "exit0": true,
+        "msg": true,
+        "blobGone": true
+      }
+    },
+    {
+      "command": "list",
+      "args": [
+        "(after rm)"
+      ],
+      "exit": 0,
+      "stdout": "NAME                    ID              SIZE      MODIFIED\n",
+      "stderr": "",
+      "ms": 6,
+      "checks": {
+        "exit0": true,
+        "empty": true
+      }
+    }
+  ]
+}

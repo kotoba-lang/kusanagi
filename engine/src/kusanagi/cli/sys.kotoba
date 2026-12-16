@@ -1,0 +1,231 @@
+(ns kusanagi.cli.sys
+  (:require [kusanagi.engine.base :as b]))
+
+;; The CLI's host layer (docs/engine-cli.md): libSystem calls through the boot function of the amu-program-metal
+;; profile (amu ADR 0405), the same route the engine uses for sockets and Metal. Output, exit, environment, files,
+;; directories, processes and the text helpers the commands share. A CLI run is short, so strings are allocated
+;; freely here (the server's no-allocation rule, docs/engine-serve.md, is for a process that runs forever).
+
+;; call fn with up to six arguments (b/cc passes five)
+(defn cc6 [f [:fn [[:i64 :i64 :i64] :i64]] fn :i64 a :i64 c :i64 d :i64 e :i64 g :i64 h :i64] :i64
+  (let [s (+ (b/scratch f) 64)
+        u0 (b/poke f s a) u1 (b/poke f (+ s 8) c) u2 (b/poke f (+ s 16) d)
+        u3 (b/poke f (+ s 24) e) u4 (b/poke f (+ s 32) g) u5 (b/poke f (+ s 40) h)]
+    (f 3 fn s)))
+
+(defn call [f [:fn [[:i64 :i64 :i64] :i64]] name :string a :i64 c :i64 d :i64] :i64 (b/cc f (b/sym f name) a c d 0 0))
+(defn malloc [f [:fn [[:i64 :i64 :i64] :i64]] n :i64] :i64 (b/cc f (b/sym f "malloc") n 0 0 0 0))
+(defn cs [f [:fn [[:i64 :i64 :i64] :i64]] s :string] :i64 (b/cstr f (b/sym f "malloc") s))
+;; a C int result as a signed value
+(defn i32 [x :i64] :i64 (let [v (bit-and x 4294967295)] (if (> v 2147483647) (- v 4294967296) v)))
+
+;; ---- output and exit ----
+(defn write-fd [f [:fn [[:i64 :i64 :i64] :i64]] fd :i64 s :string] :i64
+  (if (= (string-length s) 0) 0 (b/cc f (b/sym f "write") fd (cs f s) (string-length s) 0 0)))
+(defn out [f [:fn [[:i64 :i64 :i64] :i64]] s :string] :i64 (write-fd f 1 s))
+(defn err [f [:fn [[:i64 :i64 :i64] :i64]] s :string] :i64 (write-fd f 2 s))
+(defn exit [f [:fn [[:i64 :i64 :i64] :i64]] code :i64] :i64 (let [x (call f "exit" code 0 0)] code))
+;; Ollama prints errors as "Error: ..." on stderr and exits 1
+(defn die [f [:fn [[:i64 :i64 :i64] :i64]] msg :string] :i64 (let [w (err f (string-concat "Error: " (string-concat msg "\n")))] (exit f 1)))
+
+;; ---- text ----
+(defn bytes->string [v :vector-i64] :string (string-from-utf8 (bytes-from-vector-i64 v)))
+(defn mem->string [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 n :i64] :string
+  (let [v (vector-alloc n)
+        u (loop [i 0] (if (= i n) 0 (let [z (vector-assoc! v i (b/byte-at f (+ p i)))] (recur (+ i 1)))))]
+    (bytes->string v)))
+(defn cstr-at [f [:fn [[:i64 :i64 :i64] :i64]] p :i64] :string (if (= p 0) "" (mem->string f p (call f "strlen" p 0 0))))
+
+(defn byte-of [s :string i :i64] :i64 (vector-at (vector-i64-from-bytes (string-to-utf8 (string-substring s i (+ i 1)))) 0))
+(defn sub [s :string a :i64 e :i64] :string (string-substring s a e))
+(defn eq? [a :string c :string] :bool (string=? a c))
+(defn starts? [s :string p :string] :bool
+  (and (>= (string-length s) (string-length p)) (string=? (string-substring s 0 (string-length p)) p)))
+(defn ends? [s :string p :string] :bool
+  (and (>= (string-length s) (string-length p)) (string=? (string-substring s (- (string-length s) (string-length p)) (string-length s)) p)))
+;; index of n in s at or after from, or -1
+(defn index-from [s :string n :string from :i64] :i64
+  (if (> (+ from (string-length n)) (string-length s)) -1 (string-index-of-from s n from)))
+(defn index [s :string n :string] :i64 (index-from s n 0))
+(defn cat3 [a :string c :string d :string] :string (string-concat a (string-concat c d)))
+(defn cat4 [a :string c :string d :string e :string] :string (string-concat (string-concat a c) (string-concat d e)))
+
+;; the non-negative decimal at the start of s, or -1 when s does not start with a digit (at most 18 digits)
+(defn parse-nat [s :string] :i64
+  (let [v (vector-i64-from-bytes (string-to-utf8 s)) n (vector-count v)]
+    (loop [i 0 x 0]
+      (let [c (if (< i n) (vector-at v i) 0)]
+        (if (and (>= c 48) (<= c 57) (< i 18)) (recur (+ i 1) (+ (* x 10) (- c 48)))
+          (if (= i 0) -1 x))))))
+
+;; line k (0-based) of s without its newline, "" past the end
+(defn line-at [s :string k :i64] :string
+  (loop [i 0 a 0]
+    (let [e (index-from s "\n" a)
+          e2 (if (< e 0) (string-length s) e)]
+      (cond (= i k) (if (> a (string-length s)) "" (sub s a e2))
+            (< e 0) ""
+            :else (recur (+ i 1) (+ e 1))))))
+(defn line-count [s :string] :i64
+  (loop [i 0 a 0]
+    (if (>= a (string-length s)) i
+      (let [e (index-from s "\n" a)] (if (< e 0) (+ i 1) (recur (+ i 1) (+ e 1)))))))
+;; the value of "key value" line in s, or ""
+(defn field [s :string key :string] :string
+  (let [n (line-count s) p (string-concat key " ")]
+    (loop [k 0]
+      (if (= k n) ""
+        (let [l (line-at s k)] (if (starts? l p) (sub l (string-length p) (string-length l)) (recur (+ k 1))))))))
+
+(defn pad-right [s :string w :i64] :string
+  (loop [x s] (if (>= (string-length x) w) x (recur (string-concat x " ")))))
+
+;; Ollama's human byte sizes (decimal units): 2.7 GB, 397 MB, 12 KB
+(defn human-bytes [n :i64] :string
+  (let [unit (cond (>= n 1000000000) 1000000000 (>= n 1000000) 1000000 (>= n 1000) 1000 :else 1)
+        name (cond (>= n 1000000000) " GB" (>= n 1000000) " MB" (>= n 1000) " KB" :else " B")
+        whole (quot n unit)
+        tenth (quot (* (rem n unit) 10) unit)]
+    (if (and (< whole 10) (> unit 1)) (cat4 (string-from-i64 whole) "." (string-from-i64 tenth) name)
+      (string-concat (string-from-i64 whole) name))))
+
+;; Ollama's relative times for MODIFIED
+(defn human-ago [secs :i64] :string
+  (cond (< secs 1) "Less than a second ago"
+        (= secs 1) "1 second ago"
+        (< secs 60) (string-concat (string-from-i64 secs) " seconds ago")
+        (< secs 120) "About a minute ago"
+        (< secs 3600) (string-concat (string-from-i64 (quot secs 60)) " minutes ago")
+        (< secs 7200) "About an hour ago"
+        (< secs 86400) (string-concat (string-from-i64 (quot secs 3600)) " hours ago")
+        (< secs 172800) "Yesterday"
+        :else (string-concat (string-from-i64 (quot secs 86400)) " days ago")))
+
+;; the first n values of v as a new vector
+(defn prefix [v :vector-i64 n :i64] :vector-i64
+  (let [o (vector-alloc n) u (loop [i 0] (if (= i n) 0 (let [z (vector-assoc! o i (vector-at v i))] (recur (+ i 1)))))] o))
+
+;; ---- environment and arguments ----
+(defn getenv [f [:fn [[:i64 :i64 :i64] :i64]] name :string] :string (cstr-at f (call f "getenv" (cs f name) 0 0)))
+(defn argc [f [:fn [[:i64 :i64 :i64] :i64]]] :i64 (bit-and (b/peek f (b/cc f (b/sym f "_NSGetArgc") 0 0 0 0 0)) 4294967295))
+(defn arg [f [:fn [[:i64 :i64 :i64] :i64]] i :i64] :string (cstr-at f (b/peek f (+ (b/peek f (b/cc f (b/sym f "_NSGetArgv") 0 0 0 0 0)) (* 8 i)))))
+(defn now-ms [f [:fn [[:i64 :i64 :i64] :i64]]] :i64 (quot (call f "clock_gettime_nsec_np" 8 0 0) 1000000))
+(defn b-malloc [f [:fn [[:i64 :i64 :i64] :i64]]] :i64 (b/sym f "malloc"))
+(defn now [f [:fn [[:i64 :i64 :i64] :i64]]] :i64 (call f "time" 0 0 0))
+(defn pid [f [:fn [[:i64 :i64 :i64] :i64]]] :i64 (call f "getpid" 0 0 0))
+(defn sleep-ms [f [:fn [[:i64 :i64 :i64] :i64]] ms :i64] :i64 (call f "usleep" (* ms 1000) 0 0))
+(defn tty? [f [:fn [[:i64 :i64 :i64] :i64]] fd :i64] :bool (= (i32 (call f "isatty" fd 0 0)) 1))
+
+;; the directory of this executable (where kusanagi-serve is looked up)
+(defn exe-dir [f [:fn [[:i64 :i64 :i64] :i64]]] :string
+  (let [buf (malloc f 4104) sz (malloc f 8) z (b/poke f sz 4096)
+        r (call f "_NSGetExecutablePath" buf sz 0)
+        rp (malloc f 4104)
+        q (call f "realpath" buf rp 0)
+        p (cstr-at f (if (= q 0) buf rp))
+        k (loop [i (- (string-length p) 1)] (if (< i 0) -1 (if (= (byte-of p i) 47) i (recur (- i 1)))))]
+    (if (< k 0) "." (sub p 0 k))))
+
+;; ---- files ----
+(defn exists? [f [:fn [[:i64 :i64 :i64] :i64]] path :string] :bool (= (i32 (call f "access" (cs f path) 0 0)) 0))
+;; [size mtime-seconds] of path, or [-1 0]
+(defn stat [f [:fn [[:i64 :i64 :i64] :i64]] path :string] :vector-i64
+  (let [sb (malloc f 160) r (i32 (call f "stat" (cs f path) sb 0))]
+    (if (= r 0) (vector-i64 (b/peek f (+ sb 96)) (b/peek f (+ sb 48))) (vector-i64 -1 0))))
+(defn dir? [f [:fn [[:i64 :i64 :i64] :i64]] path :string] :bool
+  (let [sb (malloc f 160) r (i32 (call f "stat" (cs f path) sb 0))]
+    (and (= r 0) (= (bit-and (b/peek f (+ sb 4)) 61440) 16384))))
+
+;; the contents of a small file, or "" when it cannot be read
+(defn slurp [f [:fn [[:i64 :i64 :i64] :i64]] path :string] :string
+  (let [fd (i32 (call f "open" (cs f path) 0 0))]
+    (if (< fd 0) ""
+      (let [n (b/cc f (b/sym f "lseek") fd 0 2 0 0)
+            buf (malloc f (+ n 8))
+            got (b/cc f (b/sym f "pread") fd buf n 0 0)
+            c (call f "close" fd 0 0)]
+        (if (= got n) (mem->string f buf n) "")))))
+
+;; write s to path through path.tmp and rename (a reader never sees half a file); 0 or -1
+(defn spit [f [:fn [[:i64 :i64 :i64] :i64]] path :string s :string] :i64
+  (let [tmp (string-concat path ".tmp")
+        fd (i32 (call f "creat" (cs f tmp) 420 0))]
+    (if (< fd 0) -1
+      (let [w (b/cc f (b/sym f "write") fd (cs f s) (string-length s) 0 0)
+            c (call f "close" fd 0 0)]
+        (if (= w (string-length s)) (i32 (call f "rename" (cs f tmp) (cs f path) 0))
+          (let [u (call f "unlink" (cs f tmp) 0 0)] -1))))))
+
+(defn rm-file [f [:fn [[:i64 :i64 :i64] :i64]] path :string] :i64 (i32 (call f "unlink" (cs f path) 0 0)))
+(defn mv [f [:fn [[:i64 :i64 :i64] :i64]] a :string c :string] :i64 (i32 (call f "rename" (cs f a) (cs f c) 0)))
+(defn rmdir [f [:fn [[:i64 :i64 :i64] :i64]] path :string] :i64 (i32 (call f "rmdir" (cs f path) 0 0)))
+
+;; mkdir -p (mode 0755); 0 when path is a directory afterwards
+(defn mkdirs [f [:fn [[:i64 :i64 :i64] :i64]] path :string] :i64
+  (let [n (string-length path)
+        u (loop [i 1]
+            (if (> i n) 0
+              (let [z (if (or (= i n) (= (byte-of path i) 47)) (call f "mkdir" (cs f (sub path 0 i)) 493 0) 0)]
+                (recur (+ i 1)))))]
+    (if (dir? f path) 0 -1)))
+
+;; insertion sort of the lines of s (directory listings are short)
+(defn sort-lines [s :string] :string
+  (let [n (line-count s)]
+    (loop [k 0 acc ""]
+      (if (= k n) acc
+        (let [l (line-at s k)
+              m (line-count acc)
+              pos (loop [j 0] (if (= j m) m (if (> (string-compare (line-at acc j) l) 0) j (recur (+ j 1)))))
+              before (loop [j 0 x ""] (if (= j pos) x (recur (+ j 1) (string-concat x (string-concat (line-at acc j) "\n")))))
+              after (loop [j pos x ""] (if (= j m) x (recur (+ j 1) (string-concat x (string-concat (line-at acc j) "\n")))))]
+          (recur (+ k 1) (string-concat before (string-concat l (string-concat "\n" after)))))))))
+
+;; the names in directory path (no . or ..), one per line, sorted; "" when it is missing
+(defn list-dir [f [:fn [[:i64 :i64 :i64] :i64]] path :string] :string
+  (let [d (call f "opendir" (cs f path) 0 0)]
+    (if (= d 0) ""
+      (let [all (loop [acc ""]
+                  (let [e (call f "readdir" d 0 0)]
+                    (if (= e 0) acc
+                      (let [nl (bit-and (b/peek f (+ e 18)) 65535)
+                            nm (mem->string f (+ e 21) nl)]
+                        (if (or (eq? nm ".") (eq? nm "..") (ends? nm ".tmp")) (recur acc)
+                          (recur (string-concat acc (string-concat nm "\n"))))))))
+            c (call f "closedir" d 0 0)]
+        (sort-lines all)))))
+
+;; ---- processes ----
+;; 1 when pid is alive
+(defn alive? [f [:fn [[:i64 :i64 :i64] :i64]] p :i64] :bool (and (> p 0) (= (i32 (call f "kill" p 0 0)) 0)))
+(defn signal [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 sig :i64] :i64 (i32 (call f "kill" p sig 0)))
+;; the executable path of pid (proc_pidpath), "" when unknown
+(defn pid-path [f [:fn [[:i64 :i64 :i64] :i64]] p :i64] :string
+  (let [buf (malloc f 4104) n (i32 (call f "proc_pidpath" p buf 4096))]
+    (if (<= n 0) "" (mem->string f buf n))))
+;; reap a child if it has exited: its pid, 0 when it is still running
+(defn reap [f [:fn [[:i64 :i64 :i64] :i64]] p :i64] :i64 (let [st (malloc f 8)] (i32 (call f "waitpid" p st 1))))
+
+;; the argv vector of C strings for args (one argument per line of the text)
+(defn argv-of [f [:fn [[:i64 :i64 :i64] :i64]] args :string] :i64
+  (let [n (line-count args) v (malloc f (* 8 (+ n 1)))
+        u (loop [k 0] (if (= k n) (b/poke f (+ v (* 8 k)) 0) (let [z (b/poke f (+ v (* 8 k)) (cs f (line-at args k)))] (recur (+ k 1)))))]
+    v))
+(defn environ [f [:fn [[:i64 :i64 :i64] :i64]]] :i64 (b/peek f (b/cc f (b/sym f "_NSGetEnviron") 0 0 0 0 0)))
+
+;; start path with args (one per line, argv[0] first) in a new session, stdin from /dev/null and stdout and stderr
+;; appended to log: the child's pid, or -1
+(defn spawn-detached [f [:fn [[:i64 :i64 :i64] :i64]] path :string args :string log :string] :i64
+  (let [fa (malloc f 64) at (malloc f 64) pidp (malloc f 8)
+        a0 (call f "posix_spawn_file_actions_init" fa 0 0)
+        a1 (b/cc f (b/sym f "posix_spawn_file_actions_addopen") fa 0 (cs f "/dev/null") 0 0)
+        a2 (b/cc f (b/sym f "posix_spawn_file_actions_addopen") fa 1 (cs f log) 521 420)
+        a3 (call f "posix_spawn_file_actions_adddup2" fa 1 2)
+        s0 (call f "posix_spawnattr_init" at 0 0)
+        s1 (call f "posix_spawnattr_setflags" at 1024 0)
+        r (i32 (cc6 f (b/sym f "posix_spawn") pidp (cs f path) fa at (argv-of f args) (environ f)))]
+    (if (= r 0) (i32 (b/peek f pidp)) -1)))
+
+;; replace this process with path and args (one per line): returns only when execve fails
+(defn exec [f [:fn [[:i64 :i64 :i64] :i64]] path :string args :string] :i64
+  (i32 (call f "execve" (cs f path) (argv-of f args) (environ f))))

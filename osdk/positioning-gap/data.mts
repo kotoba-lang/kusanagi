@@ -30,7 +30,7 @@ import type {
 } from "./types.mts";
 import { GAP_SCORE } from "./gap-score.mts";
 
-export const AS_OF = "2026-12-16T08:43:00Z";
+export const AS_OF = "2026-12-16T10:40:00Z";
 const T = AS_OF;
 
 const MK = "https://github.com/kotoba-lang/murakumo/blob/b03c2d8a";
@@ -175,6 +175,8 @@ export const facts: CurrentStateFact[] = [
   fact("f-engine-metal-only", "Engine backends", "Metal only; no CPU, Vulkan, CUDA or Wasm path in engine/.", "repo-history", `${MK}/engine/src/murakumo/engine/metal.kotoba`),
   fact("f-engine-built-by-amu", "Engine toolchain", "The engine is a Kotoba program compiled by Amu selfhost (bin/amu); benchmark records pin the compiler build.", "repo-history", `${MK}/README.md ; bench/results/2026-11-15-e2-decode/README.md`),
   fact("f-engine-oracle-gate", "Engine correctness gate", "Every build passes a gate with must-fail mutants and digest / wrong-model refusals; the GGUF is digest-checked before load.", "repo-history", `${MK}/README.md#benchmarks ; docs/engine-plan.md (E1)`),
+  fact("f-engine-cli", "Engine CLI", "kusanagi, an Amu-built Kotoba CLI (engine/cli.kotoba, engine/src/kusanagi/cli/; only libSystem linked, CFNetwork for HTTPS through dlsym), has serve, run, pull, list (ls), ps, rm, show and stop with Ollama v0.40.22's names, columns and messages. On a Mac, engine/tools/cli-check.mts passed 27 checks: pull of the pinned Qwen3.5-4B Q4_K_M (HTTPS download of 2.7 GB in 342 s, digest verified; a tampered digest and an http:// entry refused, no blob left) -> run (starts kusanagi-serve, answers 'Paris', equals the /v1 reply) -> ps -> stop -> serve -> rm. The library is a built-in digest-pinned table; KUSANAGI_LIBRARY adds entries (the s-model-store seam).", "live-probe", "kotoba-lang/kusanagi:docs/engine-cli.md ; kotoba-lang/kusanagi:bench/results/2026-12-16-s-cli/summary.json"),
+  fact("f-engine-cli-ci", "Engine CLI on CI", "The awai-vm engine job on gad runs engine/tools/cli-contract.test.mts (commands, messages, loopback-only, https + digest pins, refused fleet ports, store layout, and the passing Mac record with its SHA256SUMS); it cannot run the Mach-O binary: the CLI is macOS-only (Metal engine, CFNetwork HTTPS, _NSGet*, proc_pidpath) and gad runs Linux with no network.", "repo-history", "kotoba-lang/kusanagi:.awai/ci.json ; engine/tools/cli-contract.test.mts"),
   fact("f-no-model-cli", "Model CLI", "The installed `murakumo` CLI is the cljk node/control-plane CLI (node init, doctor, join); there is no pull/run/serve/list/ps/rm for local models.", "repo-history", `${MK}/README.md#quick-start ; src/murakumo/`),
   fact("f-no-native-api", "Native /api", "No component serves /api/generate or /api/chat; the fleet router only probes backends' /api/tags as a health path.", "repo-history", `${MK}/tools/fleet-router/router.mts`),
   fact("f-infer-registry", "Model registry", "infer.edn is a distributed-inference registry (shard plans, head/worker memory policy) for the fleet, not a per-user model config or library.", "repo-history", `${MK}/infer.edn ; README.md`),
@@ -215,13 +217,13 @@ const gap = (requirementId: string, status: GapStatus, factIds: string[], blocki
 });
 
 export const assessments: GapAssessment[] = [
-  gap("r-role-engine", "conflicting", ["f-readme-lead", "f-live-path", "f-engine-serve-v1"], ["s-cli", "s-readme"], "The engine binary now serves /v1 itself, but the README's Quick start still enrolls a node in front of another model server, and live traffic is served by Splash."),
+  gap("r-role-engine", "conflicting", ["f-readme-lead", "f-live-path", "f-engine-serve-v1", "f-engine-cli"], ["s-readme"], "The engine binary now serves /v1 itself and `kusanagi run` starts it with no other process, but the README's Quick start still enrolls a node in front of another model server, and live traffic is served by Splash."),
   gap("r-role-fleet-layer", "conflicting", ["f-fleet-in-repo", "f-cloud-has-gateway", "f-cloud-consumes-murakumo", "f-yamata-live"], ["s-move-router", "s-split-kusanagi"], "The fleet router has left for yamata; the cljk control plane stays in kotoba-lang/murakumo (the network), and the engine leaves for kotoba-lang/kusanagi instead."),
   gap("r-api-openai", "partial", ["f-engine-serve-v1", "f-engine-serve-process"], ["s-embeddings"], "The acceptance holds: a streamed /v1/chat/completions from the engine binary equals the greedy oracle. /v1/embeddings is missing; sampling fields are accepted and not applied; context is 512."),
   gap("r-api-native", "missing", ["f-no-native-api"], ["s-native-api"], "Ollama clients work against the fleet only because the backends are Ollama/llama-server."),
-  gap("r-mm-cli", "missing", ["f-no-model-cli"], ["s-cli"], "The current CLI manages a node, not models."),
+  gap("r-mm-cli", "partial", ["f-engine-cli", "f-engine-cli-ci"], ["s-cli-ci-host"], "Every subcommand exists and pull -> run -> rm passes on the pinned model on a Mac (record checked by CI); CI on gad checks the contract but cannot run the macOS binary, so the CI half of the acceptance waits for s-cli-ci-host."),
   gap("r-mm-config", "partial", ["f-infer-registry"], ["s-model-store"], "infer.edn and engine/profile.kotoba describe models, but for shard plans and kernel profiles, not as a user model file.", "hypothesis"),
-  gap("r-mm-library", "partial", ["f-engine-oracle-gate", "f-infer-registry"], ["s-model-store"], "Digest checks exist before load; there is no pull by name:tag or library manifest."),
+  gap("r-mm-library", "partial", ["f-engine-oracle-gate", "f-infer-registry"], ["s-model-store"], "`kusanagi pull name:tag` downloads over HTTPS, verifies the SHA-256 pin and deletes a tampered blob (s-cli), but the library is a built-in table of one model (qwen3.5:4b); there is no library manifest and qwen2.5:0.5b is not in it."),
   gap("r-mm-gguf", "met", ["f-engine-gguf"], [], "Q8_0 and Q4_K_M GGUF load and match the oracle."),
   gap("r-mm-families", "partial", ["f-engine-families"], ["s-families"], "Two families (Qwen2.5, Qwen3.5); no MoE."),
   gap("r-mm-offload", "missing", ["f-no-offload", "f-engine-metal-only"], ["s-cpu", "s-offload"], "Needs a CPU path first.", "hypothesis"),
@@ -237,7 +239,7 @@ export const assessments: GapAssessment[] = [
   gap("r-wasm-browser", "missing", ["f-engine-metal-only", "f-amu-wasm", "f-amu-wgsl"], ["amu-wgsl", "s-wasm-browser"], "Amu emits browser Wasm; WGSL covers one kernel."),
   gap("r-wasm-wasi", "missing", ["f-engine-metal-only", "f-amu-wasm"], ["s-wasm-wasi"], "Amu WASI components exist; the engine needs its CPU path first."),
   gap("r-wasm-webview", "missing", ["f-engine-metal-only"], ["s-webview"], "Follows the browser build."),
-  gap("r-ops-install", "conflicting", ["f-readme-lead", "f-no-release"], ["s-cli", "s-readme", "s-release"], "install.sh installs a node CLI that needs a model server on :11434 and fleet enrollment."),
+  gap("r-ops-install", "conflicting", ["f-readme-lead", "f-no-release", "f-engine-cli"], ["s-readme", "s-release"], "`kusanagi run` works with no other process once kusanagi and kusanagi-serve are built from source on a Mac, but there is no release to install and install.sh still installs the node CLI that needs a model server on :11434 and fleet enrollment."),
   gap("r-ops-bench", "met", ["f-published-bench"], [], "AWAI-18 holds for every README number."),
   gap("r-ops-policy", "conflicting", ["f-sh-mjs"], ["s-split-kusanagi", "s-retire-external"], "81 .sh/.mjs files in kotoba-lang/murakumo, most in the control plane, which stays there; kotoba-lang/kusanagi must start with none (bench/kernels/*/run.sh go with the hand kernels at E7)."),
   gap("r-pkg-release", "missing", ["f-no-release"], ["s-release"], "No release of any kind."),
@@ -330,13 +332,14 @@ export const steps: MigrationStep[] = [
   step("s-serve-v1", "E4: tokenizer, chat template and streaming /v1 served by the engine binary (started in kotoba-lang/murakumo engine/, item 1182)", "kotoba-lang/kusanagi", ["s-record"], 10, "r-api-openai acceptance on Metal.", "done"),
   step("s-embeddings", "/v1/embeddings on the engine server", "kotoba-lang/kusanagi", ["s-serve-v1"], 3, "r-api-openai fully met: /v1/embeddings answers from the engine binary and equals llama.cpp's embedding for the same GGUF within a recorded tolerance."),
   step("s-native-api", "Ollama-style /api/* on the engine server", "kotoba-lang/kusanagi", ["s-serve-v1"], 4, "r-api-native acceptance."),
-  step("s-cli", "Engine CLI in Kotoba: serve, run, pull, list, ps, rm, show, stop", "kotoba-lang/kusanagi", ["s-serve-v1"], 5, "r-mm-cli acceptance."),
+  step("s-cli", "Engine CLI in Kotoba: serve, run, pull, list, ps, rm, show, stop", "kotoba-lang/kusanagi", ["s-serve-v1"], 5, "Every subcommand in the Amu-built CLI; pull -> run -> rm passes on a Mac (engine/tools/cli-check.mts) and CI checks the contract and that record.", "done"),
   step("s-model-store", "Model store, digest-pinned library manifest and Kotoba model file", "kotoba-lang/kusanagi", ["s-cli"], 6, "r-mm-library and r-mm-config acceptance."),
   step("s-move-router", "Move the TS fleet router, Orca gateway and supervisor out of the engine repo (to the Itonami app yamata)", "network-awai/app-itonami-yamata", ["s-record"], 4, "Live traffic answers from the yamata build (sha256 equal to yamata main); tools/fleet-router is gone from this repo.", "done"),
   step("s-move-control-plane", "Decide the control plane's home: it stays in kotoba-lang/murakumo as murakumo's node CLI and network library (decision d-control-plane-home)", "kotoba-lang/murakumo", ["s-record"], 0, "The decision and its evidence are recorded in this ontology; no cljk control-plane code moves.", "done"),
   step("s-retire-external", "Retire macos-client (Python/MLX, .mjs), Hermes profiles and remaining .sh/.mjs", "kotoba-lang/murakumo", ["s-split-kusanagi"], 2, "r-ops-policy acceptance in kotoba-lang/kusanagi; macos-client and Hermes profiles gone from kotoba-lang/murakumo."),
   step("s-kernels-amu", "E7: the engine loads Amu-emitted kernels only", "kotoba-lang/kusanagi", ["s-serve-v1", "amu-msl-kir2"], 10, "r-tc-kernels-amu acceptance; bench/kernels/ unused."),
   step("s-cpu", "CPU backend (aarch64, x86_64) in Kotoba", "kotoba-lang/kusanagi", ["s-serve-v1"], 12, "r-hw-cpu acceptance."),
+  step("s-cli-ci-host", "Run kusanagi pull -> run -> rm on the gad CI host (a Linux CLI build: HTTPS without CFNetwork, the CPU engine)", "kotoba-lang/kusanagi", ["s-cli", "s-cpu"], 4, "r-mm-cli fully met: the awai-vm engine job on gad runs pull -> run -> rm on a small model with the Amu-built x86_64-linux kusanagi."),
   step("s-families", "More families: Llama, Gemma, Mistral and one MoE", "kotoba-lang/kusanagi", ["s-kernels-amu"], 15, "r-mm-families acceptance."),
   step("s-vulkan", "Vulkan backend on 7735HS / gad", "kotoba-lang/kusanagi", ["amu-vulkan-exec", "s-kernels-amu"], 10, "r-hw-vulkan acceptance."),
   step("s-offload", "Automatic GPU/CPU offload with a ps split report", "kotoba-lang/kusanagi", ["s-cpu", "s-vulkan"], 6, "r-mm-offload acceptance."),
