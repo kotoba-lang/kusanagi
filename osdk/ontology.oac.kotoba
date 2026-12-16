@@ -1,0 +1,136 @@
+; Pure Kotoba S-form Companion Ontology for kotoba-lang/kusanagi
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology kotoba.lang.kusanagiinferenceengine.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:verification-state :confirmed)
+  (:as-of "2026-12-16")
+  (:authority "kotoba-lang/kusanagi")
+  (:iri-base "https://itonami.cloud/ns/kusanagi-inference-engine#")
+  (:imports ["lang/ontology-as-code.kotoba" "west-manifest/docs/process-cycle/ontology/oac/governance-core.kotoba" "itonami/ontology/oac-keisan-shushu.kotoba"])
+
+  (class :kusanagi-inference-engine/EngineBuild
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :confirmed)
+    (:primary-key :kusanagi-inference-engine/entityId)
+    (:required [:kusanagi-inference-engine/entityId :kusanagi-inference-engine/targetBackend :kusanagi-inference-engine/amuCommitHash :kusanagi-inference-engine/buildTimestamp :kusanagi-inference-engine/binarySizeBytes :kusanagi-inference-engine/isStaticLink])
+    (:invariant "Every KernelProgramSpec must declare exactly one backendTarget and must have a corresponding oracle when hasOracle is true.")
+    (:meaning "Defines the contract that a .kotoba.in file must satisfy to be compilable by Amu for a given backend."))
+
+  (class :kusanagi-inference-engine/KotobaKernelProgram
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :confirmed)
+    (:primary-key :kusanagi-inference-engine/entityId)
+    (:required [:kusanagi-inference-engine/entityId :kusanagi-inference-engine/kernelName :kusanagi-inference-engine/sourcePath :kusanagi-inference-engine/backendTarget :kusanagi-inference-engine/hasOracle :kusanagi-inference-engine/lastModified])
+    (:invariant "An EngineBuildManifest must reference a valid amuCommitHash and a single targetBackend; isStaticLink must be true for cpu-x86_64 targets.")
+    (:meaning "Records the provenance of a compiled binary including the Amu commit, target backend, and linked libraries."))
+
+  (class :kusanagi-inference-engine/ModelArtifact
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :confirmed)
+    (:primary-key :kusanagi-inference-engine/entityId)
+    (:required [:kusanagi-inference-engine/entityId :kusanagi-inference-engine/modelId :kusanagi-inference-engine/quantFormat :kusanagi-inference-engine/commitHash :kusanagi-inference-engine/fileSizeBytes :kusanagi-inference-engine/downloadTimestamp])
+    (:invariant "A ModelArtifactDescriptor must have a non-empty modelId and a valid quantFormat; fileSizeBytes must be positive.")
+    (:meaning "Describes a quantized model file pinned to a specific commit for reproducible inference."))
+
+  (class :kusanagi-inference-engine/BenchmarkRun
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :confirmed)
+    (:primary-key :kusanagi-inference-engine/entityId)
+    (:required [:kusanagi-inference-engine/entityId :kusanagi-inference-engine/kernelName :kusanagi-inference-engine/throughputToksPerSec :kusanagi-inference-engine/latencyMs :kusanagi-inference-engine/oracleMatch :kusanagi-inference-engine/runTimestamp])
+    (:invariant "A BenchmarkRunResult must have throughputToksPerSec > 0 and latencyMs > 0; oracleMatch is authoritative when hasOracle is true on the associ")
+    (:meaning "Captures the outcome of a single kernel benchmark execution against a C oracle."))
+
+  (class :kusanagi-inference-engine/HardwareBackend
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :confirmed)
+    (:primary-key :kusanagi-inference-engine/entityId)
+    (:required [:kusanagi-inference-engine/entityId :kusanagi-inference-engine/backendName :kusanagi-inference-engine/isGpuAccelerated :kusanagi-inference-engine/supportedOps :kusanagi-inference-engine/minOsVersion])
+    (:invariant "A ServingEndpointConfig must have endpointPath starting with /v1 and maxContextTokens >= 1; isStreaming must be true for chat/completions en")
+    (:meaning "Specifies the OpenAI-compatible API surface exposed by a running engine instance."))
+
+  (class :kusanagi-inference-engine/ServingEndpoint
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :confirmed)
+    (:primary-key :kusanagi-inference-engine/entityId)
+    (:required [:kusanagi-inference-engine/entityId :kusanagi-inference-engine/endpointPath :kusanagi-inference-engine/isStreaming :kusanagi-inference-engine/maxContextTokens :kusanagi-inference-engine/uptimeSeconds])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An OpenAI-compatible /v1 API endpoint exposed by a running Kusanagi engine instance."))
+
+  (relation :kusanagi-inference-engine/engineBuildsKernelProgram
+    (:from :kusanagi-inference-engine/EngineBuild)
+    (:to :kusanagi-inference-engine/KotobaKernelProgram)
+    (:foreign-key :kusanagi-inference-engine/entityId))
+
+  (relation :kusanagi-inference-engine/kernelProgramTargetsBackend
+    (:from :kusanagi-inference-engine/KotobaKernelProgram)
+    (:to :kusanagi-inference-engine/HardwareBackend)
+    (:foreign-key :kusanagi-inference-engine/entityId))
+
+  (relation :kusanagi-inference-engine/benchmarkRunTestsKernelProgram
+    (:from :kusanagi-inference-engine/BenchmarkRun)
+    (:to :kusanagi-inference-engine/KotobaKernelProgram)
+    (:foreign-key :kusanagi-inference-engine/entityId))
+
+  (relation :kusanagi-inference-engine/servingEndpointLoadsModelArtifact
+    (:from :kusanagi-inference-engine/ServingEndpoint)
+    (:to :kusanagi-inference-engine/ModelArtifact)
+    (:foreign-key :kusanagi-inference-engine/entityId))
+
+  (relation :kusanagi-inference-engine/engineBuildServesEndpoint
+    (:from :kusanagi-inference-engine/EngineBuild)
+    (:to :kusanagi-inference-engine/ServingEndpoint)
+    (:foreign-key :kusanagi-inference-engine/entityId))
+
+  (cross-relation :kusanagi-inference-engine/kusanagiInferenceEngineToRepositoryAnchor
+    (:from :kusanagi-inference-engine/EngineBuild)
+    (:target-ontology "west-manifest.governance-core")
+    (:to :gov/RepositoryAnchor)
+    (:foreign-key :kusanagi-inference-engine/repositoryAnchorId))
+
+  (cross-relation :kusanagi-inference-engine/kusanagiInferenceEngineToCanonicalParent
+    (:from :kusanagi-inference-engine/EngineBuild)
+    (:target-ontology "itonami.oac.keisan.shushu")
+    (:to :oac/SekaiShushuDomain)
+    (:foreign-key :kusanagi-inference-engine/canonicalTargetId))
+
+  (action :kusanagi-inference-engine/register-engine-build
+    (:target :kusanagi-inference-engine/EngineBuild)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Register a new compiled Kusanagi binary with its Amu commit and target backend."))
+
+  (action :kusanagi-inference-engine/run-kernel-benchmark
+    (:target :kusanagi-inference-engine/BenchmarkRun)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Execute a benchmark run for a Kotoba kernel program and record throughput, latency, and oracle match."))
+
+  (action :kusanagi-inference-engine/pin-model-artifact
+    (:target :kusanagi-inference-engine/ModelArtifact)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Pin a specific model commit and quantization format for use by the engine."))
+
+  (action :kusanagi-inference-engine/activate-serving-endpoint
+    (:target :kusanagi-inference-engine/ServingEndpoint)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Start or activate an OpenAI-compatible /v1 endpoint bound to an engine build and model."))
+
+  (action :kusanagi-inference-engine/validate-oracle-match
+    (:target :kusanagi-inference-engine/BenchmarkRun)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Re-run oracle comparison for a benchmark run and update the oracleMatch status."))
+
+)
