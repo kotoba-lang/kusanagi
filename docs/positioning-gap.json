@@ -399,6 +399,7 @@
         "critical": false,
         "evidenceStatus": "observed",
         "blockingStepIds": [
+          "amu-wasm-float",
           "amu-wgsl",
           "s-wasm-browser"
         ],
@@ -414,6 +415,8 @@
         "critical": false,
         "evidenceStatus": "observed",
         "blockingStepIds": [
+          "amu-wasm-float",
+          "amu-wasm-wasi",
           "s-wasm-wasi"
         ],
         "earliestMetDay": 17
@@ -511,6 +514,8 @@
         "amu-msl-kir2",
         "amu-vulkan-exec",
         "amu-wgsl",
+        "amu-wasm-float",
+        "amu-wasm-wasi",
         "amu-android",
         "amu-cuda",
         "s-serve-v1",
@@ -541,7 +546,7 @@
         "s-cuda"
       ],
       "lengthDays": 55,
-      "remainingEffortDays": 185,
+      "remainingEffortDays": 194,
       "schedule": [
         {
           "stepId": "s-record",
@@ -582,6 +587,22 @@
           "slack": 30,
           "critical": false,
           "drivenBy": null
+        },
+        {
+          "stepId": "amu-wasm-float",
+          "earliestStart": 0,
+          "earliestFinish": 3,
+          "slack": 39,
+          "critical": false,
+          "drivenBy": null
+        },
+        {
+          "stepId": "amu-wasm-wasi",
+          "earliestStart": 3,
+          "earliestFinish": 9,
+          "slack": 41,
+          "critical": false,
+          "drivenBy": "amu-wasm-float"
         },
         {
           "stepId": "amu-android",
@@ -1562,6 +1583,33 @@
       "observedAt": "2026-12-16T10:40:00Z"
     },
     {
+      "factId": "f-amu-wasm-float",
+      "subject": "Amu Wasm floating point",
+      "observedValue": "Both Amu wasm32 emitters refuse floating-point SIR (seed/81 xw-check-float and the standalone check): a program whose first float operation is i64-to-f32-rounded is refused by `bin/amu compile X --target wasm32` with E7101 detail 8 (the SIR unary op) and by the full compiler's `--target wasm32-browser` with E7101 detail 36 (UOP-I64-TO-F32). The engine's arithmetic is f32 and f64, so no engine path reaches Wasm until Amu lowers BOP/CC/UOP float SIR to Wasm f32/f64 instructions (observed 2026-12-16 with bin/amu and seed/bootstrap/aarch64-macos/amu-full-root.macho at amu 658080844).",
+      "status": "observed",
+      "evidenceKind": "repo-history",
+      "evidenceRef": "https://github.com/kotoba-lang/amu/blob/658080844/seed/81-wasm32.kotoba",
+      "observedAt": "2026-12-16T10:40:00Z"
+    },
+    {
+      "factId": "f-amu-wasm-project",
+      "subject": "Amu Wasm several modules",
+      "observedValue": "`--target wasm32-browser` refuses --source-path and mapped source locks with E7107 (the locked project linker is not implemented), and the standalone `--target wasm32` takes one source with scalar functions only (no vectors or strings). The engine is 20+ modules; a build needs one bundled source (as the x86_64-linux B2 build of s-cpu does) or an Amu project linker for wasm32.",
+      "status": "observed",
+      "evidenceKind": "repo-history",
+      "evidenceRef": "https://github.com/kotoba-lang/amu/blob/658080844/seed/81-wasm32.kotoba",
+      "observedAt": "2026-12-16T10:40:00Z"
+    },
+    {
+      "factId": "f-amu-wasm-host",
+      "subject": "Amu Wasm host interface",
+      "observedValue": "The wasm32-browser runtime (seed/82) imports only kotoba:host (write, cap, now, exit, input) and exports memory and start(fuel); a granted :fs/app-data read returns a whole page-supplied file into the 64 MiB string pool, with no range read. There is no WASI import set (preview1 or the component model) and the raw load/store intrinsics are runtime-only, so the engine's platform boot function (amu ADR 0405: load, store, C calls such as open/pread/malloc) has no wasm32 counterpart and wasmtime cannot run the module without a host for kotoba:host.",
+      "status": "observed",
+      "evidenceKind": "repo-history",
+      "evidenceRef": "https://github.com/kotoba-lang/amu/blob/658080844/seed/82-wasm32-rt.kotoba",
+      "observedAt": "2026-12-16T10:40:00Z"
+    },
+    {
       "factId": "f-amu-android",
       "subject": "Amu Android",
       "observedValue": "ELF64 ET_DYN / PIC / PLT / GOT emitter and verifier for the Android Bionic linker64, then a live multi-module Bionic link (KOTOBA-1045, KOTOBA-1047); not a qualified public target yet.",
@@ -1878,13 +1926,16 @@
       "factIds": [
         "f-engine-metal-only",
         "f-amu-wasm",
-        "f-amu-wgsl"
+        "f-amu-wgsl",
+        "f-amu-wasm-float",
+        "f-amu-wasm-project"
       ],
       "blockingStepIds": [
+        "amu-wasm-float",
         "amu-wgsl",
         "s-wasm-browser"
       ],
-      "note": "Amu emits browser Wasm; WGSL covers one kernel."
+      "note": "Amu emits browser Wasm, but without floating point; WGSL covers one kernel family."
     },
     {
       "assessmentId": "gap:r-wasm-wasi",
@@ -1894,12 +1945,17 @@
       "evidenceStatus": "observed",
       "factIds": [
         "f-engine-metal-only",
-        "f-amu-wasm"
+        "f-amu-wasm",
+        "f-amu-wasm-float",
+        "f-amu-wasm-project",
+        "f-amu-wasm-host"
       ],
       "blockingStepIds": [
+        "amu-wasm-float",
+        "amu-wasm-wasi",
         "s-wasm-wasi"
       ],
-      "note": "Amu WASI components exist; the engine needs its CPU path first."
+      "note": "Blocked by Amu: its wasm32 emitters refuse floating point and have no WASI host interface; the engine also needs its CPU path (s-cpu)."
     },
     {
       "assessmentId": "gap:r-wasm-webview",
@@ -2526,8 +2582,34 @@
       "acceptance": "Every engine kernel translates and runs on WebGPU with the SPIR-V result."
     },
     {
-      "stepId": "amu-android",
+      "stepId": "amu-wasm-float",
       "ordinal": 6,
+      "title": "Amu wasm32 emitters lower floating-point SIR to Wasm f32/f64 instructions",
+      "repo": "kotoba-lang/amu",
+      "dependsOn": [],
+      "effortDays": 3,
+      "effortStatus": "hypothesis",
+      "status": "not-started",
+      "requiresOwner": false,
+      "acceptance": "f32 and f64 programs compiled with --target wasm32 and --target wasm32-browser give the same results under wasmtime as the native build (f-amu-wasm-float closed)."
+    },
+    {
+      "stepId": "amu-wasm-wasi",
+      "ordinal": 7,
+      "title": "Amu wasm32-wasi target: WASI imports and a platform route for the engine's boot function",
+      "repo": "kotoba-lang/amu",
+      "dependsOn": [
+        "amu-wasm-float"
+      ],
+      "effortDays": 6,
+      "effortStatus": "hypothesis",
+      "status": "not-started",
+      "requiresOwner": false,
+      "acceptance": "An Amu-built wasm32-wasi module reads argv, a preopened file by range and writes stdout under wasmtime with no host other than wasmtime (f-amu-wasm-host closed)."
+    },
+    {
+      "stepId": "amu-android",
+      "ordinal": 8,
       "title": "Amu qualifies an Android Bionic program target",
       "repo": "kotoba-lang/amu",
       "dependsOn": [],
@@ -2539,7 +2621,7 @@
     },
     {
       "stepId": "amu-cuda",
-      "ordinal": 7,
+      "ordinal": 9,
       "title": "Amu selfhost CUDA route (PTX emission + executor)",
       "repo": "kotoba-lang/amu",
       "dependsOn": [
@@ -2553,7 +2635,7 @@
     },
     {
       "stepId": "s-serve-v1",
-      "ordinal": 8,
+      "ordinal": 10,
       "title": "E4: tokenizer, chat template and streaming /v1 served by the engine binary (started in kotoba-lang/murakumo engine/, item 1182)",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2567,7 +2649,7 @@
     },
     {
       "stepId": "s-embeddings",
-      "ordinal": 9,
+      "ordinal": 11,
       "title": "/v1/embeddings on the engine server",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2581,7 +2663,7 @@
     },
     {
       "stepId": "s-native-api",
-      "ordinal": 10,
+      "ordinal": 12,
       "title": "Ollama-style /api/* on the engine server",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2595,7 +2677,7 @@
     },
     {
       "stepId": "s-cli",
-      "ordinal": 11,
+      "ordinal": 13,
       "title": "Engine CLI in Kotoba: serve, run, pull, list, ps, rm, show, stop",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2609,7 +2691,7 @@
     },
     {
       "stepId": "s-model-store",
-      "ordinal": 12,
+      "ordinal": 14,
       "title": "Model store, digest-pinned library manifest and Kotoba model file",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2623,7 +2705,7 @@
     },
     {
       "stepId": "s-move-router",
-      "ordinal": 13,
+      "ordinal": 15,
       "title": "Move the TS fleet router, Orca gateway and supervisor out of the engine repo (to the Itonami app yamata)",
       "repo": "network-awai/app-itonami-yamata",
       "dependsOn": [
@@ -2637,7 +2719,7 @@
     },
     {
       "stepId": "s-move-control-plane",
-      "ordinal": 14,
+      "ordinal": 16,
       "title": "Decide the control plane's home: it stays in kotoba-lang/murakumo as murakumo's node CLI and network library (decision d-control-plane-home)",
       "repo": "kotoba-lang/murakumo",
       "dependsOn": [
@@ -2651,7 +2733,7 @@
     },
     {
       "stepId": "s-retire-external",
-      "ordinal": 15,
+      "ordinal": 17,
       "title": "Retire macos-client (Python/MLX, .mjs), Hermes profiles and remaining .sh/.mjs",
       "repo": "kotoba-lang/murakumo",
       "dependsOn": [
@@ -2665,7 +2747,7 @@
     },
     {
       "stepId": "s-kernels-amu",
-      "ordinal": 16,
+      "ordinal": 18,
       "title": "E7: the engine loads Amu-emitted kernels only",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2680,7 +2762,7 @@
     },
     {
       "stepId": "s-cpu",
-      "ordinal": 17,
+      "ordinal": 19,
       "title": "CPU backend (aarch64, x86_64) in Kotoba",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2694,7 +2776,7 @@
     },
     {
       "stepId": "s-cli-ci-host",
-      "ordinal": 18,
+      "ordinal": 20,
       "title": "Run kusanagi pull -> run -> rm on the gad CI host (a Linux CLI build: HTTPS without CFNetwork, the CPU engine)",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2709,7 +2791,7 @@
     },
     {
       "stepId": "s-families",
-      "ordinal": 19,
+      "ordinal": 21,
       "title": "More families: Llama, Gemma, Mistral and one MoE",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2723,7 +2805,7 @@
     },
     {
       "stepId": "s-vulkan",
-      "ordinal": 20,
+      "ordinal": 22,
       "title": "Vulkan backend on 7735HS / gad",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2738,7 +2820,7 @@
     },
     {
       "stepId": "s-offload",
-      "ordinal": 21,
+      "ordinal": 23,
       "title": "Automatic GPU/CPU offload with a ps split report",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2753,7 +2835,7 @@
     },
     {
       "stepId": "s-android",
-      "ordinal": 22,
+      "ordinal": 24,
       "title": "Engine on Awai OS (CPU first)",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2768,7 +2850,7 @@
     },
     {
       "stepId": "s-cuda",
-      "ordinal": 23,
+      "ordinal": 25,
       "title": "CUDA backend",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2783,24 +2865,27 @@
     },
     {
       "stepId": "s-wasm-wasi",
-      "ordinal": 24,
+      "ordinal": 26,
       "title": "WASI component build (CPU)",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
-        "s-cpu"
+        "s-cpu",
+        "amu-wasm-float",
+        "amu-wasm-wasi"
       ],
       "effortDays": 5,
       "effortStatus": "hypothesis",
-      "status": "not-started",
+      "status": "in-progress",
       "requiresOwner": false,
       "acceptance": "r-wasm-wasi acceptance."
     },
     {
       "stepId": "s-wasm-browser",
-      "ordinal": 25,
+      "ordinal": 27,
       "title": "Browser build: wasm32 + WebGPU",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
+        "amu-wasm-float",
         "amu-wgsl",
         "s-kernels-amu",
         "s-cpu"
@@ -2813,7 +2898,7 @@
     },
     {
       "stepId": "s-webview",
-      "ordinal": 26,
+      "ordinal": 28,
       "title": "Verify the browser build in Awai OS WebView 157",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2828,7 +2913,7 @@
     },
     {
       "stepId": "s-readme",
-      "ordinal": 27,
+      "ordinal": 29,
       "title": "Rewrite the kusanagi README engine-first (Quick start: install, kusanagi run)",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2844,7 +2929,7 @@
     },
     {
       "stepId": "s-release",
-      "ordinal": 28,
+      "ordinal": 30,
       "title": "Signed releases per target with a reproducible-digest CI job",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
