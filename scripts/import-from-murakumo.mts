@@ -24,6 +24,7 @@ export const IMPORT_PATHS: readonly string[] = [
   "osdk/",
   "docs/engine-plan.md",
   "docs/engine-profiles.md",
+  "docs/engine-serve.md",
   "docs/inference-roadmap.md",
   "docs/benchmarks.md",
   "docs/media-generation-roadmap.md",

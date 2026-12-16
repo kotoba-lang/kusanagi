@@ -18,6 +18,34 @@
           "run": "node --test scripts/import-from-murakumo.test.mts"
         }
       ]
+    },
+    {
+      "id": "engine",
+      "steps": [
+        {
+          "id": "serve-contract",
+          "run": "node --test engine/tools/serve-contract.test.mts"
+        }
+      ]
+    },
+    {
+      "id": "osdk",
+      "install": [
+        "pnpm --dir osdk/positioning-gap install --frozen-lockfile",
+        "pnpm --dir osdk/engine-comparison install --frozen-lockfile"
+      ],
+      "steps": [
+        {
+          "id": "positioning-gap",
+          "run": "pnpm run check",
+          "workdir": "osdk/positioning-gap"
+        },
+        {
+          "id": "engine-comparison",
+          "run": "pnpm run check",
+          "workdir": "osdk/engine-comparison"
+        }
+      ]
     }
   ]
 }
