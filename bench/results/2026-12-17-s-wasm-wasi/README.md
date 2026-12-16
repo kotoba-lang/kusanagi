@@ -24,7 +24,8 @@ it can read is the one given with `--dir`. There are no sockets in preview 1, so
 - **Engine source:** kotoba-lang/kusanagi `642074d` (branch `claude/s-wasm-wasi-plat`), bundled with
   `engine/tools/bundle.mts` (roots `engine/src` and `engine/plat/wasi`): `cpu-gate.kotoba` sha256
   `53c4c98a21f8f26388aec5e222c88571866ba2fb523c5bbfc20aa4c95533af0b`.
-- **Compiler:** kotoba-lang/amu `3045d066193c1e8713fe4ad1e9354750c53dca30` (amu#1946, `--target wasm32-wasi`),
+- **Compiler:** kotoba-lang/amu `c37bfd2a559bf0a93d0d34342d50315f1758cc4c` (amu#1946 merged, `--target wasm32-wasi`;
+  the same tree as its head `3045d0661`),
   `seed/bootstrap/aarch64-macos/amu-full-root.macho` sha256
   `1f38c8a3de5cea083d6134e1872bbe1d516924a48fe8a956eb85f872e629d390`, on 21mbp.
 - **Module:** `kusanagi-cpu-gate.wasm`, 140,594 bytes, 395 functions, sha256

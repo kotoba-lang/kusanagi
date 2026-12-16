@@ -1737,10 +1737,10 @@
     {
       "factId": "f-amu-wasm-host",
       "subject": "Amu Wasm host interface",
-      "observedValue": "`--target wasm32-wasi` (amu ADR 0414, kotoba-lang/amu#1946) emits the wasm32-browser module with the 10 wasi_snapshot_preview1 imports (fd_write, fd_read, fd_pread, path_open, fd_close, args_sizes_get, args_get, clock_time_get, proc_exit, fd_filestat_get) in place of kotoba:host, and exports memory and _start. A guest may call the runtime's kxrt-w- functions (raw memory, a state page, alloc, argv, read-only open / ranged pread / size / close under the first preopened directory, write, the monotonic clock, exit) and no other runtime function (E7101). scripts/seed/wasm32-wasi.test.mts runs it under wasmtime (aarch64-macos) and node:wasi (x86_64-linux, Amu's .awai/ci.json job wasm32). The module is a preview 1 core module, not a component.",
+      "observedValue": "`--target wasm32-wasi` (amu ADR 0414, kotoba-lang/amu#1946, c37bfd2a5) emits the wasm32-browser module with the 10 wasi_snapshot_preview1 imports (fd_write, fd_read, fd_pread, path_open, fd_close, args_sizes_get, args_get, clock_time_get, proc_exit, fd_filestat_get) in place of kotoba:host, and exports memory and _start. A guest may call the runtime's kxrt-w- functions (raw memory, a state page, alloc, argv, read-only open / ranged pread / size / close under the first preopened directory, write, the monotonic clock, exit) and no other runtime function (E7101). scripts/seed/wasm32-wasi.test.mts runs it under wasmtime (aarch64-macos) and node:wasi (x86_64-linux, Amu's .awai/ci.json job wasm32). The module is a preview 1 core module, not a component.",
       "status": "observed",
       "evidenceKind": "repo-history",
-      "evidenceRef": "https://github.com/kotoba-lang/amu/pull/1946 ; https://github.com/kotoba-lang/amu/blob/main/docs/adr/0414-wasm32-wasi-target.md",
+      "evidenceRef": "https://github.com/kotoba-lang/amu/pull/1946 ; https://github.com/kotoba-lang/amu/blob/c37bfd2a5/docs/adr/0414-wasm32-wasi-target.md",
       "observedAt": "2026-12-16T12:20:00Z"
     },
     {
