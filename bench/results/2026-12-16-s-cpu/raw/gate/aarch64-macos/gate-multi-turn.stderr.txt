@@ -1,0 +1,2 @@
+greedy 7525 803 369 2972 32 22891 159034 248046
+cpu-ns platform aarch64-macos prompt-tokens 41 prompt 2776547386166 decode-steps 7 decode 133165807250

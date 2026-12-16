@@ -1,0 +1,30 @@
+(ns kusanagi.logit-debug
+  (:require [kusanagi.engine.base :as b]
+            [kusanagi.engine.plat :as plat]
+            [kusanagi.engine.cpu.cli :as cli]
+            [kusanagi.engine.cpu.qwen35 :as q35])
+  (:export [main]))
+
+;; debug only (not committed): prefill the ids, print the logits (x 1e6, truncated) of --a and --b and the top 5
+(defn- milli [A :vector-i64 i :i64] :i64 (f32-to-i64-truncating (f32-mul (__r6-as :f32 (vector-at A (+ (q35/oLG) i))) (i64-to-f32-rounded 1000000))))
+(defn main [] :i64
+  (let [f (plat/boot)
+        ac (cli/argc f) av (cli/argv f)
+        ids (cli/ids f (cli/flag f ac av "--ids" ""))
+        a (cli/digits f (cli/flag f ac av "--a" "0") "--a")
+        bb (cli/digits f (cli/flag f ac av "--b" "0") "--b")
+        M (q35/load f (cli/flag f ac av "--model" "") (cli/flag f ac av "--digest" ""))
+        rs (q35/reset! M)
+        id0 (q35/prefill! f M ids (vector-count ids) (vector-alloc (q35/nb)))
+        A (q35/m-A M)
+        R (q35/m-R M)
+        top (loop [k 0 txt "top"]
+              (if (= k 5) txt
+                (let [bi (loop [i 0 best -1 bv -2000000000000]
+                           (if (= i 248320) best
+                             (let [v (milli A i)] (if (> v bv) (recur (+ i 1) i v) (recur (+ i 1) best bv)))))
+                      t2 (string-concat txt (string-concat " " (string-concat (string-from-i64 bi) (string-concat ":" (string-from-i64 (milli A bi))))))
+                      z (vector-assoc! A (+ (q35/oLG) bi) (__r6-as :i64 (i64-to-f32-rounded -1000000)))]
+                  (recur (+ k 1) t2))))
+        w (b/wr-text f R (string-concat "argmax " (string-concat (string-from-i64 id0) (string-concat "\n" (string-concat top "\n")))))]
+    0))

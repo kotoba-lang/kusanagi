@@ -1,0 +1,59 @@
+(ns kusanagi.engine.cpu.cli
+  (:require [kusanagi.engine.base :as b]))
+
+;; Command-line arguments of the CPU-backend programs (s-cpu): argc and argv through _NSGetArgc / _NSGetArgv (libSystem on
+;; macOS; the x86_64-linux platform module answers the same two names from the process's own stack).
+
+(defn- printable [] :string " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~")
+(defn- R [f [:fn [[:i64 :i64 :i64] :i64]]] :vector-i64 (vector-i64 0 0 0 (b/sym f "malloc")))
+(defn die [f [:fn [[:i64 :i64 :i64] :i64]] s :string] :i64 (let [w (b/wr-text f (R f) s)] (vector-at [0] 1)))
+
+;; the C string at p (printable ASCII only: a path, a name or a list of numbers)
+(defn cstring [f [:fn [[:i64 :i64 :i64] :i64]] p :i64] :string
+  (loop [i 0 acc ""]
+    (let [c (bit-and (b/peek f (+ p i)) 255)]
+      (cond
+        (= c 0) acc
+        (or (< c 32) (> c 126)) (string-from-i64 (die f "refused: an argument is not printable ASCII\n"))
+        :else (recur (+ i 1) (string-concat acc (string-substring (printable) (- c 32) (- c 31))))))))
+
+(defn argc [f [:fn [[:i64 :i64 :i64] :i64]]] :i64 (bit-and (b/peek f (b/cc f (b/sym f "_NSGetArgc") 0 0 0 0 0)) 4294967295))
+(defn argv [f [:fn [[:i64 :i64 :i64] :i64]]] :i64 (b/peek f (b/cc f (b/sym f "_NSGetArgv") 0 0 0 0 0)))
+(defn arg [f [:fn [[:i64 :i64 :i64] :i64]] av :i64 i :i64] :string (cstring f (b/peek f (+ av (* 8 i)))))
+
+;; the value after flag name, or d
+(defn flag [f [:fn [[:i64 :i64 :i64] :i64]] ac :i64 av :i64 name :string d :string] :string
+  (loop [i 1]
+    (if (>= (+ i 1) ac) d
+      (if (string=? (arg f av i) name) (arg f av (+ i 1)) (recur (+ i 1))))))
+
+;; a decimal number below 10^9
+(defn digits [f [:fn [[:i64 :i64 :i64] :i64]] s :string what :string] :i64
+  (let [v (vector-i64-from-bytes (string-to-utf8 s))]
+    (if (= (vector-count v) 0) (die f (string-concat "refused: " (string-concat what " is empty\n")))
+      (loop [i 0 x 0]
+        (if (= i (vector-count v)) x
+          (let [c (vector-at v i)]
+            (if (and (>= c 48) (<= c 57) (< x 100000000)) (recur (+ i 1) (+ (* x 10) (- c 48)))
+              (die f (string-concat "refused: " (string-concat what " is not a number\n"))))))))))
+
+;; comma-separated decimal ids
+(defn ids [f [:fn [[:i64 :i64 :i64] :i64]] s :string] :vector-i64
+  (let [v (vector-i64-from-bytes (string-to-utf8 s))
+        n (vector-count v)
+        cnt (loop [i 0 c 1] (if (= i n) c (recur (+ i 1) (if (= (vector-at v i) 44) (+ c 1) c))))
+        out (vector-alloc cnt)
+        k (loop [i 0 k 0 x 0 seen 0]
+            (if (= i n) (if (= seen 0) (die f "refused: an empty id in --ids\n") (let [z (vector-assoc! out k x)] (+ k 1)))
+              (let [c (vector-at v i)]
+                (cond (= c 44) (if (= seen 0) (die f "refused: an empty id in --ids\n") (let [z (vector-assoc! out k x)] (recur (+ i 1) (+ k 1) 0 0)))
+                      (and (>= c 48) (<= c 57) (< x 100000000)) (recur (+ i 1) k (+ (* x 10) (- c 48)) 1)
+                      :else (die f "refused: --ids holds something other than comma-separated numbers\n")))))]
+    out))
+
+;; nanoseconds of t mach_absolute_time ticks
+(defn ticks-ns [f [:fn [[:i64 :i64 :i64] :i64]] t :i64] :i64
+  (let [tb (+ (b/scratch f) 192)
+        u (b/cc f (b/sym f "mach_timebase_info") tb 0 0 0 0)
+        w (b/peek f tb)]
+    (quot (* t (bit-and w 4294967295)) (u64-shift-right w 32))))

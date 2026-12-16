@@ -1,0 +1,231 @@
+(ns kusanagi.engine.cpu.qwen35
+  (:require [kusanagi.engine.base :as b]
+            [kusanagi.engine.profile :as pr]
+            [kusanagi.engine.cpu.fmath :as fm]
+            [kusanagi.engine.cpu.mv :as mv]
+            [kusanagi.engine.cpu.ops :as op]))
+
+;; Qwen3.5 (the qwen35 profile, Qwen3.5-4B) on the CPU backend (migration step s-cpu, docs/engine-cpu.md): the same
+;; profile, file checks and forward pass as the Metal route (model/qwen35.kotoba), computed by Kotoba on one core.
+;; Gated DeltaNet layer: RMSNorm; q|k|v, z, alpha, beta matvecs; conv1d + SiLU with its state, delta rule, gated
+;; RMSNorm; out matvec into the residual. Gated attention layer: RMSNorm; q|gate, k, v matvecs; q/k norm + RoPE +
+;; KV store; attention times sigmoid(gate); output matvec into the residual. Then RMSNorm, gate and up matvecs,
+;; SwiGLU, down matvec into the residual. Final RMSNorm, the tied head over the embedding table, argmax.
+;; A pass takes up to nb tokens: the matvecs read each weight once for all of them.
+
+;; arena A offsets (f32 words). Token j of a pass has its own activations at + j (ts).
+(defn oX [] :i64 0)
+(defn oH [] :i64 2560)
+(defn oQ [] :i64 5120)
+(defn oZ [] :i64 13312)
+(defn oAB [] :i64 17408)
+(defn oY [] :i64 17472)
+(defn oK [] :i64 21568)
+(defn oV [] :i64 22592)
+(defn oFG [] :i64 23616)
+(defn oFU [] :i64 32832)
+(defn ts [] :i64 42048)
+(defn nb [] :i64 16)
+(defn oCO [] :i64 672768)
+(defn oQK [] :i64 680960)
+(defn oSC [] :i64 681216)
+(defn oLG [] :i64 681728)
+(defn oROPE [] :i64 930048)
+(defn oKC [] :i64 962816)
+(defn oVC [] :i64 5157120)
+(defn oCONV [] :i64 9351424)
+(defn oSSM [] :i64 9941248)
+(defn arena-words [] :i64 22524160)
+;; positions the KV cache holds (as the Metal route)
+(defn tmax [] :i64 512)
+
+;; the model M: 0 weights address, 1 header buffer, 2 its bytes, 3 KV count, 4 tensor count, then handles 5 profile P
+;; 6 arena A 7 T (100) 8 XS 9 ACC 10 KV index KI 11 the greedy log by position 12 dnet parameters (13) 13 attention
+;; parameters (12); 14 the last argmax, 15 malloc, 16 mach_absolute_time
+(defn m-P [M :vector-i64] :vector-i64 (__r6-as :vector-i64 (vector-at M 5)))
+(defn m-A [M :vector-i64] :vector-i64 (__r6-as :vector-i64 (vector-at M 6)))
+(defn m-KI [M :vector-i64] :vector-i64 (__r6-as :vector-i64 (vector-at M 10)))
+(defn m-log [M :vector-i64] :vector-i64 (__r6-as :vector-i64 (vector-at M 11)))
+(defn m-R [M :vector-i64] :vector-i64 (vector-i64 0 0 0 (vector-at M 15)))
+
+(defn- refuse [f [:fn [[:i64 :i64 :i64] :i64]] M :vector-i64 s :string] :i64
+  (let [w (b/wr-text f (m-R M) s)] (vector-at [0] 1)))
+
+;; open the pinned file (digest first), build the profile, read the data region into memory; returns M
+(defn load [f [:fn [[:i64 :i64 :i64] :i64]] path :string expect :string] :vector-i64
+  (let [malloc (b/sym f "malloc")
+        R (vector-i64 0 0 0 malloc)
+        fd (b/cc f (b/sym f "open") (b/cstr f malloc path) 0 0 0 0)
+        u0 (if (< fd 0) (let [w (b/wr-text f R "refused: cannot open the model\n")] (vector-at [0] 1)) 0)
+        shv (b/sha-verify! f R fd expect)
+        total (b/cc f (b/sym f "lseek") fd 0 2 0 0)
+        u1 (if (< total 24) (let [w (b/wr-text f R "refused: truncated header\n")] (vector-at [0] 1)) 0)
+        hb (if (> total 67108864) 67108864 total)
+        fbuf (b/cc f malloc (+ hb 8) 0 0 0 0)
+        got (b/cc f (b/sym f "pread") fd fbuf hb 0 0)
+        u2 (if (= got hb) 0 (let [w (b/wr-text f R "refused: short read\n")] (vector-at [0] 1)))
+        mg (if (= (+ (+ (+ (bit-xor (b/byte-at f fbuf) 71) (bit-xor (b/byte-at f (+ fbuf 1)) 71)) (bit-xor (b/byte-at f (+ fbuf 2)) 85)) (bit-xor (b/byte-at f (+ fbuf 3)) 70)) 0) 0 (let [w (b/wr-text f R "refused: bad magic\n")] (vector-at [0] 1)))
+        u3 (if (= (b/u32le f fbuf 4) 3) 0 (let [w (b/wr-text f R "refused: bad version\n")] (vector-at [0] 1)))
+        nt (b/peek f (+ fbuf 8))
+        nk (b/peek f (+ fbuf 16))
+        u4 (if (or (<= nt 0) (< nk 0)) (let [w (b/wr-text f R "refused: bad counts\n")] (vector-at [0] 1)) 0)
+        KI (b/kv-index f fbuf nk hb)
+        TI (b/t-index f fbuf (vector-at KI (* 4 nk)) nt hb)
+        tpos (vector-at TI (* 7 nt))
+        r (rem tpos 32)
+        dstart (if (= r 0) tpos (+ tpos (- 32 r)))
+        u5 (if (> dstart total) (let [w (b/wr-text f R "refused: data region starts past the end of the file\n")] (vector-at [0] 1)) 0)
+        dlen (- total dstart)
+        P (pr/qwen35 f R fbuf KI nk TI nt dlen)
+        ;; 8 bytes of slack: the last weight word is read 8 bytes at a time
+        wdata (b/cc f malloc (+ dlen 64) 0 0 0 0)
+        u6 (if (= wdata 0) (let [w (b/wr-text f R "refused: no memory for the weights\n")] (vector-at [0] 1)) 0)
+        prd (b/sym f "pread")
+        got2 (loop [o 0]
+               (if (>= o dlen) o
+                 (let [want (if (< (- dlen o) 8388608) (- dlen o) 8388608)
+                       gg (b/cc f prd fd (+ wdata o) want (+ dstart o) 0)]
+                   (if (= gg want) (recur (+ o want))
+                     (let [w (b/wr-text f R "refused: short read in the data region\n")] (vector-at [0] 1))))))
+        u7 (if (= got2 dlen) (b/stamp-same! f R fd shv) (vector-at [0] 1))
+        A (vector-alloc (arena-words))
+        rt (op/rope-table! A (oROPE) (tmax) (fm/sx32 (vector-at P (+ (pr/gbase) 4))))
+        M (vector-alloc 24)
+        m0 (vector-assoc! M 0 wdata) m1 (vector-assoc! M 1 fbuf) m2 (vector-assoc! M 2 hb) m3 (vector-assoc! M 3 nk)
+        m4 (vector-assoc! M 4 nt) m5 (vector-assoc! M 5 (__r6-as :i64 P)) m6 (vector-assoc! M 6 (__r6-as :i64 A))
+        m7 (vector-assoc! M 7 (__r6-as :i64 (vector-alloc 100))) m8 (vector-assoc! M 8 (__r6-as :i64 (vector-alloc (* (nb) (mv/xw)))))
+        m9 (vector-assoc! M 9 (__r6-as :i64 (vector-alloc (nb)))) m10 (vector-assoc! M 10 (__r6-as :i64 KI))
+        m11 (vector-assoc! M 11 (__r6-as :i64 (vector-alloc (tmax)))) m12 (vector-assoc! M 12 (__r6-as :i64 (vector-alloc 13)))
+        m13 (vector-assoc! M 13 (__r6-as :i64 (vector-alloc 12))) m15 (vector-assoc! M 15 malloc)
+        m16 (vector-assoc! M 16 (b/sym f "mach_absolute_time"))]
+    M))
+
+;; zero the recurrent states (conv and delta rule); the KV cache is overwritten by position
+(defn reset! [M :vector-i64] :i64
+  (let [A (m-A M)]
+    (loop [i (oCONV)] (if (= i (arena-words)) 0 (let [z (vector-assoc! A i 0)] (recur (+ i 1)))))))
+
+;; Y = W X for the n tokens of a pass, W the matrix at profile slots s (offset) and s + 1 (dtype)
+(defn- mvp! [f [:fn [[:i64 :i64 :i64] :i64]] M :vector-i64 s :i64 rows :i64 cols :i64 xo :i64 yo :i64 add :i64 n :i64] :i64
+  (let [P (m-P M)]
+    (mv/mv! f (+ (vector-at M 0) (vector-at P s)) (vector-at P (+ s 1)) rows cols (m-A M) xo yo add n (ts)
+            (__r6-as :vector-i64 (vector-at M 7)) (__r6-as :vector-i64 (vector-at M 8)) (__r6-as :vector-i64 (vector-at M 9)))))
+
+(defn- rms-n! [f [:fn [[:i64 :i64 :i64] :i64]] M :vector-i64 w :i64 n :i64 eps :i64] :i64
+  (loop [j 0]
+    (if (= j n) 0
+      (let [o (* j (ts)) z (op/rms! f (m-A M) (+ (vector-at M 0) w) (+ (oX) o) (+ (oH) o) 2560 eps)] (recur (+ j 1))))))
+
+;; layer l for the n tokens of a pass at positions pos ..
+(defn- layer! [f [:fn [[:i64 :i64 :i64] :i64]] M :vector-i64 l :i64 pos :i64 n :i64] :i64
+  (let [P (m-P M) A (m-A M) wd (vector-at M 0)
+        eps (fm/sx32 (vector-at P (+ (pr/gbase) 3)))
+        ord (vector-at P (pr/ps l 3))
+        r1 (rms-n! f M (vector-at P (pr/ps l 0)) n eps)
+        body (if (= (vector-at P (pr/ps l 2)) 0)
+               (let [m0 (mvp! f M (pr/ps l 10) 8192 2560 (oH) (oQ) 0 n)
+                     m1 (mvp! f M (pr/ps l 12) 4096 2560 (oH) (oZ) 0 n)
+                     m2 (mvp! f M (pr/ps l 14) 32 2560 (oH) (oAB) 0 n)
+                     m3 (mvp! f M (pr/ps l 16) 32 2560 (oH) (+ (oAB) 32) 0 n)
+                     L (__r6-as :vector-i64 (vector-at M 12))
+                     d (loop [j 0]
+                         (if (= j n) 0
+                           (let [o (* j (ts))
+                                 a0 (vector-assoc! L 0 (+ wd (vector-at P (pr/ps l 19)))) a1 (vector-assoc! L 1 (+ wd (vector-at P (pr/ps l 20))))
+                                 a2 (vector-assoc! L 2 (+ wd (vector-at P (pr/ps l 18)))) a3 (vector-assoc! L 3 (+ wd (vector-at P (pr/ps l 21))))
+                                 a4 (vector-assoc! L 4 (+ (oQ) o)) a5 (vector-assoc! L 5 (+ (oZ) o)) a6 (vector-assoc! L 6 (+ (oAB) o))
+                                 a7 (vector-assoc! L 7 (+ (oCONV) (* ord 24576))) a8 (vector-assoc! L 8 (+ (oSSM) (* ord 524288)))
+                                 a9 (vector-assoc! L 9 (oCO)) a10 (vector-assoc! L 10 (+ (oY) o)) a11 (vector-assoc! L 11 (oQK))
+                                 a12 (vector-assoc! L 12 eps)
+                                 z (op/dnet! f A L)]
+                             (recur (+ j 1)))))]
+                 (mvp! f M (pr/ps l 22) 2560 4096 (oY) (oX) 1 n))
+               (let [m0 (mvp! f M (pr/ps l 10) 8192 2560 (oH) (oQ) 0 n)
+                     m1 (mvp! f M (pr/ps l 12) 1024 2560 (oH) (oK) 0 n)
+                     m2 (mvp! f M (pr/ps l 14) 1024 2560 (oH) (oV) 0 n)
+                     L (__r6-as :vector-i64 (vector-at M 13))
+                     d (loop [j 0]
+                         (if (= j n) 0
+                           (let [o (* j (ts))
+                                 a0 (vector-assoc! L 0 (+ wd (vector-at P (pr/ps l 16)))) a1 (vector-assoc! L 1 (+ wd (vector-at P (pr/ps l 17))))
+                                 a2 (vector-assoc! L 2 (+ (oQ) o)) a3 (vector-assoc! L 3 (+ (oK) o)) a4 (vector-assoc! L 4 (+ (oV) o))
+                                 a5 (vector-assoc! L 5 (+ (oKC) (* ord (* (tmax) 1024)))) a6 (vector-assoc! L 6 (+ (oVC) (* ord (* (tmax) 1024))))
+                                 a7 (vector-assoc! L 7 (+ (oY) o)) a8 (vector-assoc! L 8 (oSC)) a9 (vector-assoc! L 9 (oROPE))
+                                 a10 (vector-assoc! L 10 eps) a11 (vector-assoc! L 11 (+ pos j))
+                                 z (op/attn! f A L)]
+                             (recur (+ j 1)))))]
+                 (mvp! f M (pr/ps l 22) 2560 4096 (oY) (oX) 1 n)))
+        r2 (rms-n! f M (vector-at P (pr/ps l 1)) n eps)
+        g4 (mvp! f M (pr/ps l 4) 9216 2560 (oH) (oFG) 0 n)
+        g5 (mvp! f M (pr/ps l 6) 9216 2560 (oH) (oFU) 0 n)
+        sw (loop [j 0] (if (= j n) 0 (let [o (* j (ts)) z (op/swiglu! A (+ (oFG) o) (+ (oFU) o) (+ (oFG) o) 9216)] (recur (+ j 1)))))]
+    (mvp! f M (pr/ps l 8) 2560 9216 (oFG) (oX) 1 n)))
+
+;; n tokens (toks 0 .. n - 1; a negative one is the last argmax) at positions pos .. through the model; with head 1
+;; the last token goes through the final norm, the tied head and argmax, which is logged at its position and
+;; returned (else 0)
+(defn step! [f [:fn [[:i64 :i64 :i64] :i64]] M :vector-i64 toks :vector-i64 n :i64 pos :i64 head :i64] :i64
+  (let [P (m-P M) A (m-A M) g (pr/gbase) wd (vector-at M 0)
+        u0 (if (or (< n 1) (> n (nb)) (> (+ pos n) (tmax))) (refuse f M "refused: a pass outside the KV cache\n") 0)
+        e (loop [j 0]
+            (if (= j n) 0
+              (let [tk (vector-at toks j)
+                    z (mv/emb! f (+ wd (vector-at P g)) (vector-at P (+ g 1)) 2560 (if (< tk 0) (vector-at M 14) tk) A (+ (oX) (* j (ts))) (__r6-as :vector-i64 (vector-at M 7)))]
+                (recur (+ j 1)))))
+        ly (loop [l 0] (if (= l (pr/q35-layers)) 0 (let [z (layer! f M l pos n)] (recur (+ l 1)))))]
+    (if (= head 0) 0
+      (let [lo (* (- n 1) (ts))
+            r (op/rms! f A (+ wd (vector-at P (+ g 2))) (+ (oX) lo) (+ (oH) lo) 2560 (fm/sx32 (vector-at P (+ g 3))))
+            h (mv/mv! f (+ wd (vector-at P g)) (vector-at P (+ g 1)) (pr/q35-vocab) 2560 A (+ (oH) lo) (oLG) 0 1 (ts)
+                      (__r6-as :vector-i64 (vector-at M 7)) (__r6-as :vector-i64 (vector-at M 8)) (__r6-as :vector-i64 (vector-at M 9)))
+            id (op/argmax A (oLG) (pr/q35-vocab))
+            a (vector-assoc! M 14 id)
+            lg (vector-assoc! (m-log M) (+ pos (- n 1)) id)]
+        id))))
+
+;; the prompt in passes of up to nb tokens (the head on the last token only); returns the first generated token
+(defn prefill! [f [:fn [[:i64 :i64 :i64] :i64]] M :vector-i64 ids :vector-i64 np :i64 tv :vector-i64] :i64
+  (loop [i 0 last 0]
+    (if (>= i np) last
+      (let [n (if (>= (- np i) (nb)) (nb) (- np i))
+            fl (loop [j 0] (if (= j n) 0 (let [z (vector-assoc! tv j (vector-at ids (+ i j)))] (recur (+ j 1)))))
+            id (step! f M tv n i (if (>= (+ i n) np) 1 0))]
+        (recur (+ i n) id)))))
+
+;; plain greedy decode: steps tokens after the prompt ids into out; returns [t0 t1 t2] (mach_absolute_time ticks:
+;; start, after the prompt, after the last token)
+(defn gen [f [:fn [[:i64 :i64 :i64] :i64]] M :vector-i64 ids :vector-i64 steps :i64 out :vector-i64] :vector-i64
+  (let [now (vector-at M 16)
+        np (vector-count ids)
+        u (if (> (+ np steps) (tmax)) (refuse f M "refused: prompt and steps exceed the KV cache\n") 0)
+        rs (reset! M)
+        t0 (b/cc f now 0 0 0 0 0)
+        id0 (prefill! f M ids np (vector-alloc (nb)))
+        t1 (b/cc f now 0 0 0 0 0)
+        o0 (vector-assoc! out 0 id0)
+        tk (vector-i64 -1)
+        g (loop [s 1]
+            (if (>= s steps) 0
+              (let [id (step! f M tk 1 (+ np (- s 1)) 1) z (vector-assoc! out s id)] (recur (+ s 1)))))
+        t2 (b/cc f now 0 0 0 0 0)]
+    (vector-i64 t0 t1 t2)))
+
+;; ---- the server's backend function (srv/serve.kotoba generate!) ------------------------------------------------
+;; be (op a b) as the Metal backend's, computed at once: 1 runs the pass (the state slot is unused: the CPU keeps one
+;; state and the server's passes are always accepted) and returns 1, 2 has nothing to wait for. Only the last token
+;; of a pass may go through the head.
+(defn- be-op [f [:fn [[:i64 :i64 :i64] :i64]] M :vector-i64 o :i64 a :i64 b :i64] :i64
+  (cond
+    (= o 1) (let [n (bit-and b 255) h0 (bit-and (u64-shift-right b 32) 255)
+                  u (if (< h0 (- n 1)) (refuse f M "refused: the CPU backend heads one token per pass\n") 0)
+                  z (step! f M (__r6-as :vector-i64 a) n (bit-and (u64-shift-right b 8) 65535) (if (< h0 n) 1 0))]
+              1)
+    (= o 2) 0
+    (= o 3) (vector-at (m-log M) a)
+    (= o 0) (reset! M)
+    (= o 4) (tmax)
+    (= o 5) (nb)
+    :else (vector-at [0] 1)))
+(defn backend [f [:fn [[:i64 :i64 :i64] :i64]] M :vector-i64] [:fn [[:i64 :i64 :i64] :i64]]
+  (let [mh (__r6-as :i64 M) fh (__r6-as :i64 f)]
+    (__r6-as [:fn [[:i64 :i64 :i64] :i64]] (fn [o a b] (be-op (__r6-as [:fn [[:i64 :i64 :i64] :i64]] fh) (__r6-as :vector-i64 mh) o a b)))))

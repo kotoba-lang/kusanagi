@@ -1,0 +1,58 @@
+(ns mb
+  (:export [main]))
+
+(defn- now [] :i64
+  (let [t (+ (kxrt-b-state) 4304) r (kxrt-b-syscall 228 1 t 0 0 0 0)] (+ (* (kxrt-b-load64 t) 1000000000) (kxrt-b-load64 (+ t 8)))))
+(defn- fl [x :i64] :f32 (__r6-as :f32 x))
+(defn- bits [x :f32] :i64 (__r6-as :i64 x))
+(defn- digit [d :i64] :i64 (kxrt-b-store8 (+ (kxrt-b-state) 5000) (+ 48 d)))
+(defn- pr [n :i64] :i64
+  (let [z (loop [p 1000000000000 m n] (if (= p 0) 0 (let [d (quot m p) w (digit d) s (kxrt-b-syscall 1 2 (+ (kxrt-b-state) 5000) 1 0 0 0)] (recur (quot p 10) (- m (* d p))))))
+        y (kxrt-b-store8 (+ (kxrt-b-state) 5000) 10)]
+    (kxrt-b-syscall 1 2 (+ (kxrt-b-state) 5000) 1 0 0 0)))
+
+(def N 100000000)
+
+;; vector-at + f32 mul-add over a 1M vector
+(defn- t-vat [A :vector-i64] :i64
+  (let [t0 (now)
+        s (loop [i 0 acc (fl 0)] (if (= i N) acc (recur (+ i 1) (f32-add acc (f32-mul (fl (vector-at A (bit-and i 1048575))) (fl (vector-at A (bit-and (+ i 7) 1048575))))))))
+        t1 (now)] (- t1 t0)))
+;; vector-assoc!
+(defn- t-vas [A :vector-i64] :i64
+  (let [t0 (now)
+        s (loop [i 0] (if (= i N) 0 (let [z (vector-assoc! A (bit-and i 1048575) i)] (recur (+ i 1)))))
+        t1 (now)] (- t1 t0)))
+;; raw load64
+(defn- t-ld [p :i64] :i64
+  (let [t0 (now)
+        s (loop [i 0 acc 0] (if (= i N) acc (recur (+ i 1) (+ acc (kxrt-b-load64 (+ p (* 8 (bit-and i 1048575))))))))
+        t1 (now)] (- t1 t0)))
+;; closure call
+(defn- t-fn [f [:fn [[:i64 :i64 :i64] :i64]]] :i64
+  (let [t0 (now)
+        s (loop [i 0 acc 0] (if (= i N) acc (recur (+ i 1) (+ acc (f 0 i 0)))))
+        t1 (now)] (- t1 t0)))
+;; plain function call
+(defn- sq [x :i64] :i64 (* x x))
+(defn- t-call [] :i64
+  (let [t0 (now)
+        s (loop [i 0 acc 0] (if (= i N) acc (recur (+ i 1) (+ acc (sq i)))))
+        t1 (now)] (- t1 t0)))
+;; i64 -> f32 conversion and bit ops
+(defn- t-cvt [] :i64
+  (let [t0 (now)
+        s (loop [i 0 acc (fl 0)] (if (= i N) acc (recur (+ i 1) (f32-add acc (i64-to-f32-rounded (bit-and (u64-shift-right i 4) 15))))))
+        t1 (now)] (- t1 t0)))
+;; plain integer loop
+(defn- t-int [] :i64
+  (let [t0 (now)
+        s (loop [i 0 acc 0] (if (= i N) acc (recur (+ i 1) (+ acc (bit-and i 15)))))
+        t1 (now)] (- t1 t0)))
+
+(defn main [] :i64
+  (let [A (vector-alloc 1048576)
+        p (kxrt-b-alloc 8388608)
+        f (__r6-as [:fn [[:i64 :i64 :i64] :i64]] (fn [o a b] (if (= o 0) a b)))
+        a (pr (t-int)) b (pr (t-call)) c (pr (t-fn f)) d (pr (t-ld p)) e (pr (t-vat A)) g (pr (t-vas A)) h (pr (t-cvt))]
+    0))

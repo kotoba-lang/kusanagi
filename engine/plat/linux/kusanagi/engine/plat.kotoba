@@ -1,0 +1,142 @@
+(ns kusanagi.engine.plat)
+
+;; The platform of a CPU-backend build on x86_64-linux (docs/engine-cpu.md): an Amu route-B2 image (`--format b2`,
+;; amu seed/98, ADR 0375), which reaches the machine only through the kxrt-b- functions (raw loads and stores, system
+;; calls, anonymous memory). It has no libc and no dynamic loader.
+;;
+;; The engine library is written against the boot function of the macOS amu-program-metal profile (amu ADR 0405):
+;; boot(op, a, b) with 0 load, 1 store, 2 store byte, 3 call a C function, 4 the scratch area whose word 0 is dlsym.
+;; This module gives the same boot function on Linux: dlsym answers a fixed table of libSystem names with small
+;; numbers, and op 3 serves each number with Linux system calls (and macOS's struct layouts where the engine reads
+;; them: fstat, sockaddr_in, socket option numbers, mach timebase). A name outside the table is refused at lookup.
+;; Every file is opened read-only.
+
+(defn- ld [a :i64] :i64 (kxrt-b-load64 a))
+(defn- st [a :i64 v :i64] :i64 (kxrt-b-store64 a v))
+(defn- st8 [a :i64 v :i64] :i64 (kxrt-b-store8 a v))
+(defn- by [a :i64] :i64 (kxrt-b-load8 a))
+(defn- sys [n :i64 a :i64 b :i64 c :i64 d :i64 e :i64 g :i64] :i64 (kxrt-b-syscall n a b c d e g))
+
+;; the program's state page (32 KiB, zero at start): 0 the dlsym number (base.kotoba reads it), 64 .. 4095 the
+;; engine's scratch, then this module's words: 4096 argc (macOS counts the program name), 4104 argv, 4112 / 4120 the
+;; malloc chunk's next / end, 4128 .. 4271 a struct stat, 4272 .. 4303 a sigaction, 4304 a timespec, 4320 a sockaddr
+(defn- S [] :i64 (kxrt-b-state))
+(defn- dlsym-id [] :i64 1)
+
+;; the names, in id order from 2 (op 3's cond below)
+(defn- name-list [] :string
+  "malloc open pread lseek close write read fstat memcpy memset memcmp strlen mach_absolute_time mach_timebase_info time socket setsockopt bind listen accept signal _NSGetArgc _NSGetArgv ")
+
+;; 1 when the NUL-ended name at p equals the n bytes of s from i
+(defn- name-at? [p :i64 s :string i :i64 n :i64] :bool
+  (let [v (vector-i64-from-bytes (string-to-utf8 s))]
+    (and (= (by (+ p n)) 0)
+         (loop [k 0] (if (= k n) true (if (= (by (+ p k)) (vector-at v (+ i k))) (recur (+ k 1)) false))))))
+
+;; the id of the name at p: 2 + its index in name-list, or 0
+(defn- lookup [p :i64] :i64
+  (let [s (name-list) v (vector-i64-from-bytes (string-to-utf8 s)) n (vector-count v)]
+    (loop [i 0 k 0 id 2]
+      (cond (>= i n) 0
+            (= (vector-at v i) 32) (if (name-at? p s (- i k) k) id (recur (+ i 1) 0 (+ id 1)))
+            :else (recur (+ i 1) (+ k 1) id)))))
+
+;; ---- memory ---------------------------------------------------------------------------------------------------
+(defn- malloc [n :i64] :i64
+  (let [m (bit-and (+ n 15) -16)]
+    (if (>= m 1048576) (kxrt-b-alloc (+ m 4096))
+      (let [nx (ld (+ (S) 4112)) en (ld (+ (S) 4120))]
+        (if (> (+ nx m) en)
+          (let [c (kxrt-b-alloc 67108864) a (st (+ (S) 4112) (+ c m)) b (st (+ (S) 4120) (+ c 67108864))] c)
+          (let [a (st (+ (S) 4112) (+ nx m))] nx))))))
+(defn- memcpy [d :i64 s :i64 n :i64] :i64
+  (let [w (quot n 8)
+        a (loop [i 0] (if (= i w) 0 (let [z (st (+ d (* 8 i)) (ld (+ s (* 8 i))))] (recur (+ i 1)))))
+        b (loop [i (* 8 w)] (if (= i n) 0 (let [z (st8 (+ d i) (by (+ s i)))] (recur (+ i 1)))))]
+    d))
+(defn- memset [p :i64 c :i64 n :i64] :i64
+  (let [b8 (bit-and c 255) w8 (loop [k 0 x 0] (if (= k 8) x (recur (+ k 1) (bit-or x (i64-shift-left b8 (* 8 k)))))) w (quot n 8)
+        a (loop [i 0] (if (= i w) 0 (let [z (st (+ p (* 8 i)) w8)] (recur (+ i 1)))))
+        b (loop [i (* 8 w)] (if (= i n) 0 (let [z (st8 (+ p i) b8)] (recur (+ i 1)))))]
+    p))
+(defn- memcmp [p :i64 q :i64 n :i64] :i64
+  (loop [i 0] (if (= i n) 0 (let [a (by (+ p i)) c (by (+ q i))] (if (= a c) (recur (+ i 1)) (- a c))))))
+(defn- strlen [p :i64] :i64 (loop [i 0] (if (= (by (+ p i)) 0) i (recur (+ i 1)))))
+
+;; ---- files ----------------------------------------------------------------------------------------------------
+;; open(path, 0): read-only only (O_RDONLY | O_CLOEXEC); another flag is refused
+(defn- open-ro [p :i64 fl :i64] :i64 (if (= (bit-and fl 4294967295) 0) (sys 257 -100 p 524288 0 0 0) -22))
+;; fstat into the macOS arm64 layout base.kotoba reads: st_mtimespec at 48, st_ctimespec at 64, st_size at 96
+(defn- fstat [fd :i64 sb :i64] :i64
+  (let [t (+ (S) 4128) r (sys 5 fd t 0 0 0 0)]
+    (if (< r 0) -1
+      (let [a (st (+ sb 96) (ld (+ t 48)))
+            b (st (+ sb 48) (ld (+ t 88))) c (st (+ sb 56) (ld (+ t 96)))
+            d (st (+ sb 64) (ld (+ t 104))) e (st (+ sb 72) (ld (+ t 112)))]
+        0))))
+
+;; ---- sockets (loopback IPv4 TCP only, as the server asks) ----------------------------------------------------------
+;; setsockopt with macOS numbers: SOL_SOCKET 0xffff -> 1; SO_REUSEADDR 4 -> 2, SO_SNDTIMEO 0x1005 -> 21, SO_RCVTIMEO
+;; 0x1006 -> 20 (struct timeval has the same layout); SO_NOSIGPIPE 0x1022 has no Linux twin and is answered 0 (SIGPIPE is
+;; ignored instead, signal below)
+(defn- setsockopt [fd :i64 lv :i64 nm :i64 p :i64 n :i64] :i64
+  (cond (not (= lv 65535)) -22
+        (= nm 4) (sys 54 fd 1 2 p n 0)
+        (= nm 4101) (sys 54 fd 1 21 p n 0)
+        (= nm 4102) (sys 54 fd 1 20 p n 0)
+        (= nm 4130) 0
+        :else -22))
+;; bind with a macOS sockaddr_in (sin_len, sin_family bytes) rewritten as Linux's (u16 family)
+(defn- bind [fd :i64 sa :i64 n :i64] :i64
+  (let [t (+ (S) 4320) a (memcpy t sa 16) b (st8 t 2) c (st8 (+ t 1) 0)] (sys 49 fd t 16 0 0 0)))
+;; signal(SIGPIPE, SIG_IGN) through rt_sigaction
+(defn- signal [sg :i64 h :i64] :i64
+  (let [a (+ (S) 4272) z (memset a 0 32) w (st a h)] (sys 13 sg a 0 8 0 0)))
+
+;; ---- time -----------------------------------------------------------------------------------------------------
+;; mach_absolute_time in nanoseconds (CLOCK_MONOTONIC), so mach_timebase_info answers 1 / 1
+(defn- mono-ns [] :i64
+  (let [t (+ (S) 4304) r (sys 228 1 t 0 0 0 0)] (+ (* (ld t) 1000000000) (ld (+ t 8)))))
+
+;; op 3: the function id with the eight argument words at w
+(defn- call [id :i64 w :i64] :i64
+  (let [a (ld w) b (ld (+ w 8)) c (ld (+ w 16)) d (ld (+ w 24)) e (ld (+ w 32))]
+    (cond
+      (= id (dlsym-id)) (lookup b)
+      (= id 2) (malloc a)
+      (= id 3) (open-ro a b)
+      (= id 4) (sys 17 a b c d 0 0)
+      (= id 5) (sys 8 a b c 0 0 0)
+      (= id 6) (sys 3 a 0 0 0 0 0)
+      (= id 7) (sys 1 a b c 0 0 0)
+      (= id 8) (sys 0 a b c 0 0 0)
+      (= id 9) (fstat a b)
+      (= id 10) (memcpy a b c)
+      (= id 11) (memset a b c)
+      (= id 12) (memcmp a b c)
+      (= id 13) (strlen a)
+      (= id 14) (mono-ns)
+      (= id 15) (st a 4294967297)
+      (= id 16) (sys 201 0 0 0 0 0 0)
+      (= id 17) (sys 41 a b c 0 0 0)
+      (= id 18) (setsockopt a b c d e)
+      (= id 19) (bind a b c)
+      (= id 20) (sys 50 a b 0 0 0 0)
+      (= id 21) (sys 43 a b c 0 0 0)
+      (= id 22) (signal a b)
+      (= id 23) (+ (S) 4096)
+      (= id 24) (+ (S) 4104)
+      :else (let [m (kxrt-b-syscall 1 2 0 0 0 0 0)] (kxrt-b-exit 127)))))
+
+(defn- boot-op [op :i64 a :i64 b :i64] :i64
+  (cond (= op 0) (ld a) (= op 1) (st a b) (= op 2) (st8 a b) (= op 3) (call a b) (= op 4) (S)
+        :else (kxrt-b-exit 127)))
+
+(defn boot [] [:fn [[:i64 :i64 :i64] :i64]]
+  (let [a (st (S) (dlsym-id))
+        b (st (+ (S) 4096) (+ (kxrt-b-argc) 1))
+        c (st (+ (S) 4104) (- (kxrt-b-argv) 8))]
+    (__r6-as [:fn [[:i64 :i64 :i64] :i64]] (fn [op a b] (boot-op op a b)))))
+(defn name [] :string "x86_64-linux")
+;; the 8 bytes at address p (the matvec's weight reads): a direct load, without the boot function's dispatch
+(defn wload [f [:fn [[:i64 :i64 :i64] :i64]] p :i64] :i64 (kxrt-b-load64 p))

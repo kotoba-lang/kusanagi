@@ -774,3 +774,23 @@
         w4 (if (> spec 0) (b/wr-text f R (string-concat "q35-spec cycles " (string-concat (string-from-i64 (vector-at res 3))
              (string-concat " accepted " (string-concat (string-from-i64 (vector-at res 4)) "\n"))))) 0)]
     0))
+
+;; ---- the server's backend function (srv/serve.kotoba generate!) ------------------------------------------------
+;; be (op a b): 0 zero the conv and delta-rule state slots  1 encode and commit a pass (a the token vector's handle;
+;; b packs n, pos, slot and h0, see srv/serve pass)  2 wait for command buffer a  3 the argmax logged at position a
+;; 4 tmax  5 nb. C: the handles of R X PL P and memset.
+(defn- be-op [f [:fn [[:i64 :i64 :i64] :i64]] C :vector-i64 o :i64 a :i64 b :i64] :i64
+  (let [R (__r6-as :vector-i64 (vector-at C 0)) X (__r6-as :vector-i64 (vector-at C 1))]
+    (cond
+      (= o 1) (step-enc! f R X (__r6-as :vector-i64 (vector-at C 2)) (__r6-as :vector-i64 (vector-at C 3)) (__r6-as :vector-i64 a)
+                         (bit-and b 255) (bit-and (u64-shift-right b 8) 65535) (bit-and (u64-shift-right b 24) 255) 32 (bit-and (u64-shift-right b 32) 255))
+      (= o 2) (m/wait! f R X a)
+      (= o 3) (m/arena-u32 f X (+ (oLOG) a))
+      (= o 0) (let [z (b/cc f (vector-at C 4) (+ (vector-at X 7) (* 4 (oCONV 0))) 0 (* 4 (- (oM) (oCONV 0))) 0 0)] 0)
+      (= o 4) (tmax)
+      (= o 5) (nb)
+      :else (vector-at [0] 1))))
+(defn backend [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 X :vector-i64 PL :vector-i64 P :vector-i64] [:fn [[:i64 :i64 :i64] :i64]]
+  (let [C (vector-i64 (__r6-as :i64 R) (__r6-as :i64 X) (__r6-as :i64 PL) (__r6-as :i64 P) (b/sym f "memset"))
+        ch (__r6-as :i64 C) fh (__r6-as :i64 f)]
+    (__r6-as [:fn [[:i64 :i64 :i64] :i64]] (fn [o a b] (be-op (__r6-as [:fn [[:i64 :i64 :i64] :i64]] fh) (__r6-as :vector-i64 ch) o a b)))))

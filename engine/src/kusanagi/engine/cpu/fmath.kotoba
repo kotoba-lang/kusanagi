@@ -1,0 +1,103 @@
+(ns kusanagi.engine.cpu.fmath)
+
+;; Floating-point helpers of the CPU backend (migration step s-cpu, docs/engine-cpu.md). Amu gives f32 and f64 add,
+;; sub, mul, div, min, max, sqrt, compares and conversions; everything else is here, in Kotoba. The functions the
+;; Metal kernels take from `precise::` (exp, log, pow, sin, cos) are computed in f64 and rounded once to f32, so they
+;; are within one f32 ulp of the exact value, as Metal's precise functions are.
+;;
+;; f32 values travel through vectors as their bit pattern, sign-extended from 32 bits (Amu's f32 carrier, ADR 0006):
+;; (bits x) and (fl b) convert without a check.
+
+(defn bits [x :f32] :i64 (__r6-as :i64 x))
+(defn fl [b :i64] :f32 (__r6-as :f32 b))
+(defn zero [] :f32 (__r6-as :f32 0))
+(defn one [] :f32 (__r6-as :f32 1065353216))
+
+;; the low 32 bits of b as an f32 carrier (sign-extended)
+(defn sx32 [b :i64] :i64
+  (let [u (bit-and b 4294967295)] (if (>= u 2147483648) (- u 4294967296) u)))
+
+;; IEEE binary16 bits (low 16 bits of h) as an f32
+(defn f16 [h :i64] :f32
+  (let [s (bit-and (u64-shift-right h 15) 1)
+        e (bit-and (u64-shift-right h 10) 31)
+        m (bit-and h 1023)]
+    (cond
+      (= e 0) (if (= m 0) (fl (sx32 (i64-shift-left s 31)))
+                (let [v (f32-mul (i64-to-f32-rounded m) (fl 864026624))]
+                  (if (= s 1) (f32-neg v) v)))
+      (= e 31) (fl (sx32 (bit-or (i64-shift-left s 31) (bit-or 2139095040 (i64-shift-left m 13)))))
+      :else (fl (sx32 (bit-or (i64-shift-left s 31) (bit-or (i64-shift-left (+ e 112) 23) (i64-shift-left m 13))))))))
+
+(defn f64-inf [] :f64 (f64-from-bits 9218868437227405312))
+
+;; e^x in f64: x = k ln2 + r with |r| <= ln2 / 2, Taylor series of e^r to r^13 (error below 1e-17), times 2^k
+(defn exp64 [x :f64] :f64
+  (cond
+    (f64-unordered x x) x
+    (f64-lt x -708.0) 0.0
+    (f64-gt x 709.0) (f64-inf)
+    :else
+    (let [t (f64-mul x 1.4426950408889634)
+          k (f64-to-i64-truncating (if (f64-lt t 0.0) (f64-sub t 0.5) (f64-add t 0.5)))
+          kf (i64-to-f64-rounded k)
+          r (f64-sub (f64-sub x (f64-mul kf 0.6931471803691238)) (f64-mul kf 1.9082149292705877e-10))
+          p (loop [i 13 acc 1.0]
+              (if (= i 0) acc
+                (recur (- i 1) (f64-add 1.0 (f64-div (f64-mul r acc) (i64-to-f64-rounded i))))))]
+      (f64-mul p (f64-from-bits (i64-shift-left (+ k 1023) 52))))))
+
+;; natural log of a positive normal f64: x = m 2^e with m in [sqrt(1/2), sqrt(2)), log m = 2 atanh(s), s = (m-1)/(m+1)
+(defn log64 [x :f64] :f64
+  (let [b (f64-to-bits x)
+        e0 (- (bit-and (u64-shift-right b 52) 2047) 1023)
+        m0 (f64-from-bits (bit-or (bit-and b 4503599627370495) 4607182418800017408))
+        big (f64-gt m0 1.4142135623730951)
+        m (if big (f64-mul m0 0.5) m0)
+        e (if big (+ e0 1) e0)
+        s (f64-div (f64-sub m 1.0) (f64-add m 1.0))
+        s2 (f64-mul s s)
+        ser (loop [i 10 acc 0.0]
+              (if (< i 0) acc
+                (recur (- i 1) (f64-add (f64-div 1.0 (i64-to-f64-rounded (+ (* 2 i) 1))) (f64-mul s2 acc)))))]
+    (f64-add (f64-mul (i64-to-f64-rounded e) 0.6931471805599453) (f64-mul (f64-mul 2.0 s) ser))))
+
+;; sin and cos of r with |r| <= pi/4 (Taylor to r^17 / r^18)
+(defn sin-k [r :f64] :f64
+  (let [r2 (f64-mul r r)
+        p (loop [i 8 acc 1.0]
+            (if (= i 0) acc
+              (recur (- i 1) (f64-sub 1.0 (f64-div (f64-mul r2 acc) (i64-to-f64-rounded (* (* 2 i) (+ (* 2 i) 1))))))))]
+    (f64-mul r p)))
+(defn cos-k [r :f64] :f64
+  (let [r2 (f64-mul r r)]
+    (loop [i 9 acc 1.0]
+      (if (= i 0) acc
+        (recur (- i 1) (f64-sub 1.0 (f64-div (f64-mul r2 acc) (i64-to-f64-rounded (* (- (* 2 i) 1) (* 2 i))))))))))
+
+;; [k mod 4, r] for x = k pi/2 + r (Cody-Waite, three parts of pi/2; exact enough for |x| below 1e6)
+(defn- quadrant [x :f64] :i64
+  (let [t (f64-mul x 0.6366197723675814)]
+    (f64-to-i64-truncating (if (f64-lt t 0.0) (f64-sub t 0.5) (f64-add t 0.5)))))
+(defn- reduced [x :f64 k :i64] :f64
+  (let [kf (i64-to-f64-rounded k)]
+    (f64-sub (f64-sub (f64-sub x (f64-mul kf 1.5707963267341256)) (f64-mul kf 6.077100506303966e-11))
+             (f64-mul kf 2.0222662487959506e-21))))
+(defn sin64 [x :f64] :f64
+  (let [k (quadrant x) r (reduced x k) q (bit-and k 3)]
+    (cond (= q 0) (sin-k r) (= q 1) (cos-k r) (= q 2) (f64-neg (sin-k r)) :else (f64-neg (cos-k r)))))
+(defn cos64 [x :f64] :f64
+  (let [k (quadrant x) r (reduced x k) q (bit-and k 3)]
+    (cond (= q 0) (cos-k r) (= q 1) (f64-neg (sin-k r)) (= q 2) (f64-neg (cos-k r)) :else (sin-k r))))
+
+;; the f32 functions the kernels use
+(defn expf [x :f32] :f32 (f64-to-f32-rounded (exp64 (f32-to-f64-exact x))))
+(defn logf [x :f32] :f32 (f64-to-f32-rounded (log64 (f32-to-f64-exact x))))
+(defn powf [x :f32 y :f32] :f32 (f64-to-f32-rounded (exp64 (f64-mul (f32-to-f64-exact y) (log64 (f32-to-f64-exact x))))))
+(defn sinf [x :f32] :f32 (f64-to-f32-rounded (sin64 (f32-to-f64-exact x))))
+(defn cosf [x :f32] :f32 (f64-to-f32-rounded (cos64 (f32-to-f64-exact x))))
+(defn rsqrtf [x :f32] :f32 (f32-div (one) (f32-sqrt x)))
+;; x / (1 + e^-x)
+(defn siluf [x :f32] :f32 (f32-div x (f32-add (one) (expf (f32-neg x)))))
+;; 1 / (1 + e^-x)
+(defn sigmf [x :f32] :f32 (f32-div (one) (f32-add (one) (expf (f32-neg x)))))
