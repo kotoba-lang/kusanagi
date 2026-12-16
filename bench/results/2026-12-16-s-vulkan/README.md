@@ -73,3 +73,10 @@ For reference only: the E4 record's Metal run of the same case on an M1 Max deco
 was shared and is different hardware, so the two figures are not a comparison of the routes.
 
 `SHA256SUMS` covers `summary.json` and `raw/`.
+
+## After the merge with s-cpu
+
+This record was taken on the branch before s-cpu (#8) landed on main. That merge adds a server backend function to
+`model/qwen35.kotoba`, which the Vulkan route does not call. On the merged tree the image is 698568 bytes, and
+gate-chat was run once more on gad: all 32 greedy tokens equal the oracle. The pins in `raw/results.json` are those of
+the run above. `engine/tools/vulkan-contract.test.mts` checks the route's own three files against them.
