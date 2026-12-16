@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { libraryText, parseLibrary } from "./library.mts";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const read = (p: string) => readFileSync(root + p, "utf8");
@@ -54,17 +55,12 @@ describe("kusanagi CLI contract", () => {
   it("pulls over HTTPS only, pinned by SHA-256", () => {
     assert.match(net, /\(s\/starts\? url "https:\/\/"\)/, "the URL must be https");
     assert.match(net, /kCFStreamPropertyHTTPFinalURL[\s\S]*a redirect left https/, "the final URL after redirects must be https");
-    assert.match(store, /\(s\/starts\? \(word l 1\) "https:\/\/"\) \(hex64\? \(word l 2\)\)/, "library entries need an https URL and a digest");
+    assert.match(store, /\(s\/starts\? url "https:\/\/"\)[\s\S]{0,40}\(hex64\? hex\)/, "library entries need an https URL and a digest");
+    assert.match(store, /\(s\/starts\? lurl "https:\/\/"\)/, "and an https license URL");
     assert.match(cmd, /\(if \(not \(s\/eq\? got hex\)\)\s*\(let \[r \(s\/rm-file f src\)\]/, "a blob with another digest is deleted");
-    const lib = store.match(/\(defn builtin-library \[\] :string([\s\S]*?)\n\n/)![1];
-    const lines = [...lib.matchAll(/"([^"\n]+)\\n"/g)].map((m) => m[1].split(" "));
-    assert.ok(lines.length >= 1);
-    for (const [name, url, digest, size] of lines) {
-      assert.match(name, /^[a-z0-9._-]+:[a-z0-9._-]+$/);
-      assert.match(url, /^https:\/\/huggingface\.co\/[^/]+\/[^/]+\/resolve\/[0-9a-f]{40}\//, `${name}: URL pinned to a commit`);
-      assert.match(digest, /^[0-9a-f]{64}$/);
-      assert.ok(Number(size) > 0);
-    }
+    const { entries } = parseLibrary(libraryText());
+    assert.ok(entries.length >= 1);
+    for (const e of entries) assert.match(e.url, /^https:\/\/huggingface\.co\/[^/]+\/[^/]+\/resolve\/[0-9a-f]{40}\//, `${e.name}: URL pinned to a commit`);
   });
 
   it("keeps the store layout and the s-model-store seam documented", () => {
@@ -72,7 +68,7 @@ describe("kusanagi CLI contract", () => {
       assert.ok(store.includes(p), `store.kotoba ${p}`);
       assert.ok(doc.includes(p.replace(/^\//, "")), `docs/engine-cli.md ${p}`);
     }
-    assert.match(store, /\(defn library-text /, "library-text is the one place entries come from");
+    assert.match(store, /\(defn entries /, "entries is the one place library entries come from");
     assert.match(doc, /s-model-store/);
   });
 

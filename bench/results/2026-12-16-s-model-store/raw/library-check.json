@@ -1,0 +1,80 @@
+{
+  "schema": "kusanagi.library.v1",
+  "manifestSha256": "6174a3d7a850b2e169090cd551c347d68c9e5edd8d153ead12761b40a3ada2a7",
+  "observedAt": "2026-12-16T11:47:09.736Z",
+  "passed": true,
+  "entries": [
+    {
+      "name": "qwen3.5:4b",
+      "checks": {
+        "redirectToHttps": true,
+        "digestMatches": true,
+        "sizeMatches": true,
+        "licenseFileMatches": true,
+        "licenseIsNamed": true,
+        "cardDeclaresLicense": true
+      },
+      "observed": {
+        "linkedEtag": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+        "linkedSize": 2740937888,
+        "redirect": "us.aws.cdn.hf.co",
+        "licenseSha256": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a",
+        "cardLicense": "apache-2.0"
+      }
+    },
+    {
+      "name": "qwen3.5:latest",
+      "checks": {
+        "redirectToHttps": true,
+        "digestMatches": true,
+        "sizeMatches": true,
+        "licenseFileMatches": true,
+        "licenseIsNamed": true,
+        "cardDeclaresLicense": true
+      },
+      "observed": {
+        "linkedEtag": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+        "linkedSize": 2740937888,
+        "redirect": "us.aws.cdn.hf.co",
+        "licenseSha256": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a",
+        "cardLicense": "apache-2.0"
+      }
+    },
+    {
+      "name": "qwen2.5:0.5b",
+      "checks": {
+        "redirectToHttps": true,
+        "digestMatches": true,
+        "sizeMatches": true,
+        "licenseFileMatches": true,
+        "licenseIsNamed": true,
+        "cardDeclaresLicense": true
+      },
+      "observed": {
+        "linkedEtag": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+        "linkedSize": 491400032,
+        "redirect": "us.aws.cdn.hf.co",
+        "licenseSha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e",
+        "cardLicense": "apache-2.0"
+      }
+    },
+    {
+      "name": "qwen2.5:0.5b-instruct-q8_0",
+      "checks": {
+        "redirectToHttps": true,
+        "digestMatches": true,
+        "sizeMatches": true,
+        "licenseFileMatches": true,
+        "licenseIsNamed": true,
+        "cardDeclaresLicense": true
+      },
+      "observed": {
+        "linkedEtag": "ca59ca7f13d0e15a8cfa77bd17e65d24f6844b554a7b6c12e07a5f89ff76844e",
+        "linkedSize": 675710816,
+        "redirect": "us.aws.cdn.hf.co",
+        "licenseSha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e",
+        "cardLicense": "apache-2.0"
+      }
+    }
+  ]
+}

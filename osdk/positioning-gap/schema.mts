@@ -249,6 +249,33 @@ export const OBJECT_SPECS: ObjectSpec[] = [
       decidedAt: t(),
     },
   },
+  {
+    apiName: "LibraryModel",
+    collection: "libraryModels",
+    displayName: "Library Model",
+    pluralDisplayName: "Library Models",
+    description:
+      "An entry of kusanagi's digest-pinned library manifest (engine/library.kotoba): a public HTTPS GGUF pinned to a commit, its SHA-256 and size, and its license read from the same commit.",
+    primaryKey: "libraryModelId",
+    title: "libraryModelId",
+    properties: {
+      libraryModelId: s(),
+      url: s(),
+      sha256: s(),
+      sizeBytes: i(),
+      format: s(),
+      quantization: s(),
+      license: s(),
+      licenseUrl: s(),
+      licenseSha256: s(),
+      engineRuns: b(),
+      manifestRef: s(),
+      manifestSha256: s(),
+      evidenceRef: s(),
+      status: s(),
+      observedAt: t(),
+    },
+  },
 ];
 
 /** Foreign keys: [linkName, fromObject, property, toObject]. Checked by the test, declared as links in ontology.mts. */
