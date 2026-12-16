@@ -20,8 +20,19 @@
 
 (defn- p16 [a :i64 c :i64 d :i64 e :i64 g :i64 h :i64 i :i64 j :i64] :vector-i64 (vector-i64 a c d e g h i j 0 0 0 0 0 0 0 0))
 
+;; one workgroup per row; a route whose grid is narrower than rows (v/max-groups: WebGPU's 65535) gets the rows in
+;; spans, each its own dispatch over its rows' weights and outputs (a row's value does not depend on the others)
 (defn- mv [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 woff :i64 dt :i64 rows :i64 cols :i64 xo :i64 yo :i64 add :i64] :i64
-  (v/disp! f R V (k/k-mv dt) rows 1 (p16 woff rows cols 1 (if (= add 1) 2 0) xo yo (q/ts))))
+  (let [mg (v/max-groups)]
+    (if (<= rows mg)
+      (v/disp! f R V (k/k-mv dt) rows 1 (p16 woff rows cols 1 (if (= add 1) 2 0) xo yo (q/ts)))
+      (let [rb (b/t-bytes dt cols)
+            u (if (> rb 0) 0 (let [w (b/wr-text f R "refused: a matvec wider than the grid on a dtype without a row size\n")] (vector-at [0] 1)))]
+        (loop [r0 0 last 0]
+          (if (>= r0 rows) last
+            (let [n (if (< (- rows r0) mg) (- rows r0) mg)
+                  d (v/disp! f R V (k/k-mv dt) n 1 (p16 (+ woff (* r0 rb)) n cols 1 (if (= add 1) 2 0) xo (+ yo r0) (q/ts)))]
+              (recur (+ r0 n) d))))))))
 
 (defn- rms [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 w :i64 xo :i64 yo :i64 eps :i64] :i64
   (v/disp! f R V (k/k-rms1) 1 1 (p16 w (q/ts) 2560 0 0 xo yo eps)))
@@ -80,19 +91,24 @@
 ;; the two largest logits after a pass (oLG, the vocabulary): `top2 POS ID1 BITS1 ID2 BITS2` on stderr, the f32 bits
 ;; in hex-free decimal (a margin check: how close a greedy pick was)
 (defn- top2! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 pos :i64] :i64
-  (let [base (+ (vector-at V 8) (* 4 (q/oLG)))
-        n (pr/q35-vocab)
+  (let [n (pr/q35-vocab)
+        base (v/arena-base f R V (q/oLG) n)
         r (loop [i 0 i1 -1 k1 0 i2 -1 k2 0]
             (if (>= i n) (vector-i64 i1 k1 i2 k2)
               (let [w (b/peek f (+ base (* 4 i)))
                     lo (bit-and w 4294967295)
                     hi (bit-and (i64-shift-right w 32) 4294967295)
                     ka (fkey lo)
-                    s1 (if (or (< i1 0) (> ka k1)) (vector-i64 i ka i1 k1) (if (or (< i2 0) (> ka k2)) (vector-i64 i1 k1 i ka) (vector-i64 i1 k1 i2 k2)))
+                    t1 (or (< i1 0) (> ka k1))
+                    t2 (or (< i2 0) (> ka k2))
+                    a1 (if t1 i i1) b1 (if t1 ka k1)
+                    a2 (if t1 i1 (if t2 i i2)) b2 (if t1 k1 (if t2 ka k2))
                     kb (fkey hi)
                     j (+ i 1)
-                    s2 (if (> (vector-at s1 1) kb) (if (or (< (vector-at s1 2) 0) (> kb (vector-at s1 3))) (vector-i64 (vector-at s1 0) (vector-at s1 1) j kb) s1) (vector-i64 j kb (vector-at s1 0) (vector-at s1 1)))]
-                (recur (+ i 2) (vector-at s2 0) (vector-at s2 1) (vector-at s2 2) (vector-at s2 3)))))
+                    u1 (> b1 kb)
+                    u2 (or (< a2 0) (> kb b2))]
+                ;; no vector per value: the wasm32 runtime's vector items run out over a vocabulary
+                (recur (+ i 2) (if u1 a1 j) (if u1 b1 kb) (if u1 (if u2 j a2) a1) (if u1 (if u2 kb b2) b1)))))
         z 0]
     (b/wr-text f R (string-concat "top2 " (string-concat (string-from-i64 pos)
       (string-concat " " (string-concat (string-from-i64 (vector-at r 0)) (string-concat " " (string-concat (string-from-i64 (vector-at r 1))
@@ -104,13 +120,14 @@
 (defn m-R [M :vector-i64] :vector-i64 (__r6-as :vector-i64 (vector-at M 2)))
 (defn m-KI [M :vector-i64] :vector-i64 (__r6-as :vector-i64 (vector-at M 4)))
 
-;; open the pinned file (digest first; the B2 runtime's fstat, x86_64 Linux struct stat), build the profile, open
-;; Vulkan with the SPIR-V of spv, upload the weights, zero the arena; returns M
+;; open the pinned file (digest first; the platform's struct stat, v/stat-os), build the profile, open the GPU route
+;; (kusanagi.engine.vk: Vulkan with DIR/eng-K.spv, or WebGPU with DIR/eng-K.wgsl), upload the weights, zero the
+;; arena; returns M
 (defn load [f [:fn [[:i64 :i64 :i64] :i64]] path :string expect :string spv :string] :vector-i64
   (let [R (vector-i64 0 0 0 (b/sym f "malloc"))
         fd (b/cc f (b/sym f "open") (b/cstr f (vector-at R 3) path) 0 0 0 0)
         u0 (if (< (bit-and fd 4294967295) 2147483648) 0 (let [w (b/wr-text f R "refused: cannot open the model\n")] (vector-at [0] 1)))
-        shv (b/sha-verify-os! f R fd expect 1)
+        shv (b/sha-verify-os! f R fd expect (v/stat-os))
         total (b/cc f (b/sym f "lseek") fd 0 2 0 0)
         u1 (if (< total 24) (let [w (b/wr-text f R "refused: truncated header\n")] (vector-at [0] 1)) 0)
         hb (if (> total 67108864) 67108864 total)
@@ -131,16 +148,9 @@
         dlen (- total dstart)
         P (pr/qwen35 f R fbuf KI nk TI nt dlen)
         V (v/open f R spv (kernel-ids) dlen (* 4 (q/arena-floats)))
-        prd (b/sym f "pread")
-        wdata (vector-at V 5)
-        got2 (loop [o 0]
-               (if (>= o dlen) o
-                 (let [want (if (< (- dlen o) 8388608) (- dlen o) 8388608)
-                       gg (b/cc f prd fd (+ wdata o) want (+ dstart o) 0)]
-                   (if (= gg want) (recur (+ o want))
-                     (let [w (b/wr-text f R "refused: short read in the data region\n")] (vector-at [0] 1))))))
-        u7 (if (= got2 dlen) (b/stamp-same-os! f R fd shv 1) (vector-at [0] 1))
-        z (b/cc f (b/sym f "memset") (vector-at V 8) 0 (* 4 (q/arena-floats)) 0 0)]
+        got2 (v/upload-w! f R V fd dstart dlen)
+        u7 (if (= got2 dlen) (b/stamp-same-os! f R fd shv (v/stat-os)) (vector-at [0] 1))
+        z (v/zero-a! f R V 0 (* 4 (q/arena-floats)))]
     (vector-i64 (__r6-as :i64 V) (__r6-as :i64 P) (__r6-as :i64 R) fbuf (__r6-as :i64 KI) nk)))
 
 ;; load, then the prompt ids one token per pass and steps greedy tokens; prints `greedy ...` and `q35vk-ns ...` (margins
@@ -186,7 +196,7 @@
               1)
     (= o 2) 0
     (= o 3) (v/arena-u32 f (m-V M) (+ (q/oLOG) a))
-    (= o 0) (let [z (b/cc f (b/sym f "memset") (+ (vector-at (m-V M) 8) (* 4 (q/oCONV 0))) 0 (* 4 (- (q/oM) (q/oCONV 0))) 0 0)] 0)
+    (= o 0) (v/zero-a! f (m-R M) (m-V M) (* 4 (q/oCONV 0)) (* 4 (- (q/oM) (q/oCONV 0))))
     (= o 4) (q/tmax)
     (= o 5) 1
     :else (vector-at [0] 1)))

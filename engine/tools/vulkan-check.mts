@@ -27,7 +27,7 @@ const out = resolve(opt("out") ?? fail("--out"));
 const reps = Number(opt("reps", "3"));
 const amuRev = opt("amu-rev", "unrecorded");
 if (process.platform !== "linux" || process.arch !== "x64") fail("an x86_64 Linux host");
-export const SOURCES = ["engine/run-vk.kotoba", "engine/src/kusanagi/engine/vk.kotoba", "engine/src/kusanagi/engine/model/q35vk.kotoba",
+export const SOURCES = ["engine/run-vk.kotoba", "engine/gpu/vulkan/kusanagi/engine/vk.kotoba", "engine/src/kusanagi/engine/model/q35vk.kotoba",
   "engine/src/kusanagi/engine/base.kotoba", "engine/src/kusanagi/engine/profile.kotoba", "engine/src/kusanagi/engine/model/qwen35.kotoba"];
 
 if (existsSync(out)) fail(`${out} exists`);
@@ -39,7 +39,7 @@ if (modelSha !== MODEL_SHA256) fail(`the model's sha256 is ${modelSha}, not the 
 const digest = join(art, "model.sha256");
 writeFileSync(digest, MODEL_SHA256 + "\n");
 const B = builder(amu, art);
-const run = B.image("engine/run-vk.kotoba", ["engine/src", "engine"], "kusanagi-run-vk");
+const run = B.image("engine/run-vk.kotoba", ["engine/src", "engine/gpu/vulkan", "engine"], "kusanagi-run-vk");
 writeFileSync(join(out, "raw/flatten.stdout"), run.flatten);
 const spv = B.modules();
 

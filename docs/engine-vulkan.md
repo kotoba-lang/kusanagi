@@ -5,7 +5,9 @@ on Linux through Vulkan, from the command line (`kusanagi-run-vk`) and behind th
 (`kusanagi-serve-vk`). Everything on the path is Kotoba built by Amu selfhost (KOTOBA-262):
 
 - **The host programs:** `engine/run-vk.kotoba` and `engine/serve-vk.kotoba`, on
-  `engine/src/kusanagi/engine/vk.kotoba` and `engine/src/kusanagi/engine/model/q35vk.kotoba`.
+  `engine/gpu/vulkan/kusanagi/engine/vk.kotoba` and `engine/src/kusanagi/engine/model/q35vk.kotoba`.
+  - Since s-wasm-browser the GPU route is its own root (`engine/gpu/vulkan`; the browser build's is
+    `engine/gpu/webgpu`, see [engine-browser.md](engine-browser.md)), so a build picks one by the roots it is given.
   - It is built for `x86_64-linux` by Amu's route B2 (amu ADR 0375).
   - The resulting image maps `libvulkan.so.1` and the RADV driver through the Kotoba loader. It has no glibc and no
     `ld.so`.

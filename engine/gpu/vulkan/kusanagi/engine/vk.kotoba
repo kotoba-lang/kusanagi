@@ -230,3 +230,24 @@
 
 ;; the uint32 at float offset o of the arena
 (defn arena-u32 [f [:fn [[:i64 :i64 :i64] :i64]] V :vector-i64 o :i64] :i64 (r32 f (+ (vector-at V 8) (* 4 o))))
+
+;; ---- the arena and weights as the model drivers reach them (the same functions in engine/gpu/webgpu) -------------
+;; the widest grid dimension the model drivers use whole (RADV and the other Vulkan drivers the route runs on take
+;; the head's 248320 rows in one dispatch)
+(defn max-groups [] :i64 4294967295)
+;; the stat layout of the platform the route runs on, for b/sha-verify-os! (1: x86_64 Linux, the B2 runtime)
+(defn stat-os [] :i64 1)
+;; the weights: dlen bytes of the open file fd from dstart into W, in 8 MiB reads
+(defn upload-w! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 fd :i64 dstart :i64 dlen :i64] :i64
+  (let [prd (b/sym f "pread") wdata (vector-at V 5)]
+    (loop [o 0]
+      (if (>= o dlen) o
+        (let [want (if (< (- dlen o) 8388608) (- dlen o) 8388608)
+              gg (b/cc f prd fd (+ wdata o) want (+ dstart o) 0)]
+          (if (= gg want) (recur (+ o want))
+            (let [w (b/wr-text f R "refused: short read in the data region\n")] (vector-at [0] 1))))))))
+;; zero n bytes of the arena from byte off
+(defn zero-a! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 off :i64 n :i64] :i64
+  (let [z (b/cc f (b/sym f "memset") (+ (vector-at V 8) off) 0 n 0 0)] 0))
+;; a host address holding the arena's floats [o, o + n) (here the mapped arena itself)
+(defn arena-base [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 o :i64 n :i64] :i64 (+ (vector-at V 8) (* 4 o)))

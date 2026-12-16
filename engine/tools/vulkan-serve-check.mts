@@ -29,7 +29,7 @@ const rounds = Number(opt("rounds", "3"));
 const amuRev = opt("amu-rev", "unrecorded");
 if (process.platform !== "linux" || process.arch !== "x64") fail("an x86_64 Linux host");
 if ([8788, 18230, 18236, 18237, 18497, 18434].includes(port)) fail(`port ${port} is the fleet's or the default; the check uses its own`);
-export const SOURCES = ["engine/serve-vk.kotoba", "engine/plat/linux-vk/kusanagi/engine/plat.kotoba", "engine/src/kusanagi/engine/vk.kotoba",
+export const SOURCES = ["engine/serve-vk.kotoba", "engine/plat/linux-vk/kusanagi/engine/plat.kotoba", "engine/gpu/vulkan/kusanagi/engine/vk.kotoba",
   "engine/src/kusanagi/engine/model/q35vk.kotoba", "engine/src/kusanagi/engine/srv/serve.kotoba", "engine/src/kusanagi/engine/srv/tok.kotoba",
   "engine/src/kusanagi/engine/srv/chat.kotoba", "engine/src/kusanagi/engine/base.kotoba"];
 
@@ -42,8 +42,8 @@ if (modelSha !== MODEL_SHA256) fail(`the model's sha256 is ${modelSha}, not the 
 const digest = join(art, "model.sha256");
 writeFileSync(digest, MODEL_SHA256 + "\n");
 const B = builder(amu, art);
-const srvB = B.image("engine/serve-vk.kotoba", ["engine/src", "engine/plat/linux-vk", "engine"], "kusanagi-serve-vk");
-const runB = B.image("engine/run-vk.kotoba", ["engine/src", "engine"], "kusanagi-run-vk");
+const srvB = B.image("engine/serve-vk.kotoba", ["engine/src", "engine/gpu/vulkan", "engine/plat/linux-vk", "engine"], "kusanagi-serve-vk");
+const runB = B.image("engine/run-vk.kotoba", ["engine/src", "engine/gpu/vulkan", "engine"], "kusanagi-run-vk");
 writeFileSync(join(out, "raw/flatten.stdout"), srvB.flatten);
 const spv = B.modules();
 

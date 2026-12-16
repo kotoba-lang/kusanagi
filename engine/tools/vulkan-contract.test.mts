@@ -9,11 +9,11 @@ import { repoRoot as root, sha256 } from "./library.mts";
 
 const read = (p: string) => readFileSync(root + p, "utf8");
 const entry = read("engine/run-vk.kotoba");
-const vk = read("engine/src/kusanagi/engine/vk.kotoba");
+const vk = read("engine/gpu/vulkan/kusanagi/engine/vk.kotoba");
 const q35vk = read("engine/src/kusanagi/engine/model/q35vk.kotoba");
 const ORACLE = "bench/results/2026-12-16-e4-serve/raw/results.json";
 // the code the record must have been taken with (the route's own files)
-const PINNED = ["engine/run-vk.kotoba", "engine/src/kusanagi/engine/vk.kotoba", "engine/src/kusanagi/engine/model/q35vk.kotoba"];
+const PINNED = ["engine/run-vk.kotoba", "engine/gpu/vulkan/kusanagi/engine/vk.kotoba", "engine/src/kusanagi/engine/model/q35vk.kotoba"];
 
 describe("Vulkan route sources", () => {
   it("reach native code only through the boot function, with no macOS or Objective-C symbol", () => {
@@ -31,8 +31,8 @@ describe("Vulkan route sources", () => {
   });
 
   it("verifies the model's digest before it reads the weights, with the Linux struct stat", () => {
-    assert.match(q35vk, /\(b\/sha-verify-os! f R fd expect 1\)/);
-    assert.match(q35vk, /\(b\/stamp-same-os! f R fd shv 1\)/);
+    assert.match(q35vk, /\(b\/sha-verify-os! f R fd expect \(v\/stat-os\)\)/);
+    assert.match(q35vk, /\(b\/stamp-same-os! f R fd shv \(v\/stat-os\)\)/);
   });
 });
 
@@ -99,7 +99,7 @@ describe("the Vulkan server (kusanagi-serve-vk)", () => {
   });
   it("reads the stat stamp in each Linux build's own layout", () => {
     // the Vulkan build's fstat is the B2 runtime's (Linux layout): os 1
-    assert.match(q35vk, /\(b\/stamp-same-os! f R fd shv 1\)/);
+    assert.match(q35vk, /\(b\/stamp-same-os! f R fd shv \(v\/stat-os\)\)/);
     // the CPU build's fstat is engine/plat/linux's, which copies Linux's struct stat into the macOS layout: os 0
     const linux = read("engine/plat/linux/kusanagi/engine/plat.kotoba");
     assert.match(linux, /\(defn- fstat /);
@@ -123,7 +123,7 @@ describe("the Vulkan server (kusanagi-serve-vk)", () => {
   it("was taken with the server's current route files, and matches its SHA256SUMS", () => {
     const base = `bench/results/${sdir}/`;
     const raw = JSON.parse(read(base + "raw/results.json"));
-    for (const f of ["engine/serve-vk.kotoba", "engine/plat/linux-vk/kusanagi/engine/plat.kotoba", "engine/src/kusanagi/engine/model/q35vk.kotoba", "engine/src/kusanagi/engine/vk.kotoba"])
+    for (const f of ["engine/serve-vk.kotoba", "engine/plat/linux-vk/kusanagi/engine/plat.kotoba", "engine/src/kusanagi/engine/model/q35vk.kotoba", "engine/gpu/vulkan/kusanagi/engine/vk.kotoba"])
       assert.equal(raw.sources[f].sha256, sha256(readFileSync(root + f)), `${f}: rerun vulkan-serve-check.mts`);
     for (const line of read(base + "SHA256SUMS").trim().split("\n")) {
       const [hex, file] = line.split(/\s+/);

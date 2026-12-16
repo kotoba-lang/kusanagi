@@ -16,7 +16,8 @@ export const ICD = "/usr/share/vulkan/icd.d/radeon_icd.json";
 export const ENV = { PATH: "/usr/bin:/bin", VK_DRIVER_FILES: ICD, MESA_SHADER_CACHE_DISABLE: "true" };
 /** a pick counts as a near-tie divergence when the two picks are the two largest logits, closer than this */
 export const TIE = 0.01;
-const KIR = ["tools/spirv_encode.kotoba", "tools/gpu_kernel_kir2.kotoba", "tools/gpu_kernels_v2.kotoba"];
+// spirv_to_wgsl: 93-engine-dispatch also writes the WGSL (`wgsl`, amu ADR 0379), so its unit needs the translator
+const KIR = ["tools/spirv_encode.kotoba", "tools/gpu_kernel_kir2.kotoba", "tools/gpu_kernels_v2.kotoba", "tools/spirv_to_wgsl.kotoba"];
 const NS = "(ns g (:export [main]))\n";
 
 export function fail(m: string): never { console.error(`vulkan: ${m}`); process.exit(2); }

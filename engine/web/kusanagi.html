@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>kusanagi</title>
+<!-- The page of the browser build (s-wasm-browser, docs/engine-browser.md). Pick the module (an Amu wasm32-wasi
+     build, e.g. kusanagi-gate-wg.wasm) and its files (the model, its digest file, the eng-K.wgsl kernels); run()
+     starts host.js in a Worker with them. The test harness sets the inputs over the DevTools protocol and calls
+     run(hostSource, argv, webgpu); a page served with host.js beside it can call run(null, ...). Opened as
+     kusanagi.html?job=URL (a WebView: engine/tools/webview-check.mts), it fetches the job {wasm, files: [{name, url,
+     size}], argv, webgpu, result}, runs it with the files read by Range requests and POSTs the result to job.result. -->
+<p>module <input id="wasm" type="file"> files <input id="files" type="file" multiple></p>
+<pre id="out"></pre>
+<script>
+"use strict";
+async function run(hostSource, argv, webgpu, job) {
+  const wasmFile = job ? null : document.getElementById("wasm").files[0];
+  if (!job && !wasmFile) throw new Error("no module");
+  const fileList = job ? job.files : [...document.getElementById("files").files];
+  const module = job ? await (await fetch(job.wasm)).arrayBuffer() : await wasmFile.arrayBuffer();
+  const url = hostSource ? URL.createObjectURL(new Blob([hostSource], { type: "text/javascript" })) : "host.js";
+  const w = new Worker(url);
+  const text = { 1: "", 2: "" }, pre = document.getElementById("out");
+  return await new Promise((ok) => {
+    w.onmessage = (ev) => {
+      const m = ev.data;
+      if (m.kind === "out") { text[m.fd] += m.text; pre.textContent += m.text; }
+      if (m.kind === "done") { w.terminate(); ok({ status: m.status, stdout: text[1], stderr: text[2], adapter: m.adapter, ms: m.ms }); }
+    };
+    w.onerror = (e) => { w.terminate(); ok({ status: -1, stdout: text[1], stderr: text[2] + "worker: " + e.message + "\n", adapter: null, ms: 0 }); };
+    w.postMessage({ module, fileList, argv, webgpu });
+  });
+}
+const job = new URLSearchParams(location.search).get("job");
+if (job) (async () => {
+  const j = await (await fetch(job)).json();
+  let r;
+  try { r = await run(null, j.argv, j.webgpu, j); }
+  catch (e) { r = { status: -2, stdout: "", stderr: "page: " + (e && e.stack || e) + "\n", adapter: null, ms: 0 }; }
+  r.userAgent = navigator.userAgent;
+  // the page's own view of WebGPU (the module's adapter is the Worker's): a diagnosis when the Worker finds none
+  try {
+    const a = navigator.gpu && (await navigator.gpu.requestAdapter()), c = navigator.gpu && !a && (await navigator.gpu.requestAdapter({ featureLevel: "compatibility" }));
+    r.pageWebgpu = { gpu: !!navigator.gpu, adapter: a ? a.info.vendor + "/" + a.info.architecture : null, compat: c ? c.info.vendor + "/" + c.info.architecture : null };
+  } catch (e) { r.pageWebgpu = { error: String(e) }; }
+  await fetch(j.result, { method: "POST", body: JSON.stringify(r) });
+})();
+</script>
