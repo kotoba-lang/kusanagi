@@ -7,7 +7,8 @@
 //   gate:  node engine/tools/cpu-check.mts gate --bin kusanagi-cpu-gate --model M.gguf --out DIR [--jobs 7] [--cases a,b]
 //          WASI (s-wasm-wasi): --bin WASMTIME --wasm kusanagi-cpu-gate.wasm; the module runs as
 //          `WASMTIME run --dir ROOT::. MODULE --model model.gguf --digest model.sha256 ...` with ROOT = OUT/wasm32-wasi/root
-//          holding a hard link to the model and the digest file (the module's only preopened directory)
+//          holding a hard link to the model and the digest file (the module's only preopened directory); ROOT is
+//          removed after the run, so the record and its sums hold only the run's output
 //   serve: node engine/tools/cpu-check.mts serve --bin kusanagi-serve-cpu --model M.gguf --out DIR [--port 18434]
 //          [--cases a,b] [--stream a,b]
 //   sums:  node engine/tools/cpu-check.mts sums --out DIR   (rewrite DIR/SHA256SUMS, after merging hosts' records)
@@ -18,7 +19,7 @@
 // only (Linux: unshare -rn, then bring lo up).
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync, openSync } from "node:fs";
+import { createReadStream, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, openSync } from "node:fs";
 import { request } from "node:http";
 import { cpus, totalmem, loadavg, platform, arch } from "node:os";
 import { join, resolve, dirname, relative } from "node:path";
@@ -191,6 +192,7 @@ if (mode === "gate") {
   writeFileSync(join(dir, "serve.json"), JSON.stringify({ host: { ...host, port, loadavgEnd: loadavg() }, models, results, rows }, null, 2) + "\n");
 }
 
+if (wasm) rmSync(root, { recursive: true, force: true });
 sums(out);
 const ok = rows.every((r) => r.equalsEngineOracle && r.promptIdsEqualLlama && r.streamEqualsNonStream !== false && (r.exit ?? 0) === 0 && (r.status ?? 200) === 200);
 console.log(JSON.stringify(rows.map(({ greedy, ...r }) => r), null, 2));

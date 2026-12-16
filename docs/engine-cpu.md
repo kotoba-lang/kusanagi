@@ -143,3 +143,6 @@ Metal E2 gate program on the same ids). `serve` sends each case to the CPU serve
 the server logs with llama.cpp's, its tokens with the oracle and its text with the E4 reply. On Linux run it with
 loopback only: `unshare -rn sh -c "ip link set lo up && exec node engine/tools/cpu-check.mts serve ..."`. The record
 of the runs is [bench/results/2026-12-16-s-cpu](../bench/results/2026-12-16-s-cpu/README.md).
+For wasm32-wasi, add `--bin WASMTIME --wasm kusanagi-cpu-gate.wasm` to `gate`; that record is
+[bench/results/2026-12-17-s-wasm-wasi](../bench/results/2026-12-17-s-wasm-wasi/README.md) (all 7 cases equal the oracle under
+wasmtime on gad).

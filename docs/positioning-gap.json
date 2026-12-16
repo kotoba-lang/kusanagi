@@ -1,14 +1,14 @@
 {
   "schema": "kusanagi.positioning-gap.v1",
   "gap": {
-    "overallFitPct": 39.6,
-    "observedOnlyFitPct": 41.3,
+    "overallFitPct": 40.6,
+    "observedOnlyFitPct": 42.4,
     "criticalMet": 2,
     "criticalTotal": 7,
     "statusCounts": {
       "met": 7,
-      "partial": 6,
-      "missing": 9,
+      "partial": 7,
+      "missing": 8,
       "conflicting": 5
     },
     "areas": [
@@ -88,11 +88,11 @@
         "area": "wasm-target",
         "requirements": 3,
         "weight": 4,
-        "coveragePct": 0,
+        "coveragePct": 12.5,
         "counts": {
           "met": 0,
-          "partial": 0,
-          "missing": 3,
+          "partial": 1,
+          "missing": 2,
           "conflicting": 0
         }
       },
@@ -400,17 +400,16 @@
         "requirementId": "r-wasm-wasi",
         "area": "wasm-target",
         "title": "WASI component",
-        "status": "missing",
-        "gapScore": 1,
+        "status": "partial",
+        "gapScore": 0.5,
         "weight": 1,
         "critical": false,
         "evidenceStatus": "observed",
         "blockingStepIds": [
-          "amu-wasm-float",
-          "amu-wasm-wasi",
-          "s-wasm-wasi"
+          "amu-wasm-component",
+          "s-wasm-component"
         ],
-        "earliestMetDay": 11
+        "earliestMetDay": 7
       },
       {
         "requirementId": "r-wasm-webview",
@@ -530,6 +529,8 @@
         "s-android",
         "s-cuda",
         "s-wasm-wasi",
+        "amu-wasm-component",
+        "s-wasm-component",
         "s-wasm-browser",
         "s-webview",
         "s-readme",
@@ -540,7 +541,7 @@
         "s-cuda"
       ],
       "lengthDays": 35,
-      "remainingEffortDays": 164,
+      "remainingEffortDays": 160,
       "schedule": [
         {
           "stepId": "s-record",
@@ -609,8 +610,8 @@
         {
           "stepId": "amu-wasm-wasi",
           "earliestStart": 0,
-          "earliestFinish": 6,
-          "slack": 24,
+          "earliestFinish": 0,
+          "slack": 28,
           "critical": false,
           "drivenBy": null
         },
@@ -776,11 +777,27 @@
         },
         {
           "stepId": "s-wasm-wasi",
-          "earliestStart": 6,
-          "earliestFinish": 11,
-          "slack": 24,
+          "earliestStart": 0,
+          "earliestFinish": 0,
+          "slack": 33,
           "critical": false,
-          "drivenBy": "amu-wasm-wasi"
+          "drivenBy": null
+        },
+        {
+          "stepId": "amu-wasm-component",
+          "earliestStart": 0,
+          "earliestFinish": 5,
+          "slack": 28,
+          "critical": false,
+          "drivenBy": null
+        },
+        {
+          "stepId": "s-wasm-component",
+          "earliestStart": 5,
+          "earliestFinish": 7,
+          "slack": 28,
+          "critical": false,
+          "drivenBy": "amu-wasm-component"
         },
         {
           "stepId": "s-wasm-browser",
@@ -1675,7 +1692,7 @@
     {
       "factId": "f-amu-wgsl",
       "subject": "Amu WGSL",
-      "observedValue": "ADR 0379 (proposed): WGSL translated from the verified SPIR-V in Kotoba; slice 1 (dot_rows) implemented.",
+      "observedValue": "ADR 0379 (proposed): WGSL translated from the verified SPIR-V in Kotoba (tools/spirv_to_wgsl.kotoba). Slices 1-2: 7 of 89 kernels translate and pass wgpu's validator, with parity checked by hand for dot-rows and kdot-f32-r1 (Q8_0) only; deltanet, embed, h2 and subgroup kernels, Float16 output and break/continue are refused. Next (amu-wgsl, not started): the ADR's step 1, a headless-Chrome gate that feeds the generated text to createShaderModule and compares with f64 twins, then the kernels of engine/src/kusanagi/engine/vk.kotoba one by one with that gate; the translator is not in the full compiler, so it does not use MM-FN-CAP room (f-amu-fn-cap).",
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/docs/adr/0379-wgsl-comes-from-the-verified-spirv-modules.md",
@@ -1720,10 +1737,28 @@
     {
       "factId": "f-amu-wasm-host",
       "subject": "Amu Wasm host interface",
-      "observedValue": "The wasm32-browser runtime (seed/82) imports only kotoba:host (write, cap, now, exit, input) and exports memory and start(fuel); a granted :fs/app-data read returns a whole page-supplied file into the 64 MiB string pool, with no range read. There is no WASI import set (preview1 or the component model) and the raw load/store intrinsics are runtime-only, so the engine's platform boot function (amu ADR 0405: load, store, C calls such as open/pread/malloc) has no wasm32 counterpart and wasmtime cannot run the module without a host for kotoba:host.",
+      "observedValue": "`--target wasm32-wasi` (amu ADR 0414, kotoba-lang/amu#1946) emits the wasm32-browser module with the 10 wasi_snapshot_preview1 imports (fd_write, fd_read, fd_pread, path_open, fd_close, args_sizes_get, args_get, clock_time_get, proc_exit, fd_filestat_get) in place of kotoba:host, and exports memory and _start. A guest may call the runtime's kxrt-w- functions (raw memory, a state page, alloc, argv, read-only open / ranged pread / size / close under the first preopened directory, write, the monotonic clock, exit) and no other runtime function (E7101). scripts/seed/wasm32-wasi.test.mts runs it under wasmtime (aarch64-macos) and node:wasi (x86_64-linux, Amu's .awai/ci.json job wasm32). The module is a preview 1 core module, not a component.",
       "status": "observed",
       "evidenceKind": "repo-history",
-      "evidenceRef": "https://github.com/kotoba-lang/amu/blob/658080844/seed/82-wasm32-rt.kotoba",
+      "evidenceRef": "https://github.com/kotoba-lang/amu/pull/1946 ; https://github.com/kotoba-lang/amu/blob/main/docs/adr/0414-wasm32-wasi-target.md",
+      "observedAt": "2026-12-16T12:20:00Z"
+    },
+    {
+      "factId": "f-engine-wasm-wasi",
+      "subject": "Engine as a wasm32-wasi module",
+      "observedValue": "kusanagi-cpu-gate.wasm (the CPU backend with engine/plat/wasi, bundled and compiled by Amu --target wasm32-wasi; 140,594 bytes) runs under wasmtime 42.0.1 on gad with one preopened directory and no other host: on the 7 cases of the E4 record its greedy tokens equal the engine oracle and its prompt ids equal llama.cpp's. Scalar, one thread, the whole model in linear memory (about 3.0 GB resident); with 7 cases in parallel the prompt took 4.2-4.7 times and a decode token 3.1-3.5 times as long as the native x86_64-linux build (about 35 s per token). wasmtime answers at most 64 KiB per fd_pread, so the platform reads in a loop.",
+      "status": "observed",
+      "evidenceKind": "live-probe",
+      "evidenceRef": "kotoba-lang/kusanagi:bench/results/2026-12-17-s-wasm-wasi/README.md ; kotoba-lang/kusanagi:engine/plat/wasi/kusanagi/engine/plat.kotoba",
+      "observedAt": "2026-12-16T12:20:00Z"
+    },
+    {
+      "factId": "f-amu-fn-cap",
+      "subject": "Amu compiler function table",
+      "observedValue": "The full compiler's function table holds MM-FN-CAP 8192 entries (E101 region 6). The tightest build, Amu's source-vectors check (the full compiler plus 8 test functions, static aarch64-linux), had 1 free entry at the time of amu#1946, x86_64-linux 12-15; the wasm32-wasi route was written to add no compiler function. The next feature inside the full compiler (amu-wasm-component) needs a larger MM-FN-CAP or fewer functions first.",
+      "status": "observed",
+      "evidenceKind": "live-probe",
+      "evidenceRef": "https://github.com/kotoba-lang/amu/pull/1946",
       "observedAt": "2026-12-16T12:20:00Z"
     },
     {
@@ -2055,23 +2090,22 @@
     {
       "assessmentId": "gap:r-wasm-wasi",
       "requirementId": "r-wasm-wasi",
-      "status": "missing",
-      "gapScore": 1,
+      "status": "partial",
+      "gapScore": 0.5,
       "evidenceStatus": "observed",
       "factIds": [
-        "f-engine-metal-only",
         "f-engine-cpu",
         "f-amu-wasm",
         "f-amu-wasm-float",
-        "f-amu-wasm-project",
-        "f-amu-wasm-host"
+        "f-amu-wasm-host",
+        "f-engine-wasm-wasi",
+        "f-amu-fn-cap"
       ],
       "blockingStepIds": [
-        "amu-wasm-float",
-        "amu-wasm-wasi",
-        "s-wasm-wasi"
+        "amu-wasm-component",
+        "s-wasm-component"
       ],
-      "note": "Blocked by Amu: its wasm32 emitters refuse floating point and have no WASI host interface; the engine has its CPU path (s-cpu)."
+      "note": "The engine runs CPU-only under wasmtime and its tokens equal the oracle on all 7 cases (f-engine-wasm-wasi), as a WASI preview 1 core module. Open: the requirement asks for a component; Amu emits no component-model wrapper yet (amu-wasm-component)."
     },
     {
       "assessmentId": "gap:r-wasm-webview",
@@ -2342,11 +2376,11 @@
       "isa": "wasm32-wasi",
       "gpuApi": "none",
       "amuSupport": "partial",
-      "amuEvidenceRef": "f-amu-wasm (component providers under wasmtime)",
-      "engineSupport": "none",
-      "engineEvidenceRef": "f-engine-metal-only",
-      "ownedDeviceVerification": "not-verified",
-      "ownedDevice": "gad / 21mbp wasmtime",
+      "amuEvidenceRef": "f-amu-wasm-host (--target wasm32-wasi, preview 1 core module; no component)",
+      "engineSupport": "experimental",
+      "engineEvidenceRef": "f-engine-wasm-wasi (oracle gate under wasmtime, one core)",
+      "ownedDeviceVerification": "verified",
+      "ownedDevice": "gad wasmtime 42.0.1, bench record 2026-12-17-s-wasm-wasi",
       "ollamaSupport": "no",
       "requirementId": "r-wasm-wasi"
     },
@@ -2747,7 +2781,7 @@
       ],
       "effortDays": 6,
       "effortStatus": "hypothesis",
-      "status": "not-started",
+      "status": "done",
       "requiresOwner": false,
       "acceptance": "An Amu-built wasm32-wasi module reads argv, a preopened file by range and writes stdout under wasmtime with no host other than wasmtime (f-amu-wasm-host closed)."
     },
@@ -3038,7 +3072,7 @@
     {
       "stepId": "s-wasm-wasi",
       "ordinal": 30,
-      "title": "WASI component build (CPU)",
+      "title": "WASI build (CPU): the engine as a wasm32-wasi module",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
         "s-cpu",
@@ -3047,13 +3081,42 @@
       ],
       "effortDays": 5,
       "effortStatus": "hypothesis",
-      "status": "in-progress",
+      "status": "done",
+      "requiresOwner": false,
+      "acceptance": "wasmtime runs the Amu-built module on the E4 cases and its tokens equal the oracle (bench record 2026-12-17-s-wasm-wasi)."
+    },
+    {
+      "stepId": "amu-wasm-component",
+      "ordinal": 31,
+      "title": "Amu wraps a wasm32-wasi module as a WASI component",
+      "repo": "kotoba-lang/amu",
+      "dependsOn": [
+        "amu-wasm-wasi"
+      ],
+      "effortDays": 5,
+      "effortStatus": "hypothesis",
+      "status": "not-started",
+      "requiresOwner": false,
+      "acceptance": "An Amu-emitted component (preview 1 imports adapted to WASI 0.2 interfaces, in Kotoba) runs under wasmtime with the core module's output; needs room in MM-FN-CAP (f-amu-fn-cap)."
+    },
+    {
+      "stepId": "s-wasm-component",
+      "ordinal": 32,
+      "title": "WASI component build (CPU)",
+      "repo": "kotoba-lang/kusanagi",
+      "dependsOn": [
+        "s-wasm-wasi",
+        "amu-wasm-component"
+      ],
+      "effortDays": 2,
+      "effortStatus": "hypothesis",
+      "status": "not-started",
       "requiresOwner": false,
       "acceptance": "r-wasm-wasi acceptance."
     },
     {
       "stepId": "s-wasm-browser",
-      "ordinal": 31,
+      "ordinal": 33,
       "title": "Browser build: wasm32 + WebGPU",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -3070,7 +3133,7 @@
     },
     {
       "stepId": "s-webview",
-      "ordinal": 32,
+      "ordinal": 34,
       "title": "Verify the browser build in Awai OS WebView 157",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -3085,7 +3148,7 @@
     },
     {
       "stepId": "s-readme",
-      "ordinal": 33,
+      "ordinal": 35,
       "title": "Rewrite the kusanagi README engine-first (Quick start: install, kusanagi run)",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -3101,7 +3164,7 @@
     },
     {
       "stepId": "s-release",
-      "ordinal": 34,
+      "ordinal": 36,
       "title": "Signed releases per target with a reproducible-digest CI job",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [

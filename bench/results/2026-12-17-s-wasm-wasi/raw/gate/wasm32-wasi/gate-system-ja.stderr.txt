@@ -1,0 +1,2 @@
+greedy 161607 110161 14876 115197 36298 1710 248046
+cpu-ns platform wasm32-wasi prompt-tokens 38 prompt 3404422775904 decode-steps 6 decode 211654772802
