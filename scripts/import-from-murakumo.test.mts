@@ -4,7 +4,7 @@ import { IMPORT_PATHS, filterRepoArgs, freezeLegacy } from "./import-from-muraku
 
 describe("engine import", () => {
   it("keeps the engine, its benchmarks, docs and ontologies, and nothing of the network", () => {
-    for (const p of ["engine/", "bench/", "osdk/", "docs/positioning-gap.md"]) assert.ok(IMPORT_PATHS.includes(p), p);
+    for (const p of ["engine/", "bench/", "osdk/", "docs/positioning-gap.md", "docs/engine-serve.md"]) assert.ok(IMPORT_PATHS.includes(p), p);
     for (const p of IMPORT_PATHS) assert.doesNotMatch(p, /^(src|test|kotoba|tools|hermes|macos-client|docs\/adr)\b/, p);
     assert.deepEqual(filterRepoArgs(["a/", "b.md"]), ["filter-repo", "--force", "--path", "a/", "--path", "b.md"]);
   });
