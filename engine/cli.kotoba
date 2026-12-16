@@ -1,0 +1,92 @@
+(ns kusanagi.cli-main
+  (:require [kusanagi.cli.sys :as s]
+            [kusanagi.cli.cmd :as c])
+  (:export [main]))
+
+;; kusanagi: the engine's command line (migration step s-cli, docs/engine-cli.md), Ollama's commands for the
+;; kusanagi engine. Built by Amu selfhost next to kusanagi-serve, which `run` and `serve` start:
+;;   bin/amu compile engine/cli.kotoba --source-path engine/src --runtime-profile amu-program-metal -o kusanagi
+;;   kusanagi pull qwen3.5:4b && kusanagi run qwen3.5:4b "Hello"
+
+(defn- usage [] :string
+  (s/cat4 "Usage:\n  kusanagi [flags]\n  kusanagi [command]\n\n"
+          "Available Commands:\n  serve       Start kusanagi-serve for a model\n  show        Show information for a model\n  run         Run a model\n  stop        Stop a running model\n  pull        Pull a model from the library\n  list        List models\n  ps          List running models\n  rm          Remove a model\n  help        Help about any command\n\n"
+          "Flags:\n  -h, --help      help for kusanagi\n  -v, --version   Show version information\n\n"
+          "Use \"kusanagi [command] --help\" for more information about a command.\n"))
+
+(defn- cmd-usage [cmd :string] :string
+  (cond
+    (s/eq? cmd "run") "Run a model\n\nUsage:\n  kusanagi run MODEL [PROMPT] [flags]\n\nFlags:\n      --hidethinking   Hide thinking output (if provided)\n      --nowordwrap     Don't wrap words to the next line automatically\n      --think[=false]  Enable thinking mode: true/false (default: the model's)\n      --verbose        Show timings for response\n\nEnvironment Variables:\n      KUSANAGI_HOME    The kusanagi directory (default \"~/.kusanagi\")\n      KUSANAGI_MODELS  The path to the models directory\n      KUSANAGI_PORT    The loopback port of kusanagi-serve (default 18434)\n"
+    (s/eq? cmd "serve") "Start kusanagi-serve for a model\n\nUsage:\n  kusanagi serve [MODEL]\n\nkusanagi-serve loads one model per process; MODEL may be omitted when exactly one model is pulled.\nIt listens on 127.0.0.1:$KUSANAGI_PORT (default 18434) only.\n"
+    (s/eq? cmd "pull") "Pull a model from the library\n\nUsage:\n  kusanagi pull MODEL\n\nModels come from HTTPS URLs pinned by SHA-256; a blob whose digest differs is deleted and refused.\n"
+    (s/eq? cmd "list") "List models\n\nUsage:\n  kusanagi list\n\nAliases:\n  list, ls\n"
+    (s/eq? cmd "ps") "List running models\n\nUsage:\n  kusanagi ps\n"
+    (s/eq? cmd "rm") "Remove a model\n\nUsage:\n  kusanagi rm MODEL [MODEL...]\n"
+    (s/eq? cmd "show") "Show information for a model\n\nUsage:\n  kusanagi show MODEL\n"
+    (s/eq? cmd "stop") "Stop a running model\n\nUsage:\n  kusanagi stop MODEL\n"
+    :else (usage)))
+
+(defn- help-flag? [a :string] :bool (or (s/eq? a "-h") (s/eq? a "--help")))
+
+;; the arguments from index 2 that are not flags, one per line
+(defn- positional [f [:fn [[:i64 :i64 :i64] :i64]] n :i64] :string
+  (loop [i 2 acc ""]
+    (if (>= i n) acc
+      (let [a (s/arg f i)] (recur (+ i 1) (if (s/starts? a "--") acc (s/cat3 acc a "\n")))))))
+
+;; 1 when flag (exactly, or flag=true) is given, 0 when flag=false, d when absent
+(defn- bool-flag [f [:fn [[:i64 :i64 :i64] :i64]] n :i64 flag :string d :i64] :i64
+  (loop [i 2 v d]
+    (if (>= i n) v
+      (let [a (s/arg f i)]
+        (recur (+ i 1) (cond (or (s/eq? a flag) (s/eq? a (string-concat flag "=true"))) 1
+                             (s/eq? a (string-concat flag "=false")) 0
+                             :else v))))))
+
+;; refuse a flag the command does not take (allowed: one flag per line)
+(defn- check-flags [f [:fn [[:i64 :i64 :i64] :i64]] n :i64 cmd :string allowed :string] :i64
+  (loop [i 2]
+    (if (>= i n) 0
+      (let [a (s/arg f i)
+            base (let [e (s/index a "=")] (if (< e 0) a (s/sub a 0 e)))]
+        (if (and (s/starts? a "-") (< (s/index allowed (string-concat base "\n")) 0))
+          (s/die f (s/cat4 "unknown flag: " a " for \"kusanagi " (string-concat cmd "\"")))
+          (recur (+ i 1)))))))
+
+(defn- one-model [f [:fn [[:i64 :i64 :i64] :i64]] pos :string cmd :string] :string
+  (if (= (s/line-count pos) 1) (s/line-at pos 0)
+    (let [x (s/die f (s/cat3 "\"kusanagi " cmd "\" requires exactly 1 argument"))] "")))
+
+(defn main [] :i64
+  (let [f (__r6-as [:fn [[:i64 :i64 :i64] :i64]] (typed-cap-call :gpu/compute :string :string ""))
+        n (s/argc f)
+        cmd (if (> n 1) (s/arg f 1) "")
+        pos (positional f n)
+        helped (loop [i 2] (if (>= i n) false (if (help-flag? (s/arg f i)) true (recur (+ i 1)))))]
+    ;; an error exits 1 from s/die; every command that returns has succeeded
+    (s/exit f (let [r (cond
+        (or (= n 1) (help-flag? cmd)) (s/out f (usage))
+        (s/eq? cmd "help") (s/out f (cmd-usage (if (> n 2) (s/arg f 2) "")))
+        (or (s/eq? cmd "-v") (s/eq? cmd "--version")) (s/out f (s/cat3 "kusanagi version is " (c/version) "\n"))
+        helped (s/out f (cmd-usage (if (s/eq? cmd "ls") "list" cmd)))
+        (s/eq? cmd "pull") (let [k (check-flags f n cmd "")] (c/pull f (one-model f pos cmd)))
+        (or (s/eq? cmd "list") (s/eq? cmd "ls")) (let [k (check-flags f n cmd "")] (c/list-models f))
+        (s/eq? cmd "ps") (let [k (check-flags f n cmd "")] (c/ps f))
+        (s/eq? cmd "show") (let [k (check-flags f n cmd "")] (c/show f (one-model f pos cmd)))
+        (s/eq? cmd "stop") (let [k (check-flags f n cmd "")] (c/stop f (one-model f pos cmd)))
+        (s/eq? cmd "serve")
+        (let [k (check-flags f n cmd "")]
+          (if (> (s/line-count pos) 1) (s/die f "\"kusanagi serve\" accepts at most 1 argument")
+            (c/serve f (s/line-at pos 0))))
+        (s/eq? cmd "rm")
+        (let [k (check-flags f n cmd "")]
+          (if (= (s/line-count pos) 0) (s/die f "\"kusanagi rm\" requires at least 1 argument")
+            (loop [i 0] (if (= i (s/line-count pos)) 0 (let [r (c/rm f (s/line-at pos i))] (recur (+ i 1)))))))
+        (s/eq? cmd "run")
+        (let [k (check-flags f n cmd "--think\n--hidethinking\n--verbose\n--nowordwrap\n")]
+          (if (= (s/line-count pos) 0) (s/die f "\"kusanagi run\" requires at least 1 argument")
+            (let [words (loop [i 1 acc ""]
+                          (if (= i (s/line-count pos)) acc
+                            (recur (+ i 1) (if (= (string-length acc) 0) (s/line-at pos i) (s/cat3 acc " " (s/line-at pos i))))))]
+              (c/run f (s/line-at pos 0) words (bool-flag f n "--think" 1) (bool-flag f n "--hidethinking" 0) (bool-flag f n "--verbose" 0)))))
+        :else (s/die f (s/cat3 "unknown command \"" cmd "\" for \"kusanagi\"")))] 0))))
