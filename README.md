@@ -4,7 +4,8 @@
 API, the way you use Ollama. The engine is a Kotoba program compiled by Amu selfhost. Nothing else is on the engine
 path: no Node, TypeScript, C, Python or third-party engine. The serving process is the Amu-built binary alone, linked
 only to `/usr/lib/libSystem.B.dylib`. It aims to run on every hardware backend Amu supports, and as Wasm emitted by
-Amu in the browser, under WASI and in the Awai OS WebView. Today it runs on Apple Silicon through Metal.
+Amu in the browser, under WASI and in the Awai OS WebView. Today it runs on Apple Silicon through Metal, and on one CPU
+core on aarch64-macos and x86_64-linux ([the CPU backend](docs/engine-cpu.md); on Linux a static ELF with no libc).
 
 The name: 草薙剣 (Kusanagi) is the blade from the same legend as murakumo (the network) and yamata (the router).
 
@@ -41,10 +42,10 @@ The server binds `127.0.0.1` only. It serves `GET /v1/models`, `POST /v1/chat/co
 
 | Path | What |
 | --- | --- |
-| [`engine/`](engine/) | The engine: Kotoba sources (`engine/src/kusanagi/engine/`, namespace `kusanagi.engine.*`), the server entry `engine/serve.kotoba`, and test tools |
+| [`engine/`](engine/) | The engine: Kotoba sources (`engine/src/kusanagi/engine/`, namespace `kusanagi.engine.*`), the server entries `engine/serve.kotoba` (Metal) and `engine/serve-cpu.kotoba` (CPU), the platform modules of the CPU build (`engine/plat/`), and test tools |
 | [`bench/`](bench/) | Benchmark runs (`results/`), published records with raw data and sha256 (`published/`), oracles, and the hand-written MSL kernels the engine still loads until E7 (`kernels/`) |
 | [`osdk/`](osdk/) | Ontologies: the [target positioning and its gap](docs/positioning-gap.md) and the [engine comparison](docs/engine-comparison.md). The docs are generated from them |
-| [`docs/`](docs/) | [The plan](docs/engine-plan.md), [engine profiles](docs/engine-profiles.md), [the server](docs/engine-serve.md), [how we measure](docs/benchmarks.md), [the roadmap](docs/inference-roadmap.md) |
+| [`docs/`](docs/) | [The plan](docs/engine-plan.md), [engine profiles](docs/engine-profiles.md), [the server](docs/engine-serve.md), [the CPU backend](docs/engine-cpu.md), [how we measure](docs/benchmarks.md), [the roadmap](docs/inference-roadmap.md) |
 
 Speed numbers appear only as published benchmarks, with reproduction steps, raw data and hashes (AWAI-18):
 [bench/published/](bench/published/).
@@ -72,8 +73,10 @@ result as an `awai-vm/<job>` commit status:
 
 - `policy`: `scripts/ci/policy.mts` enforces the repository policy. There are no `.sh` or `.mjs` files except the
   frozen list of bench/kernels gate drivers, which may only shrink. Reserved ports and excluded hosts are refused.
-- `engine`: the static contract of `kusanagi-serve` (`engine/tools/serve-contract.test.mts`). The live check,
-  `engine/tools/serve-check.mts`, needs an Apple Silicon Mac and writes a benchmark record.
+- `engine`: the static contracts of `kusanagi-serve` (`engine/tools/serve-contract.test.mts`), the CLI
+  (`engine/tools/cli-contract.test.mts`) and the CPU backend with its x86_64-linux bundler
+  (`engine/tools/cpu-contract.test.mts`). The live checks write benchmark records: `engine/tools/serve-check.mts`
+  needs an Apple Silicon Mac; `engine/tools/cpu-check.mts` runs on aarch64-macos or x86_64-linux.
 - `osdk`: both ontologies compile, and the generated docs match them.
 
 ## License

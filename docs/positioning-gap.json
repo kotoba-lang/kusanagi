@@ -1,14 +1,14 @@
 {
   "schema": "kusanagi.positioning-gap.v1",
   "gap": {
-    "overallFitPct": 35.4,
-    "observedOnlyFitPct": 37,
+    "overallFitPct": 39.6,
+    "observedOnlyFitPct": 41.3,
     "criticalMet": 2,
     "criticalTotal": 7,
     "statusCounts": {
-      "met": 6,
+      "met": 7,
       "partial": 6,
-      "missing": 10,
+      "missing": 9,
       "conflicting": 5
     },
     "areas": [
@@ -76,11 +76,11 @@
         "area": "hw-target",
         "requirements": 5,
         "weight": 8,
-        "coveragePct": 37.5,
+        "coveragePct": 62.5,
         "counts": {
-          "met": 1,
+          "met": 2,
           "partial": 1,
-          "missing": 3,
+          "missing": 2,
           "conflicting": 0
         }
       },
@@ -191,7 +191,7 @@
         "blockingStepIds": [
           "s-cli-ci-host"
         ],
-        "earliestMetDay": 16
+        "earliestMetDay": 4
       },
       {
         "requirementId": "r-mm-config",
@@ -253,7 +253,6 @@
         "critical": false,
         "evidenceStatus": "hypothesis",
         "blockingStepIds": [
-          "s-cpu",
           "s-offload"
         ],
         "earliestMetDay": 34
@@ -359,15 +358,13 @@
         "requirementId": "r-hw-cpu",
         "area": "hw-target",
         "title": "CPU (aarch64, x86_64)",
-        "status": "missing",
-        "gapScore": 1,
+        "status": "met",
+        "gapScore": 0,
         "weight": 2,
         "critical": false,
         "evidenceStatus": "observed",
-        "blockingStepIds": [
-          "s-cpu"
-        ],
-        "earliestMetDay": 12
+        "blockingStepIds": [],
+        "earliestMetDay": 0
       },
       {
         "requirementId": "r-hw-android",
@@ -382,7 +379,7 @@
           "amu-android",
           "s-android"
         ],
-        "earliestMetDay": 18
+        "earliestMetDay": 16
       },
       {
         "requirementId": "r-wasm-browser",
@@ -414,7 +411,7 @@
           "amu-wasm-wasi",
           "s-wasm-wasi"
         ],
-        "earliestMetDay": 17
+        "earliestMetDay": 14
       },
       {
         "requirementId": "r-wasm-webview",
@@ -526,6 +523,8 @@
         "s-kernels-amu",
         "s-cpu",
         "s-cli-ci-host",
+        "amu-b2-modules",
+        "s-cpu-fast",
         "s-families",
         "s-vulkan",
         "s-offload",
@@ -542,7 +541,7 @@
         "s-cuda"
       ],
       "lengthDays": 35,
-      "remainingEffortDays": 168,
+      "remainingEffortDays": 167,
       "schedule": [
         {
           "stepId": "s-record",
@@ -707,18 +706,34 @@
         {
           "stepId": "s-cpu",
           "earliestStart": 0,
-          "earliestFinish": 12,
-          "slack": 10,
+          "earliestFinish": 0,
+          "slack": 22,
           "critical": false,
           "drivenBy": null
         },
         {
           "stepId": "s-cli-ci-host",
-          "earliestStart": 12,
-          "earliestFinish": 16,
-          "slack": 19,
+          "earliestStart": 0,
+          "earliestFinish": 4,
+          "slack": 31,
           "critical": false,
-          "drivenBy": "s-cpu"
+          "drivenBy": null
+        },
+        {
+          "stepId": "amu-b2-modules",
+          "earliestStart": 0,
+          "earliestFinish": 3,
+          "slack": 32,
+          "critical": false,
+          "drivenBy": null
+        },
+        {
+          "stepId": "s-cpu-fast",
+          "earliestStart": 0,
+          "earliestFinish": 8,
+          "slack": 27,
+          "critical": false,
+          "drivenBy": null
         },
         {
           "stepId": "s-families",
@@ -746,11 +761,11 @@
         },
         {
           "stepId": "s-android",
-          "earliestStart": 12,
-          "earliestFinish": 18,
-          "slack": 14,
+          "earliestStart": 10,
+          "earliestFinish": 16,
+          "slack": 16,
           "critical": false,
-          "drivenBy": "s-cpu"
+          "drivenBy": "amu-android"
         },
         {
           "stepId": "s-cuda",
@@ -762,11 +777,11 @@
         },
         {
           "stepId": "s-wasm-wasi",
-          "earliestStart": 12,
-          "earliestFinish": 17,
-          "slack": 18,
+          "earliestStart": 9,
+          "earliestFinish": 14,
+          "slack": 21,
           "critical": false,
-          "drivenBy": "s-cpu"
+          "drivenBy": "amu-wasm-wasi"
         },
         {
           "stepId": "s-wasm-browser",
@@ -1364,10 +1379,19 @@
     {
       "factId": "f-engine-metal-only",
       "subject": "Engine backends",
-      "observedValue": "Metal serves (kusanagi-serve); a Vulkan decode route (kusanagi-run-vk, command line only, f-engine-vulkan-gad) runs on Linux; no CPU, CUDA or Wasm path in engine/ on main.",
+      "observedValue": "Metal (engine/src/kusanagi/engine/metal.kotoba), since s-cpu the CPU on aarch64-macos and x86_64-linux (f-engine-cpu), and since s-vulkan a Vulkan decode route on Linux (kusanagi-run-vk, command line only, f-engine-vulkan-gad); no CUDA or Wasm path in engine/.",
       "status": "observed",
       "evidenceKind": "repo-history",
-      "evidenceRef": "kotoba-lang/kusanagi:engine/src/kusanagi/engine/metal.kotoba ; kotoba-lang/kusanagi:engine/src/kusanagi/engine/vk.kotoba",
+      "evidenceRef": "kotoba-lang/kusanagi:engine/src/kusanagi/engine/ ; kotoba-lang/kusanagi:docs/engine-cpu.md",
+      "observedAt": "2026-12-16T12:20:00Z"
+    },
+    {
+      "factId": "f-engine-cpu",
+      "subject": "Engine CPU backend",
+      "observedValue": "engine/src/kusanagi/engine/cpu/ (Kotoba, compiled by Amu selfhost) runs Qwen3.5-4B Q4_K_M on one CPU core: on the 7 cases of the E4 record its greedy tokens equal the engine oracle and its prompt ids equal llama.cpp's on aarch64-macos (21mbp, M1 Max) and x86_64-linux (gad, loopback-only network namespace), and kusanagi-serve-cpu answers /v1 with the same server as Metal. Matvecs are integer dot products over 30-bit block fixed-point activations, rounded once per row; a pass of more than 2 tokens takes its weights rounded to f16, as Metal's simdgroup matmul does (without it the code case left the oracle at its 5th token, a top-2 gap of 0.0009). Decode is about 10.5 s per token on gad with 7 gates in parallel; scalar, one thread.",
+      "status": "observed",
+      "evidenceKind": "live-probe",
+      "evidenceRef": "kotoba-lang/kusanagi:docs/engine-cpu.md ; kotoba-lang/kusanagi:bench/results/2026-12-16-s-cpu/README.md",
       "observedAt": "2026-12-16T12:20:00Z"
     },
     {
@@ -1548,6 +1572,24 @@
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/README.md ; https://github.com/kotoba-lang/amu/blob/f2ff59a2e/native-product.json",
+      "observedAt": "2026-12-16T12:20:00Z"
+    },
+    {
+      "factId": "f-amu-linux-b2-single",
+      "subject": "Amu x86_64-linux multi-module builds",
+      "observedValue": "bin/x86_64-linux/amu takes several modules only in the closed-project format kx64-v1, which is integer-only; route B2 (--format b2, seed/98) and f32/f64 take one source, so the engine's Linux build joins its modules first (engine/tools/bundle.mts, a build-host step).",
+      "status": "observed",
+      "evidenceKind": "live-probe",
+      "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/seed/98-x86_64-project.kotoba ; https://github.com/kotoba-lang/amu/blob/f2ff59a2e/seed/98-x86_64-b2.kotoba ; kotoba-lang/kusanagi:engine/tools/bundle.mts",
+      "observedAt": "2026-12-16T12:20:00Z"
+    },
+    {
+      "factId": "f-amu-x86-float-cost",
+      "subject": "Amu x86_64 float cost",
+      "observedValue": "Each f32/f64 operation in Amu's x86_64 code is bracketed by stmxcsr / ldmxcsr 0x1f80 / ldmxcsr (ADR 0391 semantics, round to nearest): about 5.5 ns per add or mul on gad against 0.4-1 ns for an integer op or vector-at; an Amu closure call is about 7 ns.",
+      "status": "observed",
+      "evidenceKind": "live-probe",
+      "evidenceRef": "kotoba-lang/kusanagi:bench/results/2026-12-16-s-cpu/raw/microbench-x86_64-linux.txt",
       "observedAt": "2026-12-16T12:20:00Z"
     },
     {
@@ -1836,13 +1878,13 @@
       "evidenceStatus": "hypothesis",
       "factIds": [
         "f-no-offload",
-        "f-engine-metal-only"
+        "f-engine-metal-only",
+        "f-engine-cpu"
       ],
       "blockingStepIds": [
-        "s-cpu",
         "s-offload"
       ],
-      "note": "Needs a CPU path first."
+      "note": "A CPU path exists (s-cpu); nothing splits a model between it and the GPU."
     },
     {
       "assessmentId": "gap:r-lang-kotoba",
@@ -1955,17 +1997,17 @@
     {
       "assessmentId": "gap:r-hw-cpu",
       "requirementId": "r-hw-cpu",
-      "status": "missing",
-      "gapScore": 1,
+      "status": "met",
+      "gapScore": 0,
       "evidenceStatus": "observed",
       "factIds": [
-        "f-engine-metal-only",
-        "f-amu-native-hosts"
+        "f-engine-cpu",
+        "f-amu-native-hosts",
+        "f-amu-linux-b2-single",
+        "f-amu-x86-float-cost"
       ],
-      "blockingStepIds": [
-        "s-cpu"
-      ],
-      "note": "Amu ships aarch64-macos and x86_64-linux; the engine has no CPU kernels."
+      "blockingStepIds": [],
+      "note": "Oracle gate passed CPU-only on aarch64-macos and x86_64-linux; one core, scalar. aarch64-linux stays on Amu's bootstrap route (t-cpu-aarch64-linux)."
     },
     {
       "assessmentId": "gap:r-hw-android",
@@ -2011,6 +2053,7 @@
       "evidenceStatus": "observed",
       "factIds": [
         "f-engine-metal-only",
+        "f-engine-cpu",
         "f-amu-wasm",
         "f-amu-wasm-float",
         "f-amu-wasm-project",
@@ -2021,7 +2064,7 @@
         "amu-wasm-wasi",
         "s-wasm-wasi"
       ],
-      "note": "Blocked by Amu: its wasm32 emitters refuse floating point and have no WASI host interface; the engine also needs its CPU path (s-cpu)."
+      "note": "Blocked by Amu: its wasm32 emitters refuse floating point and have no WASI host interface; the engine has its CPU path (s-cpu)."
     },
     {
       "assessmentId": "gap:r-wasm-webview",
@@ -2157,10 +2200,10 @@
       "gpuApi": "none",
       "amuSupport": "shipped",
       "amuEvidenceRef": "f-amu-native-hosts (bin/amu)",
-      "engineSupport": "none",
-      "engineEvidenceRef": "f-engine-metal-only",
-      "ownedDeviceVerification": "not-verified",
-      "ownedDevice": "21mbp / Mac mini M4",
+      "engineSupport": "experimental",
+      "engineEvidenceRef": "f-engine-cpu (oracle gate and /v1, one core)",
+      "ownedDeviceVerification": "verified",
+      "ownedDevice": "21mbp (MacBook Pro M1 Max 32 GB), bench record 2026-12-16-s-cpu",
       "ollamaSupport": "yes",
       "requirementId": "r-hw-cpu"
     },
@@ -2174,10 +2217,10 @@
       "gpuApi": "none",
       "amuSupport": "shipped",
       "amuEvidenceRef": "f-amu-native-hosts (bin/x86_64-linux/amu, loaderless static ELF64)",
-      "engineSupport": "none",
-      "engineEvidenceRef": "f-engine-metal-only",
-      "ownedDeviceVerification": "not-verified",
-      "ownedDevice": "gad (bare-metal KVM), AMD 7735HS",
+      "engineSupport": "experimental",
+      "engineEvidenceRef": "f-engine-cpu (oracle gate and /v1 in a loopback-only namespace, one core)",
+      "ownedDeviceVerification": "verified",
+      "ownedDevice": "gad (bare-metal KVM, AMD Ryzen AI MAX+ 395, 96 GB), bench record 2026-12-16-s-cpu; 7735HS not run",
       "ollamaSupport": "yes",
       "requirementId": "r-hw-cpu"
     },
@@ -2864,7 +2907,7 @@
       ],
       "effortDays": 12,
       "effortStatus": "hypothesis",
-      "status": "not-started",
+      "status": "done",
       "requiresOwner": false,
       "acceptance": "r-hw-cpu acceptance."
     },
@@ -2884,8 +2927,34 @@
       "acceptance": "r-mm-cli fully met: the awai-vm engine job on gad runs pull -> run -> rm on a small model with the Amu-built x86_64-linux kusanagi."
     },
     {
-      "stepId": "s-families",
+      "stepId": "amu-b2-modules",
       "ordinal": 23,
+      "title": "Amu x86_64-linux takes several modules in --format b2 (with f32/f64)",
+      "repo": "kotoba-lang/amu",
+      "dependsOn": [],
+      "effortDays": 3,
+      "effortStatus": "hypothesis",
+      "status": "not-started",
+      "requiresOwner": false,
+      "acceptance": "bin/x86_64-linux/amu builds the engine's CPU entries from --source-path roots, so engine/tools/bundle.mts can go."
+    },
+    {
+      "stepId": "s-cpu-fast",
+      "ordinal": 24,
+      "title": "CPU backend speed: threads and SIMD once Amu has them",
+      "repo": "kotoba-lang/kusanagi",
+      "dependsOn": [
+        "s-cpu"
+      ],
+      "effortDays": 8,
+      "effortStatus": "hypothesis",
+      "status": "not-started",
+      "requiresOwner": false,
+      "acceptance": "A recorded decode speed on gad and 21mbp at least 4x the s-cpu record, with the oracle gate still passing."
+    },
+    {
+      "stepId": "s-families",
+      "ordinal": 25,
       "title": "More families: Llama, Gemma, Mistral and one MoE",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2899,7 +2968,7 @@
     },
     {
       "stepId": "s-vulkan",
-      "ordinal": 24,
+      "ordinal": 26,
       "title": "Vulkan backend on 7735HS / gad",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2916,7 +2985,7 @@
     },
     {
       "stepId": "s-offload",
-      "ordinal": 25,
+      "ordinal": 27,
       "title": "Automatic GPU/CPU offload with a ps split report",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2931,7 +3000,7 @@
     },
     {
       "stepId": "s-android",
-      "ordinal": 26,
+      "ordinal": 28,
       "title": "Engine on Awai OS (CPU first)",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2946,7 +3015,7 @@
     },
     {
       "stepId": "s-cuda",
-      "ordinal": 27,
+      "ordinal": 29,
       "title": "CUDA backend",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2961,7 +3030,7 @@
     },
     {
       "stepId": "s-wasm-wasi",
-      "ordinal": 28,
+      "ordinal": 30,
       "title": "WASI component build (CPU)",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2977,7 +3046,7 @@
     },
     {
       "stepId": "s-wasm-browser",
-      "ordinal": 29,
+      "ordinal": 31,
       "title": "Browser build: wasm32 + WebGPU",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -2994,7 +3063,7 @@
     },
     {
       "stepId": "s-webview",
-      "ordinal": 30,
+      "ordinal": 32,
       "title": "Verify the browser build in Awai OS WebView 157",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -3009,7 +3078,7 @@
     },
     {
       "stepId": "s-readme",
-      "ordinal": 31,
+      "ordinal": 33,
       "title": "Rewrite the kusanagi README engine-first (Quick start: install, kusanagi run)",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
@@ -3025,7 +3094,7 @@
     },
     {
       "stepId": "s-release",
-      "ordinal": 32,
+      "ordinal": 34,
       "title": "Signed releases per target with a reproducible-digest CI job",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [

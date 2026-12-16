@@ -1,0 +1,33 @@
+(ns kusanagi.cpu-gate
+  (:require [kusanagi.engine.base :as b]
+            [kusanagi.engine.plat :as plat]
+            [kusanagi.engine.cpu.cli :as cli]
+            [kusanagi.engine.cpu.qwen35 :as q35])
+  (:export [main]))
+
+;; kusanagi-cpu-gate: plain greedy decode of prompt ids on the CPU backend (s-cpu, docs/engine-cpu.md), the CPU twin of
+;; the E2 gate program. Prints `greedy ...` and `cpu-ns ...` on stderr.
+;;   kusanagi-cpu-gate --model FILE.gguf --digest FILE.sha256 --ids 760,6511,314 --steps 8
+(defn main [] :i64
+  (let [f (plat/boot)
+        ac (cli/argc f) av (cli/argv f)
+        model (cli/flag f ac av "--model" "")
+        digest (cli/flag f ac av "--digest" "")
+        u0 (if (or (= (string-length model) 0) (= (string-length digest) 0))
+             (cli/die f "usage: kusanagi-cpu-gate --model FILE.gguf --digest FILE.sha256 --ids N,N,.. --steps N\n") 0)
+        ids (cli/ids f (cli/flag f ac av "--ids" ""))
+        steps (cli/digits f (cli/flag f ac av "--steps" "8") "--steps")
+        u1 (if (< steps 1) (cli/die f "refused: --steps below 1\n") 0)
+        M (q35/load f model digest)
+        out (vector-alloc steps)
+        t (q35/gen f M ids steps out)
+        R (q35/m-R M)
+        text (loop [s 0 acc "greedy"]
+               (if (= s steps) (string-concat acc "\n")
+                 (recur (+ s 1) (string-concat acc (string-concat " " (string-from-i64 (vector-at out s)))))))
+        w1 (b/wr-text f R text)
+        w2 (b/wr-text f R (string-concat "cpu-ns platform " (string-concat (plat/name) (string-concat " prompt-tokens " (string-concat (string-from-i64 (vector-count ids))
+             (string-concat " prompt " (string-concat (string-from-i64 (cli/ticks-ns f (- (vector-at t 1) (vector-at t 0))))
+             (string-concat " decode-steps " (string-concat (string-from-i64 (- steps 1))
+             (string-concat " decode " (string-concat (string-from-i64 (cli/ticks-ns f (- (vector-at t 2) (vector-at t 1)))) "\n")))))))))))]
+    0))

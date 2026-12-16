@@ -1,8 +1,6 @@
 (ns kusanagi.engine.srv.serve
   (:require [kusanagi.engine.base :as b]
-            [kusanagi.engine.metal :as m]
             [kusanagi.engine.ucd :as ucd]
-            [kusanagi.engine.model.qwen35 :as q35]
             [kusanagi.engine.srv.buf :as u]
             [kusanagi.engine.srv.json :as j]
             [kusanagi.engine.srv.tok :as t]
@@ -235,42 +233,50 @@
         0))))
 
 ;; ---- generation -------------------------------------------------------------------------------------------
+;; The model is a backend function be (op a b), so the server is the same for every backend (docs/engine-serve.md):
+;;   0 fresh recurrent state (the KV cache is overwritten by position)  1 a pass: a the handle of the token vector
+;;   (a negative token is the last argmax), b packs n (bits 0..7), the position (8..23), the state slot (24..31)
+;;   and the first token that goes through the head (32..39); returns a handle  2 wait for handle a  3 the token
+;;   logged at position a  4 the context (positions the KV cache holds)  5 the tokens a pass takes at most.
+;; Metal (model/qwen35 backend) encodes and commits on 1 and waits on 2; the CPU (cpu/qwen35 backend) computes on 1.
+(defn- pass [be [:fn [[:i64 :i64 :i64] :i64]] V :vector-i64 n :i64 pos :i64 slot :i64 h0 :i64] :i64
+  (be 1 (__r6-as :i64 V) (bit-or n (bit-or (i64-shift-left pos 8) (bit-or (i64-shift-left slot 24) (i64-shift-left h0 32))))))
+
 ;; greedy decode of the prompt ids (u/k-ids, count u/k-idsn) for at most steps tokens, delivering text as it comes;
 ;; returns [tokens generated, finish (0 stop, 1 length), t-start, t-first, t-end] in the reply-ids vector's tail
-(defn- generate! [f [:fn [[:i64 :i64 :i64] :i64]] S :vector-i64 T :vector-i64 R :vector-i64 X :vector-i64 PL :vector-i64 P :vector-i64 steps :i64 stream :i64] :vector-i64
+(defn- generate! [f [:fn [[:i64 :i64 :i64] :i64]] S :vector-i64 T :vector-i64 be [:fn [[:i64 :i64 :i64] :i64]] steps :i64 stream :i64] :vector-i64
   (let [IDS (u/vh S (u/k-ids)) np (u/g S (u/k-idsn)) TV (u/vh S (u/k-tv)) TK (u/vh S (u/k-tk1))
         Q (u/vh S (u/k-oids))
-        ;; a fresh recurrent state: the three conv and delta-rule slots are zero (the KV cache is overwritten by
-        ;; position, attention reads only positions up to the current one)
-        ms (b/cc f (u/g S (u/k-memset)) (+ (vector-at X 7) (* 4 (q35/oCONV 0))) 0 (* 4 (- (q35/oM) (q35/oCONV 0))) 0 0)
+        nb (be 5 0 0)
+        ms (be 0 0 0)
         t0 (now f S)
-        ;; the prompt, as plain-gen passes it: up to 16 tokens per pass, the head only on the last token
+        ;; the prompt, as plain-gen passes it: up to nb tokens per pass, the head only on the last token
         pp (loop [i 0 last 1 sl 0]
              (if (>= i np) (+ (* last 4) sl)
-               (let [n (if (>= (- np i) (q35/nb)) (q35/nb) (- np i))
+               (let [n (if (>= (- np i) nb) nb (- np i))
                      fl (loop [jj 0] (if (= jj n) 0 (let [z (vector-assoc! TV jj (vector-at IDS (+ i jj)))] (recur (+ jj 1)))))
-                     cb (q35/step-enc! f R X PL P TV n i sl 32 (if (>= (+ i n) np) (- n 1) n))
-                     w (m/wait! f R X cb)]
+                     cb (pass be TV n i sl (if (>= (+ i n) np) (- n 1) n))
+                     w (be 2 cb 0)]
                  (recur (+ i n) n (rem (+ sl (if (> n 2) 1 n)) 3)))))
         pr0 (quot pp 4) sb (rem pp 4)
         t1 (now f S)
-        id0 (m/arena-u32 f X (+ (q35/oLOG) (- np 1)))
+        id0 (be 3 (- np 1) 0)
         st0 (on-token! f S T id0 stream 0)
         res (if (or (= st0 1) (<= steps 1) (= (u/g S (u/k-wfail)) 1)) (+ (* 1 4) (if (= st0 1) 0 1))
               (let [z (vector-assoc! TK 0 (- 0 pr0))
-                    c1 (q35/step-enc! f R X PL P TK 1 np sb 32 0)]
+                    c1 (pass be TK 1 np sb 0)]
                 ;; step s computes token s from token s - 1 (left in the arena); step s + 1 is committed before the
                 ;; CPU waits for step s, so the GPU does not idle between tokens
                 (loop [k 1 prev c1]
                   (let [nx (if (< (+ k 1) steps)
-                             (let [z2 (vector-assoc! TK 0 -1)] (q35/step-enc! f R X PL P TK 1 (+ np k) (rem (+ sb k) 3) 32 0))
+                             (let [z2 (vector-assoc! TK 0 -1)] (pass be TK 1 (+ np k) (rem (+ sb k) 3) 0))
                              0)
-                        w (m/wait! f R X prev)
-                        id (m/arena-u32 f X (+ (q35/oLOG) (+ np (- k 1))))
+                        w (be 2 prev 0)
+                        id (be 3 (+ np (- k 1)) 0)
                         st (on-token! f S T id stream k)
                         gone (u/g S (u/k-wfail))]
                     (cond
-                      (or (= st 1) (= gone 1)) (let [w2 (if (= nx 0) 0 (m/wait! f R X nx))] (+ (* (+ k 1) 4) 0))
+                      (or (= st 1) (= gone 1)) (let [w2 (if (= nx 0) 0 (be 2 nx 0))] (+ (* (+ k 1) 4) 0))
                       (= nx 0) (+ (* (+ k 1) 4) 1)
                       :else (recur (+ k 1) nx))))))
         d0 (u/s! S (u/k-dbn) 0)
@@ -284,7 +290,7 @@
 
 ;; ---- POST /v1/completions: the prompt string as it is (special tokens matched), no template; max_tokens 16 by
 ;; default as in the OpenAI API
-(defn- complete! [f [:fn [[:i64 :i64 :i64] :i64]] S :vector-i64 T :vector-i64 R :vector-i64 X :vector-i64 PL :vector-i64 P :vector-i64] :i64
+(defn- complete! [f [:fn [[:i64 :i64 :i64] :i64]] S :vector-i64 T :vector-i64 be [:fn [[:i64 :i64 :i64] :i64]]] :i64
   (let [p (+ (u/g S (u/k-req)) (u/g S (u/k-body))) n (u/g S (u/k-bodyn)) J (u/vh S (u/k-json))
         o (j/parse! f p n J)]
     (if (or (< o 0) (not (= (j/nt J o) 1))) (error! f S 6 92 0)
@@ -302,12 +308,12 @@
           (let [tl (j/jstr! f p J pr (u/g S (u/k-txt)) (u/g S (u/k-txtc)))]
             (if (< tl 0) (error! f S 6 101 0)
               (let [z0 (u/s! S (u/k-txtn) tl)
-                    ni (t/encode! f S T (u/g S (u/k-txt)) tl (u/vh S (u/k-ids)) (- (q35/tmax) 1))]
+                    ni (t/encode! f S T (u/g S (u/k-txt)) tl (u/vh S (u/k-ids)) (- (be 4 0 0) 1))]
                 (if (< ni 1) (error! f S 6 101 0)
                   (let [z (u/s! S (u/k-idsn) ni)
-                        room (- (q35/tmax) ni)
+                        room (- (be 4 0 0) ni)
                         steps (if (and (> mxv 0) (< mxv room)) mxv room)]
-                    (reply! f S T R X PL P steps stream iu 0 1)))))))))))
+                    (reply! f S T be steps stream iu 0 1)))))))))))
 
 ;; the checks chat and completions share: 0, or status literal x 1000 + message literal
 (defn- common-check [f [:fn [[:i64 :i64 :i64] :i64]] S :vector-i64 p :i64 J :vector-i64 o :i64] :i64
@@ -322,7 +328,7 @@
       :else 0)))
 
 ;; ---- POST /v1/chat/completions -----------------------------------------------------------------------------
-(defn- chat! [f [:fn [[:i64 :i64 :i64] :i64]] S :vector-i64 T :vector-i64 R :vector-i64 X :vector-i64 PL :vector-i64 P :vector-i64] :i64
+(defn- chat! [f [:fn [[:i64 :i64 :i64] :i64]] S :vector-i64 T :vector-i64 be [:fn [[:i64 :i64 :i64] :i64]]] :i64
   (let [p (+ (u/g S (u/k-req)) (u/g S (u/k-body))) n (u/g S (u/k-bodyn)) J (u/vh S (u/k-json))
         o (j/parse! f p n J)]
     (if (or (< o 0) (not (= (j/nt J o) 1))) (error! f S 6 92 0)
@@ -350,15 +356,15 @@
           :else
           (let [rc (c/render! f S p J o think)]
             (if (> rc 0) (error! f S 6 rc 0)
-              (let [cap (- (q35/tmax) 1)
+              (let [cap (- (be 4 0 0) 1)
                     ni (t/encode! f S T (u/g S (u/k-txt)) (u/g S (u/k-txtn)) (u/vh S (u/k-ids)) cap)]
                 (if (< ni 0) (error! f S 6 101 0)
                   (let [z (u/s! S (u/k-idsn) ni)
-                        room (- (q35/tmax) ni)
+                        room (- (be 4 0 0) ni)
                         steps (if (and (> mxv 0) (< mxv room)) mxv room)]
-                    (reply! f S T R X PL P steps stream iu think 0)))))))))))
+                    (reply! f S T be steps stream iu think 0)))))))))))
 
-(defn- reply! [f [:fn [[:i64 :i64 :i64] :i64]] S :vector-i64 T :vector-i64 R :vector-i64 X :vector-i64 PL :vector-i64 P :vector-i64 steps :i64 stream :i64 iu :i64 think :i64 kind :i64] :i64
+(defn- reply! [f [:fn [[:i64 :i64 :i64] :i64]] S :vector-i64 T :vector-i64 be [:fn [[:i64 :i64 :i64] :i64]] steps :i64 stream :i64 iu :i64 think :i64 kind :i64] :i64
   (let [rq (+ (u/g S (u/k-reqs)) 1)
         zk (u/s! S (u/k-kind) kind)
         z0 (u/s! S (u/k-reqs) rq)
@@ -376,7 +382,7 @@
                     h (u/send-lit! f S 3)
                     r0 (if (= kind 0) (let [x0 (u/out-mem! f S (u/g S (u/k-chp)) l) x1 (u/out-lit! f S 81)] (u/out-lit! f S 84)) 0)]
                 (u/flush-out! f S)))
-        Q (generate! f S T R X PL P steps stream)
+        Q (generate! f S T be steps stream)
         base (- (vector-count Q) 5)
         ng (vector-at Q base) fin (vector-at Q (+ base 1))
         pns (ticks-ns S (- (vector-at Q (+ base 3)) (vector-at Q (+ base 2))))
@@ -432,7 +438,7 @@
 ;; ---- the loop -----------------------------------------------------------------------------------------------
 (defn- path-is [f [:fn [[:i64 :i64 :i64] :i64]] S :vector-i64 q :i64 ps :i64 pe :i64 k :i64] :i64 (u/is-lit f S (+ q ps) (- pe ps) k))
 
-(defn- handle! [f [:fn [[:i64 :i64 :i64] :i64]] S :vector-i64 T :vector-i64 R :vector-i64 X :vector-i64 PL :vector-i64 P :vector-i64] :i64
+(defn- handle! [f [:fn [[:i64 :i64 :i64] :i64]] S :vector-i64 T :vector-i64 be [:fn [[:i64 :i64 :i64] :i64]]] :i64
   (let [rr (read-req! f S)]
     (if (> rr 0) (error! f S (if (= rr 102) 9 6) rr 0)
       (let [q (u/g S (u/k-req)) e (u/g S (u/k-body))
@@ -443,8 +449,8 @@
             ispost (u/is-lit f S q m1 12)
             ml (u/lit-len S 18)]
         (cond
-          (= (path-is f S q ps pe 14) 1) (if (= ispost 1) (chat! f S T R X PL P) (error! f S 8 104 0))
-          (= (path-is f S q ps pe 120) 1) (if (= ispost 1) (complete! f S T R X PL P) (error! f S 8 104 0))
+          (= (path-is f S q ps pe 14) 1) (if (= ispost 1) (chat! f S T be) (error! f S 8 104 0))
+          (= (path-is f S q ps pe 120) 1) (if (= ispost 1) (complete! f S T be) (error! f S 8 104 0))
           (= (path-is f S q ps pe 13) 1)
           (if (= isget 1) (let [a (u/out-reset! S) b0 (u/out-lit! f S 57) c0 (model-obj! f S) d (u/out-lit! f S 59)] (respond! f S 5)) (error! f S 8 104 0))
           (and (> (- pe ps) ml) (= (u/meq f S (+ q ps) (u/lit-ptr S 18) ml) 1))
@@ -457,7 +463,7 @@
           :else (error! f S 7 103 0))))))
 
 ;; accept and answer forever
-(defn run [f [:fn [[:i64 :i64 :i64] :i64]] S :vector-i64 T :vector-i64 R :vector-i64 X :vector-i64 PL :vector-i64 P :vector-i64] :i64
+(defn run [f [:fn [[:i64 :i64 :i64] :i64]] S :vector-i64 T :vector-i64 be [:fn [[:i64 :i64 :i64] :i64]]] :i64
   (let [a (u/log-lit! f S 110) b0 (u/log-num! f S (u/g S (u/k-port))) c0 (u/log-lit! f S 111)
         d (u/log-mem! f S (u/g S (u/k-name)) (u/g S (u/k-namen))) e (u/log-lit! f S 43)
         sc (+ (u/g S (u/k-hdr)) 6144)]
@@ -472,7 +478,7 @@
                       rt (b/cc f (u/g S (u/k-setsockopt)) cfd 65535 4102 (+ sc 16) 16)
                       tv2 (b/poke f (+ sc 32) 120) tv3 (b/poke f (+ sc 40) 0)
                       wt (b/cc f (u/g S (u/k-setsockopt)) cfd 65535 4101 (+ sc 32) 16)
-                      h (handle! f S T R X PL P)]
+                      h (handle! f S T be)]
                   (b/cc f (u/g S (u/k-close)) cfd 0 0 0 0))
                 0)]
         (recur (+ served 1))))))

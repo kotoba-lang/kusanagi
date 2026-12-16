@@ -1,0 +1,166 @@
+(ns kusanagi.engine.cpu.ops
+  (:require [kusanagi.engine.base :as b]
+            [kusanagi.engine.cpu.fmath :as fm]))
+
+;; The non-matvec operations of a Qwen3.5 layer on the CPU (s-cpu), one token at a time, in the arithmetic order of
+;; the Metal kernels they stand for (kernels/norm.kotoba rms1 and swiglu, kernels/deltanet.kotoba dnf,
+;; kernels/attn.kotoba qkr and attd, kernels/head.kotoba argmax). Sums the GPU reduces in a tree are summed here in
+;; index order, so a result can differ from the GPU's in the last bits; the gate is the greedy tokens.
+;; Activations and states are f32 bits in the arena vector A; F32 weights are read from memory through the boot
+;; function (W addresses).
+
+(defn- fl [x :i64] :f32 (__r6-as :f32 x))
+(defn- bits [x :f32] :i64 (__r6-as :i64 x))
+(defn- ld [A :vector-i64 i :i64] :f32 (__r6-as :f32 (vector-at A i)))
+(defn- st! [A :vector-i64 i :i64 x :f32] :i64 (let [z (vector-assoc! A i (__r6-as :i64 x))] 0))
+;; the F32 at address p
+(defn wf [f [:fn [[:i64 :i64 :i64] :i64]] p :i64] :f32 (__r6-as :f32 (fm/sx32 (b/peek f p))))
+(defn- c-f32 [n :i64] :f32 (i64-to-f32-rounded n))
+
+;; sum of squares of A o .. + n - 1
+(defn sumsq [A :vector-i64 o :i64 n :i64] :f32
+  (loop [i 0 s (fm/zero)] (if (= i n) s (let [v (ld A (+ o i))] (recur (+ i 1) (f32-add s (f32-mul v v)))))))
+(defn dot [A :vector-i64 a :i64 B :vector-i64 c :i64 n :i64] :f32
+  (loop [i 0 s (fm/zero)] (if (= i n) s (recur (+ i 1) (f32-add s (f32-mul (ld A (+ a i)) (ld B (+ c i))))))))
+
+;; RMSNorm of n values at A xo into A yo, weight F32 at address w, epsilon bits eps
+(defn rms! [f [:fn [[:i64 :i64 :i64] :i64]] A :vector-i64 w :i64 xo :i64 yo :i64 n :i64 eps :i64] :i64
+  (let [r (fm/rsqrtf (f32-add (f32-div (sumsq A xo n) (c-f32 n)) (fl eps)))]
+    (loop [k 0]
+      (if (= k n) 0
+        (let [z (st! A (+ yo k) (f32-mul (f32-mul (ld A (+ xo k)) r) (wf f (+ w (* 4 k)))))] (recur (+ k 1)))))))
+
+;; A g + i := silu(A f + i) * A e + i for i < n
+(defn swiglu! [A :vector-i64 fo :i64 eo :i64 go :i64 n :i64] :i64
+  (loop [i 0]
+    (if (= i n) 0
+      (let [z (st! A (+ go i) (f32-mul (fm/siluf (ld A (+ fo i))) (ld A (+ eo i))))] (recur (+ i 1))))))
+
+;; argmax of n logits at A o (the first index on ties)
+(defn argmax [A :vector-i64 o :i64 n :i64] :i64
+  (loop [i 1 best (ld A o) bi 0]
+    (if (= i n) bi
+      (let [v (ld A (+ o i))] (if (f32-gt v best) (recur (+ i 1) v i) (recur (+ i 1) best bi))))))
+
+;; ---- Gated DeltaNet (dnf) ---------------------------------------------------------------------------------
+;; One token. L: 0 ssm_a (F32 [32], = -exp(A_log)) 1 ssm_dt.bias (F32 [32]) 2 conv weight (F32 [8192][4]) 3 gated-norm
+;; weight (F32 [128]) addresses, then arena offsets 4 q|k|v projection (8192) 5 z (4096) 6 alpha (32, then beta 32)
+;; 7 conv state (8192 x 3, oldest first) 8 delta-rule state (32 x 128 x 128, [hv][dv][dk]) 9 conv output scratch
+;; (8192) 10 y out (4096) 11 q/k scratch (256), 12 epsilon bits.
+(defn dnet! [f [:fn [[:i64 :i64 :i64] :i64]] A :vector-i64 L :vector-i64] :i64
+  (let [wa (vector-at L 0) wb (vector-at L 1) wc (vector-at L 2) wn (vector-at L 3)
+        oq (vector-at L 4) oz (vector-at L 5) oab (vector-at L 6) ocv (vector-at L 7) oss (vector-at L 8)
+        oco (vector-at L 9) oy (vector-at L 10) oqk (vector-at L 11) eps (fl (vector-at L 12))
+        ;; 1. causal conv1d (kernel 4) with its state, then SiLU, for all 8192 channels
+        cv (loop [c 0]
+             (if (= c 8192) 0
+               (let [w (+ wc (* 16 c)) s (+ ocv (* 3 c))
+                     s0 (ld A s) s1 (ld A (+ s 1)) s2 (ld A (+ s 2)) x (ld A (+ oq c))
+                     o (f32-add (f32-add (f32-add (f32-mul (wf f w) s0) (f32-mul (wf f (+ w 4)) s1)) (f32-mul (wf f (+ w 8)) s2)) (f32-mul (wf f (+ w 12)) x))
+                     z0 (st! A s s1) z1 (st! A (+ s 1) s2) z2 (st! A (+ s 2) x)
+                     z3 (st! A (+ oco c) (fm/siluf o))]
+                 (recur (+ c 1)))))
+        e6 (fl 897988541)
+        i128 (fm/rsqrtf (c-f32 128))]
+    (loop [hv 0]
+      (if (= hv 32) 0
+        (let [hk (rem hv 16)
+              qo (+ oco (* hk 128)) ko (+ oco (+ 2048 (* hk 128))) vo (+ oco (+ 4096 (* hv 128)))
+              ;; 2. q and k RMS-normalised per head, scaled by 1/128 and 1/sqrt(128), into the scratch (q 0..127, k 128..255)
+              fq (f32-mul (fm/rsqrtf (f32-add (f32-div (sumsq A qo 128) (c-f32 128)) e6)) (f32-div (fm/one) (c-f32 128)))
+              fk (f32-mul (fm/rsqrtf (f32-add (f32-div (sumsq A ko 128) (c-f32 128)) e6)) i128)
+              sq (loop [i 0] (if (= i 128) 0
+                   (let [a (st! A (+ oqk i) (f32-mul (ld A (+ qo i)) fq)) c (st! A (+ oqk (+ 128 i)) (f32-mul (ld A (+ ko i)) fk))] (recur (+ i 1)))))
+              al (f32-add (ld A (+ oab hv)) (wf f (+ wb (* 4 hv))))
+              sp (if (f32-gt al (c-f32 20)) al (fm/logf (f32-add (fm/one) (fm/expf al))))
+              g (fm/expf (f32-mul (wf f (+ wa (* 4 hv))) sp))
+              beta (fm/sigmf (ld A (+ oab (+ 32 hv))))
+              ;; 3. the delta rule, row dv of the state at a time; y dv into the output slot
+              dr (loop [dv 0]
+                   (if (= dv 128) 0
+                     (let [so (+ oss (* (+ (* hv 128) dv) 128))
+                           kvm (loop [i 0 s (fm/zero)]
+                                 (if (= i 128) s
+                                   (let [v (f32-mul (ld A (+ so i)) g) z (st! A (+ so i) v)]
+                                     (recur (+ i 1) (f32-add s (f32-mul v (ld A (+ oqk (+ 128 i)))))))))
+                           delta (f32-mul (f32-sub (ld A (+ vo dv)) kvm) beta)
+                           y (loop [i 0 s (fm/zero)]
+                               (if (= i 128) s
+                                 (let [v (f32-add (ld A (+ so i)) (f32-mul (ld A (+ oqk (+ 128 i))) delta)) z (st! A (+ so i) v)]
+                                   (recur (+ i 1) (f32-add s (f32-mul v (ld A (+ oqk i))))))))
+                           zz (st! A (+ oy (+ (* hv 128) dv)) y)]
+                       (recur (+ dv 1)))))
+              ;; 4. gated RMSNorm of the head's 128 outputs: y = rms(y) * w * silu(z)
+              yo (+ oy (* hv 128))
+              r (fm/rsqrtf (f32-add (f32-div (sumsq A yo 128) (c-f32 128)) eps))
+              gn (loop [t 0]
+                   (if (= t 128) 0
+                     (let [z (st! A (+ yo t) (f32-mul (f32-mul (f32-mul (ld A (+ yo t)) r) (wf f (+ wn (* 4 t)))) (fm/siluf (ld A (+ oz (+ (* hv 128) t))))))]
+                       (recur (+ t 1)))))]
+          (recur (+ hv 1)))))))
+
+;; ---- gated full attention (qkr, attd) ---------------------------------------------------------------------
+;; RMSNorm (256, weight address w) and NEOX RoPE on dims (i, i + 32), i < 32, of the head at A o, in place; the
+;; position's cos and sin are at A rc + i and A rc + 32 + i
+(defn- qk-head! [f [:fn [[:i64 :i64 :i64] :i64]] A :vector-i64 o :i64 w :i64 eps :f32 rc :i64] :i64
+  (let [r (fm/rsqrtf (f32-add (f32-div (sumsq A o 256) (c-f32 256)) eps))
+        n (loop [i 0] (if (= i 256) 0 (let [z (st! A (+ o i) (f32-mul (f32-mul (ld A (+ o i)) r) (wf f (+ w (* 4 i)))))] (recur (+ i 1)))))]
+    (loop [i 0]
+      (if (= i 32) 0
+        (let [c (ld A (+ rc i)) s (ld A (+ rc (+ 32 i)))
+              a (ld A (+ o i)) bb (ld A (+ o (+ i 32)))
+              z0 (st! A (+ o i) (f32-sub (f32-mul a c) (f32-mul bb s)))
+              z1 (st! A (+ o (+ i 32)) (f32-add (f32-mul a s) (f32-mul bb c)))]
+          (recur (+ i 1)))))))
+
+;; One token at position pos. L: 0 q_norm 1 k_norm (F32 [256]) addresses, then arena offsets 2 q|gate (16 x 512)
+;; 3 k (4 x 256) 4 v (4 x 256) 5 k cache 6 v cache ([pos][1024]) 7 out (16 x 256) 8 score scratch (512) 9 the rope
+;; table ([pos][cos 32 | sin 32]), 10 epsilon bits, 11 pos.
+(defn attn! [f [:fn [[:i64 :i64 :i64] :i64]] A :vector-i64 L :vector-i64] :i64
+  (let [wq (vector-at L 0) wk (vector-at L 1) oq (vector-at L 2) ok (vector-at L 3) ov (vector-at L 4)
+        kc (vector-at L 5) vc (vector-at L 6) oo (vector-at L 7) osc (vector-at L 8) eps (fl (vector-at L 10)) pos (vector-at L 11)
+        rc (+ (vector-at L 9) (* 64 pos))
+        hq (loop [h 0] (if (= h 16) 0 (let [z (qk-head! f A (+ oq (* h 512)) wq eps rc)] (recur (+ h 1)))))
+        hk (loop [h 0]
+             (if (= h 4) 0
+               (let [z (qk-head! f A (+ ok (* h 256)) wk eps rc)
+                     c (loop [i 0]
+                         (if (= i 256) 0
+                           (let [a (vector-assoc! A (+ kc (+ (* pos 1024) (+ (* h 256) i))) (vector-at A (+ ok (+ (* h 256) i))))
+                                 bb (vector-assoc! A (+ vc (+ (* pos 1024) (+ (* h 256) i))) (vector-at A (+ ov (+ (* h 256) i))))]
+                             (recur (+ i 1)))))]
+                 (recur (+ h 1)))))
+        n (+ pos 1)
+        sc16 (fl 1031798784)]
+    (loop [h 0]
+      (if (= h 16) 0
+        (let [kh (quot h 4) qo (+ oq (* h 512))
+              mx (loop [s 0 m (fl -8388608)]
+                   (if (= s n) m
+                     (let [a (f32-mul (dot A qo A (+ kc (+ (* s 1024) (* kh 256))) 256) sc16) z (st! A (+ osc s) a)]
+                       (recur (+ s 1) (f32-max m a)))))
+              zs (loop [s 0 z (fm/zero)]
+                   (if (= s n) z
+                     (let [e (fm/expf (f32-sub (ld A (+ osc s)) mx)) w (st! A (+ osc s) e)] (recur (+ s 1) (f32-add z e)))))
+              out (loop [t 0]
+                    (if (= t 256) 0
+                      (let [o (loop [s 0 o (fm/zero)]
+                                (if (= s n) o (recur (+ s 1) (f32-add o (f32-mul (ld A (+ osc s)) (ld A (+ vc (+ (* s 1024) (+ (* kh 256) t)))))))))
+                            gt (ld A (+ qo (+ 256 t)))
+                            z (st! A (+ oo (+ (* h 256) t)) (f32-mul (f32-div o zs) (fm/sigmf gt)))]
+                        (recur (+ t 1)))))]
+          (recur (+ h 1)))))))
+
+;; the RoPE table for positions 0 .. np - 1 into A o: row pos is cos(pos inv_i) (32) then sin(pos inv_i) (32), with
+;; inv_i = base^(-2i/64) and the angle pos inv_i rounded to f32 as the qkr kernel computes them
+(defn rope-table! [A :vector-i64 o :i64 np :i64 base :i64] :i64
+  (loop [p 0]
+    (if (= p np) 0
+      (let [u (loop [i 0]
+                (if (= i 32) 0
+                  (let [inv (fm/powf (fl base) (f32-div (f32-neg (c-f32 (* 2 i))) (c-f32 64)))
+                        ang (f32-mul (c-f32 p) inv)
+                        a (st! A (+ o (+ (* 64 p) i)) (fm/cosf ang))
+                        c (st! A (+ o (+ (* 64 p) (+ 32 i))) (fm/sinf ang))]
+                    (recur (+ i 1)))))]
+        (recur (+ p 1))))))

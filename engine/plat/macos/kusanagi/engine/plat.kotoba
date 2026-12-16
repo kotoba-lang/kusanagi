@@ -1,0 +1,10 @@
+(ns kusanagi.engine.plat)
+
+;; The platform of a CPU-backend build: aarch64-macos (engine/plat/linux holds the x86_64-linux one, docs/engine-cpu.md).
+;; Here the boot function is Amu's wire 42 in the amu-program-metal profile (amu ADR 0405): libSystem through dlsym.
+;; The CPU backend sends Metal nothing; the profile is its route to open, pread, malloc, sockets and the clock.
+(defn boot [] [:fn [[:i64 :i64 :i64] :i64]]
+  (__r6-as [:fn [[:i64 :i64 :i64] :i64]] (typed-cap-call :gpu/compute :string :string "")))
+(defn name [] :string "aarch64-macos")
+;; the 8 bytes at address p (the matvec's weight reads), through the boot function's op 0
+(defn wload [f [:fn [[:i64 :i64 :i64] :i64]] p :i64] :i64 (f 0 p 0))

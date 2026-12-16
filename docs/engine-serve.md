@@ -52,7 +52,7 @@ Limits, as they are today:
 - **Context 512 tokens** (prompt and reply), the size of the engine's KV cache (`qwen35/tmax`). Longer prompts get a
   400; a reply stops with `finish_reason: "length"` at the end of the context or at `max_tokens`.
 - **One model, one request at a time.** Connections wait in the listen queue; each is `Connection: close`.
-- **Qwen3.5-4B only** (the `qwen35` profile), Metal only.
+- **Qwen3.5-4B only** (the `qwen35` profile), on Metal (`kusanagi-serve`) or the CPU (`kusanagi-serve-cpu`, [engine-cpu.md](engine-cpu.md)).
 - **No NFC normalization** in the tokenizer (Qwen's tokenizer applies NFC; text that is not already NFC can tokenize
   differently).
 - No `/v1/embeddings`, no Ollama `/api/*` (step `s-native-api`).

@@ -1,0 +1,241 @@
+{
+  "host": {
+    "platform": "aarch64-macos",
+    "cpu": "Apple M1 Max",
+    "cpus": 10,
+    "memBytes": 34359738368,
+    "loadavgStart": [
+      56.5029296875,
+      59.47509765625,
+      70.68017578125
+    ],
+    "node": "v26.0.0",
+    "date": "2026-12-16T13:07:03.930Z",
+    "binSha256": "69e424682f32703b0186fdb20dcafd1ab2f813d9a1498cfc9b84b90c44f52e6f",
+    "port": 18436,
+    "loadavgEnd": [
+      22.43359375,
+      26.22705078125,
+      26.03955078125
+    ]
+  },
+  "models": {
+    "object": "list",
+    "data": [
+      {
+        "id": "qwen3.5-4b",
+        "object": "model",
+        "created": 1797426424,
+        "owned_by": "kusanagi"
+      }
+    ]
+  },
+  "results": [
+    {
+      "name": "capital",
+      "nonStream": {
+        "status": 200,
+        "contentType": "application/json",
+        "ms": 614687.328375,
+        "content": "Paris",
+        "done": null,
+        "log": {
+          "line": "serve-req 1 prompt-tokens 24 completion-tokens 2 ttft-ns 565458160791 decode-ns 49158223958 finish stop",
+          "prompt": [
+            248045,
+            846,
+            198,
+            3710,
+            369,
+            279,
+            6511,
+            314,
+            9338,
+            30,
+            21134,
+            303,
+            799,
+            3299,
+            13,
+            248046,
+            198,
+            248045,
+            74455,
+            198,
+            248068,
+            271,
+            248069,
+            271
+          ],
+          "greedy": [
+            57590,
+            248046
+          ]
+        },
+        "raw": "{\"id\":\"chatcmpl-kusanagi-1\",\"object\":\"chat.completion\",\"created\":1797426495,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"Paris\",\"reasoning_content\":\"\"},\"logprobs\":null,\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":24,\"completion_tokens\":2,\"total_tokens\":26},\"timings\":{\"prompt_n\":24,\"prompt_ms\":565458.160,\"predicted_n\":1,\"predicted_ms\":49158.223,\"ttft_ms\":565458.160}}"
+      },
+      "stream": {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "ms": 550058.4663750001,
+        "content": "Paris",
+        "done": true,
+        "log": {
+          "line": "serve-req 2 prompt-tokens 24 completion-tokens 2 ttft-ns 520701479958 decode-ns 29245560791 finish stop",
+          "prompt": [
+            248045,
+            846,
+            198,
+            3710,
+            369,
+            279,
+            6511,
+            314,
+            9338,
+            30,
+            21134,
+            303,
+            799,
+            3299,
+            13,
+            248046,
+            198,
+            248045,
+            74455,
+            198,
+            248068,
+            271,
+            248069,
+            271
+          ],
+          "greedy": [
+            57590,
+            248046
+          ]
+        },
+        "raw": "data: {\"id\":\"chatcmpl-kusanagi-2\",\"object\":\"chat.completion.chunk\",\"created\":1797427110,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-kusanagi-2\",\"object\":\"chat.completion.chunk\",\"created\":1797427110,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Paris\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-kusanagi-2\",\"object\":\"chat.completion.chunk\",\"created\":1797427110,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}],\"timings\":{\"prompt_n\":24,\"prompt_ms\":520701.479,\"predicted_n\":1,\"predicted_ms\":29245.560,\"ttft_ms\":520701.479}}\n\ndata: [DONE]\n\n"
+      }
+    },
+    {
+      "name": "completion",
+      "nonStream": {
+        "status": 200,
+        "contentType": "application/json",
+        "ms": 488422.8137090001,
+        "content": " red, green, and blue. When these colors are combined in equal intensities, they produce white light. This phenomenon",
+        "done": null,
+        "log": {
+          "line": "serve-req 3 prompt-tokens 7 completion-tokens 24 ttft-ns 152976992666 decode-ns 335395124291 finish length",
+          "prompt": [
+            760,
+            2250,
+            5839,
+            7736,
+            314,
+            3000,
+            513
+          ],
+          "greedy": [
+            2438,
+            11,
+            5983,
+            11,
+            321,
+            6105,
+            13,
+            3095,
+            1439,
+            7736,
+            513,
+            10539,
+            303,
+            5951,
+            23484,
+            1313,
+            11,
+            781,
+            7936,
+            4022,
+            3000,
+            13,
+            1061,
+            24057
+          ]
+        },
+        "raw": "{\"id\":\"cmpl-kusanagi-3\",\"object\":\"text_completion\",\"created\":1797427660,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\" red, green, and blue. When these colors are combined in equal intensities, they produce white light. This phenomenon\",\"logprobs\":null,\"finish_reason\":\"length\"}],\"usage\":{\"prompt_tokens\":7,\"completion_tokens\":24,\"total_tokens\":31},\"timings\":{\"prompt_n\":7,\"prompt_ms\":152976.992,\"predicted_n\":23,\"predicted_ms\":335395.124,\"ttft_ms\":152976.992}}"
+      },
+      "stream": {
+        "status": 200,
+        "contentType": "text/event-stream",
+        "ms": 686234.4628329999,
+        "content": " red, green, and blue. When these colors are combined in equal intensities, they produce white light. This phenomenon",
+        "done": true,
+        "log": {
+          "line": "serve-req 4 prompt-tokens 7 completion-tokens 24 ttft-ns 256824429250 decode-ns 429306040708 finish length",
+          "prompt": [
+            760,
+            2250,
+            5839,
+            7736,
+            314,
+            3000,
+            513
+          ],
+          "greedy": [
+            2438,
+            11,
+            5983,
+            11,
+            321,
+            6105,
+            13,
+            3095,
+            1439,
+            7736,
+            513,
+            10539,
+            303,
+            5951,
+            23484,
+            1313,
+            11,
+            781,
+            7936,
+            4022,
+            3000,
+            13,
+            1061,
+            24057
+          ]
+        },
+        "raw": "data: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\" red\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\",\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\" green\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\",\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\" and\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\" blue\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\".\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\" When\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\" these\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\" colors\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\" are\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\" combined\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\" in\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\" equal\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\" intens\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\"ities\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\",\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\" they\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\" produce\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\" white\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\" light\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\".\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\" This\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\" phenomenon\",\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"cmpl-kusanagi-4\",\"object\":\"text_completion\",\"created\":1797428149,\"model\":\"qwen3.5-4b\",\"choices\":[{\"index\":0,\"text\":\"\",\"logprobs\":null,\"finish_reason\":\"length\"}],\"timings\":{\"prompt_n\":7,\"prompt_ms\":256824.429,\"predicted_n\":23,\"predicted_ms\":429306.040,\"ttft_ms\":256824.429}}\n\ndata: [DONE]\n\n"
+      }
+    }
+  ],
+  "rows": [
+    {
+      "name": "capital",
+      "route": "/v1/chat/completions",
+      "status": 200,
+      "promptTokens": 24,
+      "completionTokens": 2,
+      "promptIdsEqualLlama": true,
+      "equalsEngineOracle": true,
+      "contentEqualsE4": true,
+      "streamEqualsNonStream": true,
+      "ms": 614687.328375
+    },
+    {
+      "name": "completion",
+      "route": "/v1/completions",
+      "status": 200,
+      "promptTokens": 7,
+      "completionTokens": 24,
+      "promptIdsEqualLlama": true,
+      "equalsEngineOracle": true,
+      "contentEqualsE4": true,
+      "streamEqualsNonStream": true,
+      "ms": 488422.8137090001
+    }
+  ]
+}

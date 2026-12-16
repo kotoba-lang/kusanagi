@@ -39,6 +39,10 @@
           "run": "node --test engine/tools/store-contract.test.mts"
         },
         {
+          "id": "cpu-contract",
+          "run": "node --test engine/tools/cpu-contract.test.mts"
+        },
+        {
           "id": "vulkan-contract",
           "run": "node --test engine/tools/vulkan-contract.test.mts"
         }

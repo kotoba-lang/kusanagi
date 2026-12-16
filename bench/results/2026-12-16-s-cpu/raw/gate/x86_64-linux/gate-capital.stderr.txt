@@ -1,0 +1,2 @@
+greedy 57590 248046
+cpu-ns platform x86_64-linux prompt-tokens 24 prompt 481139801819 decode-steps 1 decode 10853783535
