@@ -1,14 +1,14 @@
 {
   "schema": "kusanagi.positioning-gap.v1",
   "gap": {
-    "overallFitPct": 37.5,
-    "observedOnlyFitPct": 39.1,
+    "overallFitPct": 39.6,
+    "observedOnlyFitPct": 41.3,
     "criticalMet": 2,
     "criticalTotal": 7,
     "statusCounts": {
       "met": 7,
-      "partial": 5,
-      "missing": 10,
+      "partial": 6,
+      "missing": 9,
       "conflicting": 5
     },
     "areas": [
@@ -76,11 +76,11 @@
         "area": "hw-target",
         "requirements": 5,
         "weight": 8,
-        "coveragePct": 50,
+        "coveragePct": 62.5,
         "counts": {
           "met": 2,
-          "partial": 0,
-          "missing": 3,
+          "partial": 1,
+          "missing": 2,
           "conflicting": 0
         }
       },
@@ -329,14 +329,12 @@
         "requirementId": "r-hw-vulkan",
         "area": "hw-target",
         "title": "Vulkan (AMD / Intel / ARM)",
-        "status": "missing",
-        "gapScore": 1,
+        "status": "partial",
+        "gapScore": 0.5,
         "weight": 2,
         "critical": false,
         "evidenceStatus": "observed",
         "blockingStepIds": [
-          "amu-vulkan-profile",
-          "amu-spirv-engine-abi",
           "s-vulkan"
         ],
         "earliestMetDay": 28
@@ -542,7 +540,7 @@
         "s-cuda"
       ],
       "lengthDays": 35,
-      "remainingEffortDays": 184,
+      "remainingEffortDays": 164,
       "schedule": [
         {
           "stepId": "s-record",
@@ -579,16 +577,16 @@
         {
           "stepId": "amu-vulkan-profile",
           "earliestStart": 0,
-          "earliestFinish": 8,
-          "slack": 11,
+          "earliestFinish": 0,
+          "slack": 19,
           "critical": false,
           "drivenBy": null
         },
         {
           "stepId": "amu-spirv-engine-abi",
           "earliestStart": 0,
-          "earliestFinish": 12,
-          "slack": 7,
+          "earliestFinish": 0,
+          "slack": 19,
           "critical": false,
           "drivenBy": null
         },
@@ -1380,7 +1378,7 @@
     {
       "factId": "f-engine-metal-only",
       "subject": "Engine backends",
-      "observedValue": "Metal (engine/src/kusanagi/engine/metal.kotoba) and, since s-cpu, the CPU on aarch64-macos and x86_64-linux (f-engine-cpu); no Vulkan, CUDA or Wasm path in engine/.",
+      "observedValue": "Metal (engine/src/kusanagi/engine/metal.kotoba), since s-cpu the CPU on aarch64-macos and x86_64-linux (f-engine-cpu), and since s-vulkan a Vulkan route on Linux (kusanagi-run-vk on the command line and kusanagi-serve-vk on /v1, f-engine-vulkan-gad); no CUDA or Wasm path in engine/.",
       "status": "observed",
       "evidenceKind": "repo-history",
       "evidenceRef": "kotoba-lang/kusanagi:engine/src/kusanagi/engine/ ; kotoba-lang/kusanagi:docs/engine-cpu.md",
@@ -1641,10 +1639,28 @@
     {
       "factId": "f-engine-kernel-abi",
       "subject": "Engine kernel ABI vs KIR v2 modules",
-      "observedValue": "The engine's 36 kernels (engine/src/kusanagi/engine/kernels.kotoba) take (W bytes, A floats, P sixteen uints) as hand MSL; the KIR v2 SPIR-V modules of Amu take a Meta buffer and separate bindings, so none of them can be bound to the engine's plans as they are.",
+      "observedValue": "The engine's 36 kernels (engine/src/kusanagi/engine/kernels.kotoba) take (W bytes, A floats, P sixteen uints) as hand MSL. Amu's KIR v2 now builds the 15 single-token modules with that ABI (kir2-eng-*: mv and mv2 for Q8_0/Q4_K/Q5_K/Q6_K/BF16, emb, rms1, swiglu, dnf, qkr, attd, argmax; written by tools/b2/93-engine-dispatch modules): on gad RADV through route B2, 44 synthetic stages and a 19-stage slice of the real model (blk.0's DeltaNet, the Q6_K head, argmax) match an f64 reference within the recorded bounds. The multi-token kernels (mm, dnfn, qkn, attb, cpy) have no KIR v2 module yet.",
       "status": "observed",
       "evidenceKind": "repo-history",
-      "evidenceRef": "kotoba-lang/kusanagi:engine/src/kusanagi/engine/kernels.kotoba ; kotoba-lang/amu:tools/gpu_kernels_v2.kotoba",
+      "evidenceRef": "https://github.com/kotoba-lang/amu/pull/1945 ; kotoba-lang/amu:docs/evidence/b2-engine-kernels-radv-20261216/NOTES.md",
+      "observedAt": "2026-12-16T12:20:00Z"
+    },
+    {
+      "factId": "f-amu-b2-project",
+      "subject": "Amu route B2 for multi-module programs",
+      "observedValue": "tools/b2/95-flatten turns a Kotoba project (--source-path roots, aliases, ADR 0405's wire 42) into one x86_64-linux --format b2 unit whose boot function is 85-boot's (loads, stores, C calls, dlsym); a test project reaches vkCreateInstance on gad RADV with no libc.so.6 or ld-linux mapped, and five malformed projects are refused by name.",
+      "status": "observed",
+      "evidenceKind": "repo-history",
+      "evidenceRef": "https://github.com/kotoba-lang/amu/pull/1944",
+      "observedAt": "2026-12-16T12:20:00Z"
+    },
+    {
+      "factId": "f-engine-vulkan-gad",
+      "subject": "Engine on Vulkan (gad)",
+      "observedValue": "kusanagi-run-vk (engine/run-vk.kotoba, vk.kotoba, model/q35vk.kotoba; built by Amu route B2, flattened by 95-flatten; SPIR-V from KIR v2) decodes the pinned Qwen3.5-4B Q4_K_M on gad RADV (Radeon 8060S, GFX1151): on the E4 record's 7 cases, on the same prompt ids, 6 cases equal the Metal engine's greedy oracle on every token; on code the first 4 tokens are equal and the 5th pick is a near-tie (the two largest logits 0.0009 apart, the two routes pick different ones) (engine/tools/vulkan-check.mts). Since 2026-12-17 kusanagi-serve-vk (engine/serve-vk.kotoba: the shared srv/serve.kotoba with q35vk's backend, on the platform module engine/plat/linux-vk) serves /v1 on gad over loopback: on the same 7 cases, streamed and non-streamed, the prompt ids equal E4's, 6 replies equal the oracle and code is the same near-tie, the streams equal the non-streamed replies, the error statuses equal E4's, and the process maps no glibc or ld.so (engine/tools/vulkan-serve-check.mts; gate-chat decode median 27.76 ms per token, TTFT median 825 ms for 34 prompt tokens). Prompt one token per pass. The 7735HS is not part of these runs.",
+      "status": "observed",
+      "evidenceKind": "live-probe",
+      "evidenceRef": "kotoba-lang/kusanagi:docs/engine-vulkan.md ; kotoba-lang/kusanagi:bench/results/2026-12-17-s-vulkan/README.md ; kotoba-lang/kusanagi:bench/results/2026-12-17-s-vulkan-serve/README.md",
       "observedAt": "2026-12-16T12:20:00Z"
     },
     {
@@ -1955,22 +1971,20 @@
     {
       "assessmentId": "gap:r-hw-vulkan",
       "requirementId": "r-hw-vulkan",
-      "status": "missing",
-      "gapScore": 1,
+      "status": "partial",
+      "gapScore": 0.5,
       "evidenceStatus": "observed",
       "factIds": [
-        "f-engine-metal-only",
-        "f-amu-spirv",
-        "f-amu-vulkan-exec",
+        "f-engine-vulkan-gad",
+        "f-amu-b2-project",
         "f-engine-kernel-abi",
+        "f-amu-vulkan-exec",
         "f-7735hs-live"
       ],
       "blockingStepIds": [
-        "amu-vulkan-profile",
-        "amu-spirv-engine-abi",
         "s-vulkan"
       ],
-      "note": "Amu's executor route now runs a KIR v2 module on gad RADV (amu-vulkan-exec done); the engine has no Vulkan backend: it needs a b2 runtime profile for its boot functions, SPIR-V kernels with its ABI, and the 7735HS drained (f-7735hs-live) for the acceptance as worded."
+      "note": "The engine decodes on gad RADV and serves /v1 there (kusanagi-serve-vk, streamed and non-streamed): 6 of 7 cases equal the Metal oracle on every token, 1 departs at a measured near-tie (f-engine-vulkan-gad; amu-vulkan-profile and amu-spirv-engine-abi done). Open: the acceptance as worded is on the 7735HS, a live fleet node (f-7735hs-live, a fleet decision outside this scope); batched prompt passes."
     },
     {
       "assessmentId": "gap:r-hw-cuda",
@@ -2243,11 +2257,11 @@
       "isa": "x86_64-linux",
       "gpuApi": "Vulkan / SPIR-V",
       "amuSupport": "partial",
-      "amuEvidenceRef": "f-amu-spirv (kernels) + f-amu-vulkan-exec (route B2: one KIR v2 dispatch on gad RADV, byte-identical)",
-      "engineSupport": "none",
-      "engineEvidenceRef": "f-engine-metal-only",
-      "ownedDeviceVerification": "historical",
-      "ownedDevice": "gad (RADV GFX1151: route B2 slices 2-3, 2026-12-16); AMD 7735HS is a live fleet node (f-7735hs-live)",
+      "amuEvidenceRef": "f-amu-spirv (kernels) + f-amu-vulkan-exec (route B2 executor) + f-amu-b2-project (multi-module programs) + f-engine-kernel-abi (the engine ABI modules)",
+      "engineSupport": "experimental",
+      "engineEvidenceRef": "f-engine-vulkan-gad",
+      "ownedDeviceVerification": "verified",
+      "ownedDevice": "gad (RADV GFX1151: the engine's Qwen3.5 decode equals the Metal oracle on 6 of 7 cases, the 7th departs at a 0.0009 near-tie, 2026-12-16; kusanagi-serve-vk serves /v1 with the same result, 2026-12-17); AMD 7735HS is a live fleet node, not verified (f-7735hs-live)",
       "ollamaSupport": "yes",
       "requirementId": "r-hw-vulkan"
     },
@@ -2681,7 +2695,7 @@
       ],
       "effortDays": 8,
       "effortStatus": "hypothesis",
-      "status": "not-started",
+      "status": "done",
       "requiresOwner": false,
       "acceptance": "A program built like the engine (--source-path, a boot function) reaches vkCreateInstance on gad through the profile, with no ld.so or glibc mapped."
     },
@@ -2695,7 +2709,7 @@
       ],
       "effortDays": 12,
       "effortStatus": "hypothesis",
-      "status": "not-started",
+      "status": "done",
       "requiresOwner": false,
       "acceptance": "Every kernel id the Qwen3.5 decode plan uses has a KIR v2 module that passes spirv-val and the Kotoba checker and matches an f64 reference on gad RADV through route B2."
     },
@@ -2972,7 +2986,7 @@
       ],
       "effortDays": 10,
       "effortStatus": "hypothesis",
-      "status": "not-started",
+      "status": "in-progress",
       "requiresOwner": false,
       "acceptance": "r-hw-vulkan acceptance."
     },

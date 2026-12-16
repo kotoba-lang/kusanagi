@@ -168,21 +168,26 @@
     (sha-hex-digest H)))
 
 
-;; fstat (macOS arm64 struct stat: st_mtimespec at 48, st_ctimespec at 64, st_size at 96): size, mtime and ctime (seconds and nanoseconds) of an
-;; open file. ctime is set by the kernel on any write or metadata change and cannot be set back by a program.
-(defn fd-stamp [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 fd :i64] :vector-i64
+;; fstat: size, mtime and ctime (seconds and nanoseconds) of an open file; os 0 the macOS arm64 struct stat
+;; (st_mtimespec at 48, st_ctimespec at 64, st_size at 96), 1 the x86_64 Linux one (st_size at 48, st_mtim at 88,
+;; st_ctim at 104). ctime is set by the kernel on any write or metadata change and cannot be set back by a program.
+(defn fd-stamp-os [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 fd :i64 os :i64] :vector-i64
   (let [sb (cc f (vector-at R 3) 160 0 0 0 0)
         r (cc f (sym f "fstat") fd sb 0 0 0)
-        u (if (= r 0) 0 (vector-at [0] 1))]
-    (vector-i64 (peek f (+ sb 96)) (peek f (+ sb 48)) (peek f (+ sb 56)) (peek f (+ sb 64)) (peek f (+ sb 72)))))
+        u (if (= (bit-and r 4294967295) 0) 0 (vector-at [0] 1))]
+    (if (= os 1)
+      (vector-i64 (peek f (+ sb 48)) (peek f (+ sb 88)) (peek f (+ sb 96)) (peek f (+ sb 104)) (peek f (+ sb 112)))
+      (vector-i64 (peek f (+ sb 96)) (peek f (+ sb 48)) (peek f (+ sb 56)) (peek f (+ sb 64)) (peek f (+ sb 72))))))
+(defn fd-stamp [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 fd :i64] :vector-i64 (fd-stamp-os f R fd 0))
 ;; traps if the open file's size, modification time or change time differs from the stamp taken before it was hashed
-(defn stamp-same! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 fd :i64 st0 :vector-i64] :i64
-  (let [st1 (fd-stamp f R fd)]
+(defn stamp-same-os! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 fd :i64 st0 :vector-i64 os :i64] :i64
+  (let [st1 (fd-stamp-os f R fd os)]
     (if (= (+ (+ (+ (bit-xor (vector-at st0 0) (vector-at st1 0)) (bit-xor (vector-at st0 1) (vector-at st1 1))) (+ (bit-xor (vector-at st0 2) (vector-at st1 2)) (bit-xor (vector-at st0 3) (vector-at st1 3)))) (bit-xor (vector-at st0 4) (vector-at st1 4))) 0)
       0 (vector-at [0] 1))))
+(defn stamp-same! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 fd :i64 st0 :vector-i64] :i64 (stamp-same-os! f R fd st0 0))
 
-(defn sha-verify! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 fd :i64 expect :string] :vector-i64
-  (let [st0 (fd-stamp f R fd)
+(defn sha-verify-os! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 fd :i64 expect :string os :i64] :vector-i64
+  (let [st0 (fd-stamp-os f R fd os)
         want (cc f (sym f "open") (cstr f (vector-at R 3) expect) 0 0 0 0)
         u0 (if (< want 0) (vector-at [0] 1) 0)
         eb (cc f (vector-at R 3) 80 0 0 0 0)
@@ -195,6 +200,7 @@
                 (recur (+ i 1) (+ acc (if (= (bit-and (peek f (+ eb i)) 255) (vector-at have i)) 0 1)))))
         trap (if (= bad 0) 0 (vector-at [0] 1))]
     st0))
+(defn sha-verify! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 fd :i64 expect :string] :vector-i64 (sha-verify-os! f R fd expect 0))
 
 ;; ---- GGUF walk: every load is bounds-checked against eb (the file size) ----
 ;; one fixed-size GGUF value's byte size, 0 for string / array / unknown
