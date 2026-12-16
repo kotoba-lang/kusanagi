@@ -235,6 +235,8 @@
 ;; the widest grid dimension the model drivers use whole (RADV and the other Vulkan drivers the route runs on take
 ;; the head's 248320 rows in one dispatch)
 (defn max-groups [] :i64 4294967295)
+;; the most tokens a prompt pass takes: the batched kernels mm and dnfn (eng-21 .. eng-26.spv) take up to 16
+(defn max-pass [] :i64 16)
 ;; the stat layout of the platform the route runs on, for b/sha-verify-os! (1: x86_64 Linux, the B2 runtime)
 (defn stat-os [] :i64 1)
 ;; the weights: dlen bytes of the open file fd from dstart into W, in 8 MiB reads

@@ -5,9 +5,9 @@
 
 ;; kusanagi-run-vk: Qwen3.5 greedy decode on the Vulkan route (migration step s-vulkan), built by Amu selfhost route B2
 ;; for x86_64 Linux (tools/b2/95-flatten, then compile --format b2):
-;;   kusanagi-run-vk MODEL SHA256-FILE SPV-DIR IDS STEPS [LAYERS [MARGINS]]
+;;   kusanagi-run-vk MODEL SHA256-FILE SPV-DIR IDS STEPS [LAYERS [MARGINS [PASS]]]
 ;; SHA256-FILE: a file whose first 64 bytes are the model's hex digest; IDS: the prompt token ids, comma-separated; SPV-DIR: eng-K.spv for the engine's kernel ids (Amu's
-;; tools/b2/93-engine-dispatch `modules`). MARGINS 1 also prints `top2 POS ID1 KEY1 ID2 KEY2` per pick (KEY: the f32 bits, order-preserving). Prints `greedy ...` (STEPS tokens) and `q35vk-ns ...` on stderr.
+;; tools/b2/93-engine-dispatch `modules`). MARGINS 1 also prints `top2 POS ID1 KEY1 ID2 KEY2` per pick (KEY: the f32 bits, order-preserving). PASS: the prompt's tokens per pass, 1 .. 16 (default 16). Prints `greedy ...` (STEPS tokens), `q35vk-passes ...` and `q35vk-ns ...` on stderr.
 
 ;; argument i (0: the first after the program name) as a string
 (defn- arg [f [:fn [[:i64 :i64 :i64] :i64]] i :i64] :string
@@ -38,8 +38,9 @@
   (let [f (__r6-as [:fn [[:i64 :i64 :i64] :i64]] (typed-cap-call :gpu/compute :string :string ""))
         n (kxrt-b-argc)
         R (vector-i64 0 0 0 (b/sym f "malloc"))
-        u (if (< n 5) (let [w (b/wr-text f R "usage: kusanagi-run-vk MODEL SHA256-FILE SPV-DIR IDS STEPS [LAYERS [MARGINS]]\n")] (vector-at [0] 1)) 0)
+        u (if (< n 5) (let [w (b/wr-text f R "usage: kusanagi-run-vk MODEL SHA256-FILE SPV-DIR IDS STEPS [LAYERS [MARGINS [PASS]]]\n")] (vector-at [0] 1)) 0)
         st (arg f 4)
         nl (if (> n 5) (let [a (arg f 5)] (digits a 0 (string-length a))) 32)
-        mg (if (> n 6) (let [a (arg f 6)] (digits a 0 (string-length a))) 0)]
-    (q/run f (arg f 0) (arg f 1) (arg f 2) (ids (arg f 3)) (digits st 0 (string-length st)) nl mg)))
+        mg (if (> n 6) (let [a (arg f 6)] (digits a 0 (string-length a))) 0)
+        pn (if (> n 7) (let [a (arg f 7)] (digits a 0 (string-length a))) (q/nb))]
+    (q/run f (arg f 0) (arg f 1) (arg f 2) (ids (arg f 3)) (digits st 0 (string-length st)) nl mg pn)))
