@@ -45,6 +45,10 @@
         {
           "id": "vulkan-contract",
           "run": "node --test engine/tools/vulkan-contract.test.mts"
+        },
+        {
+          "id": "browser-contract",
+          "run": "node --test engine/tools/browser-contract.test.mts"
         }
       ]
     },

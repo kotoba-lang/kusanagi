@@ -1,14 +1,14 @@
 {
   "schema": "kusanagi.positioning-gap.v1",
   "gap": {
-    "overallFitPct": 40.6,
-    "observedOnlyFitPct": 42.4,
+    "overallFitPct": 42.7,
+    "observedOnlyFitPct": 44.6,
     "criticalMet": 2,
     "criticalTotal": 7,
     "statusCounts": {
       "met": 7,
-      "partial": 7,
-      "missing": 8,
+      "partial": 8,
+      "missing": 7,
       "conflicting": 5
     },
     "areas": [
@@ -88,11 +88,11 @@
         "area": "wasm-target",
         "requirements": 3,
         "weight": 4,
-        "coveragePct": 12.5,
+        "coveragePct": 37.5,
         "counts": {
           "met": 0,
-          "partial": 1,
-          "missing": 2,
+          "partial": 2,
+          "missing": 1,
           "conflicting": 0
         }
       },
@@ -385,16 +385,15 @@
         "requirementId": "r-wasm-browser",
         "area": "wasm-target",
         "title": "Browser Wasm + WebGPU",
-        "status": "missing",
-        "gapScore": 1,
+        "status": "partial",
+        "gapScore": 0.5,
         "weight": 2,
         "critical": false,
         "evidenceStatus": "observed",
         "blockingStepIds": [
-          "amu-wgsl",
-          "s-wasm-browser"
+          "s-families"
         ],
-        "earliestMetDay": 28
+        "earliestMetDay": 33
       },
       {
         "requirementId": "r-wasm-wasi",
@@ -541,7 +540,7 @@
         "s-cuda"
       ],
       "lengthDays": 35,
-      "remainingEffortDays": 160,
+      "remainingEffortDays": 138,
       "schedule": [
         {
           "stepId": "s-record",
@@ -594,8 +593,8 @@
         {
           "stepId": "amu-wgsl",
           "earliestStart": 0,
-          "earliestFinish": 12,
-          "slack": 10,
+          "earliestFinish": 0,
+          "slack": 32,
           "critical": false,
           "drivenBy": null
         },
@@ -603,7 +602,7 @@
           "stepId": "amu-wasm-float",
           "earliestStart": 0,
           "earliestFinish": 0,
-          "slack": 22,
+          "slack": 28,
           "critical": false,
           "drivenBy": null
         },
@@ -707,7 +706,7 @@
           "stepId": "s-cpu",
           "earliestStart": 0,
           "earliestFinish": 0,
-          "slack": 22,
+          "slack": 26,
           "critical": false,
           "drivenBy": null
         },
@@ -801,11 +800,11 @@
         },
         {
           "stepId": "s-wasm-browser",
-          "earliestStart": 18,
+          "earliestStart": 28,
           "earliestFinish": 28,
           "slack": 4,
           "critical": false,
-          "drivenBy": "s-kernels-amu"
+          "drivenBy": "s-vulkan"
         },
         {
           "stepId": "s-webview",
@@ -1692,10 +1691,10 @@
     {
       "factId": "f-amu-wgsl",
       "subject": "Amu WGSL",
-      "observedValue": "ADR 0379 (proposed): WGSL translated from the verified SPIR-V in Kotoba (tools/spirv_to_wgsl.kotoba). Slices 1-2: 7 of 89 kernels translate and pass wgpu's validator, with parity checked by hand for dot-rows and kdot-f32-r1 (Q8_0) only; deltanet, embed, h2 and subgroup kernels, Float16 output and break/continue are refused. Next (amu-wgsl, not started): the ADR's step 1, a headless-Chrome gate that feeds the generated text to createShaderModule and compares with f64 twins, then the kernels of engine/src/kusanagi/engine/vk.kotoba one by one with that gate; the translator is not in the full compiler, so it does not use MM-FN-CAP room (f-amu-fn-cap).",
+      "observedValue": "ADR 0379: WGSL translated from the verified SPIR-V in Kotoba (tools/spirv_to_wgsl.kotoba). Since kotoba-lang/amu#1948 (ADR step 1) every engine kernel id (mv Q8_0/Q4_K/Q5_K/Q6_K/BF16, emb, rms1, swiglu, dnf, qkr, attd, argmax: 0-13, 18) translates inside the B2 image that builds the SPIR-V (tools/b2/93-engine-dispatch `image wgsl DIR`); in headless Chrome 159 on gad RADV each compiles with no messages and 20 of 20 cases leave an arena bit-identical to the SPIR-V's on Vulkan (scripts/seed/wgsl-engine-gate.mts). The other kernels of tools/gpu_kernels_v2 (h2, subgroup, Float16) are not translated. The translator is not in the full compiler, so it uses no MM-FN-CAP room (f-amu-fn-cap).",
       "status": "observed",
-      "evidenceKind": "repo-history",
-      "evidenceRef": "https://github.com/kotoba-lang/amu/blob/f2ff59a2e/docs/adr/0379-wgsl-comes-from-the-verified-spirv-modules.md",
+      "evidenceKind": "live-probe",
+      "evidenceRef": "https://github.com/kotoba-lang/amu/pull/1948 ; kotoba-lang/amu:docs/evidence/wgsl-engine-gate-20261217/README.md",
       "observedAt": "2026-12-16T12:20:00Z"
     },
     {
@@ -1750,6 +1749,24 @@
       "status": "observed",
       "evidenceKind": "live-probe",
       "evidenceRef": "kotoba-lang/kusanagi:bench/results/2026-12-17-s-wasm-wasi/README.md ; kotoba-lang/kusanagi:engine/plat/wasi/kusanagi/engine/plat.kotoba",
+      "observedAt": "2026-12-16T12:20:00Z"
+    },
+    {
+      "factId": "f-engine-wasm-browser",
+      "subject": "Engine in a browser on WebGPU",
+      "observedValue": "kusanagi-run-wg.wasm (engine/run-wg.kotoba: model/q35vk with the WebGPU route engine/gpu/webgpu and engine/plat/wasi, compiled by Amu --target wasm32-wasi) runs in Chrome headless shell 159 with WebGPU on gad RADV; engine/web/host.js gives WASI in a Worker and WebGPU as the file gpu (fd_read suspends with JSPI), the kernels are Amu's WGSL (f-amu-wgsl). On the E4 record's 7 cases, on the same prompt ids, 6 equal the Metal engine's greedy oracle on every token; on code the 5th pick is the same near-tie as on Vulkan (margin 0.0009) (engine/tools/browser-check.mts). One token per pass; WebGPU's 65535 workgroups per dimension split the head matvec into row spans.",
+      "status": "observed",
+      "evidenceKind": "live-probe",
+      "evidenceRef": "kotoba-lang/kusanagi:bench/results/2026-12-17-s-wasm-browser/README.md ; kotoba-lang/kusanagi:docs/engine-browser.md",
+      "observedAt": "2026-12-16T12:20:00Z"
+    },
+    {
+      "factId": "f-webview-no-webgpu",
+      "subject": "WebView 157 in the gad Cuttlefish VM has no WebGPU adapter",
+      "observedValue": "Android System WebView 157.0.8103.78 in the gad Cuttlefish VM (Android 17, 4 GB, gfxstream over RADV) loads engine/web over loopback (adb reverse) and runs the module's Worker, but navigator.gpu.requestAdapter() answers null on the page and in the Worker, also with WebView's debug command line (--enable-unsafe-webgpu --ignore-gpu-blocklist; Vulkan or the OpenGL ES compatibility adapter); the console says Failed to create WebGPU Context Provider (engine/tools/webview-check.mts). The CPU build (3 GB of linear memory) did not finish in the VM's 4 GB.",
+      "status": "observed",
+      "evidenceKind": "live-probe",
+      "evidenceRef": "kotoba-lang/kusanagi:bench/results/2026-12-17-s-wasm-browser/README.md",
       "observedAt": "2026-12-16T12:20:00Z"
     },
     {
@@ -2071,21 +2088,19 @@
     {
       "assessmentId": "gap:r-wasm-browser",
       "requirementId": "r-wasm-browser",
-      "status": "missing",
-      "gapScore": 1,
+      "status": "partial",
+      "gapScore": 0.5,
       "evidenceStatus": "observed",
       "factIds": [
-        "f-engine-metal-only",
-        "f-amu-wasm",
+        "f-engine-wasm-browser",
         "f-amu-wgsl",
-        "f-amu-wasm-float",
-        "f-amu-wasm-project"
+        "f-amu-wasm-host",
+        "f-amu-wasm-float"
       ],
       "blockingStepIds": [
-        "amu-wgsl",
-        "s-wasm-browser"
+        "s-families"
       ],
-      "note": "Amu emits browser Wasm with floating point (ADR 0413); WGSL covers one kernel family, and the engine's modules need one bundled source (E7107)."
+      "note": "The Amu-built module runs Qwen3.5-4B in a browser page on WebGPU and its tokens equal the oracle on the E4 cases, near-ties apart as on Vulkan (f-engine-wasm-browser). Open: the acceptance names Qwen2.5-0.5B, and the engine runs the qwen35 profile only (s-families)."
     },
     {
       "assessmentId": "gap:r-wasm-wasi",
@@ -2114,12 +2129,13 @@
       "gapScore": 1,
       "evidenceStatus": "observed",
       "factIds": [
-        "f-engine-metal-only"
+        "f-engine-wasm-browser",
+        "f-webview-no-webgpu"
       ],
       "blockingStepIds": [
         "s-webview"
       ],
-      "note": "Follows the browser build."
+      "note": "The browser build runs in headless Chrome; in WebView 157 on the gad Cuttlefish VM the page and its Worker run but WebGPU gives no adapter (f-webview-no-webgpu). Next: a WebView whose GPU gives WebGPU an adapter (an Awai OS device or VM image with a WebGPU-capable GPU path, and the RAM and storage for the 2.7 GB model), then webview-check.mts gate."
     },
     {
       "assessmentId": "gap:r-ops-install",
@@ -2359,11 +2375,11 @@
       "isa": "wasm32",
       "gpuApi": "WebGPU / WGSL",
       "amuSupport": "partial",
-      "amuEvidenceRef": "f-amu-wasm (browser Wasm/JS ESM) + f-amu-wgsl (1 kernel)",
-      "engineSupport": "none",
-      "engineEvidenceRef": "f-engine-metal-only",
-      "ownedDeviceVerification": "not-verified",
-      "ownedDevice": "any owned browser",
+      "amuEvidenceRef": "f-amu-wasm-host (--target wasm32-wasi) + f-amu-wgsl (the engine's kernel ids)",
+      "engineSupport": "experimental",
+      "engineEvidenceRef": "f-engine-wasm-browser (oracle gate in headless Chrome, near-ties apart)",
+      "ownedDeviceVerification": "verified",
+      "ownedDevice": "gad, Chrome headless shell 159 on RADV, bench record 2026-12-17-s-wasm-browser",
       "ollamaSupport": "no",
       "requirementId": "r-wasm-browser"
     },
@@ -2393,11 +2409,11 @@
       "isa": "wasm32",
       "gpuApi": "WebGPU / WGSL",
       "amuSupport": "partial",
-      "amuEvidenceRef": "f-amu-wasm + f-amu-wgsl",
+      "amuEvidenceRef": "f-amu-wasm-host + f-amu-wgsl",
       "engineSupport": "none",
-      "engineEvidenceRef": "f-engine-metal-only",
+      "engineEvidenceRef": "f-webview-no-webgpu (no WebGPU adapter in the gad Cuttlefish WebView)",
       "ownedDeviceVerification": "not-verified",
-      "ownedDevice": "Awai OS VM on gad, live viewer :18497",
+      "ownedDevice": "Awai OS VM on gad (Cuttlefish, WebView 157.0.8103.78)",
       "ollamaSupport": "no",
       "requirementId": "r-wasm-webview"
     }
@@ -2755,9 +2771,9 @@
       "dependsOn": [],
       "effortDays": 12,
       "effortStatus": "hypothesis",
-      "status": "not-started",
+      "status": "done",
       "requiresOwner": false,
-      "acceptance": "Every engine kernel translates and runs on WebGPU with the SPIR-V result."
+      "acceptance": "Every engine kernel translates and runs on WebGPU with the SPIR-V result (kotoba-lang/amu#1948: 15 kernel ids, 20 of 20 gate cases bit-identical in headless Chrome)."
     },
     {
       "stepId": "amu-wasm-float",
@@ -3121,15 +3137,16 @@
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
         "amu-wasm-float",
+        "amu-wasm-wasi",
         "amu-wgsl",
-        "s-kernels-amu",
-        "s-cpu"
+        "amu-spirv-engine-abi",
+        "s-vulkan"
       ],
       "effortDays": 10,
       "effortStatus": "hypothesis",
-      "status": "not-started",
+      "status": "done",
       "requiresOwner": false,
-      "acceptance": "r-wasm-browser acceptance."
+      "acceptance": "A page runs the Amu-built module on WebGPU on the E4 cases and its tokens equal the oracle, near-ties apart as on Vulkan (bench record 2026-12-17-s-wasm-browser); Qwen2.5-0.5B waits for s-families."
     },
     {
       "stepId": "s-webview",
@@ -3137,14 +3154,13 @@
       "title": "Verify the browser build in Awai OS WebView 157",
       "repo": "kotoba-lang/kusanagi",
       "dependsOn": [
-        "s-wasm-browser",
-        "s-android"
+        "s-wasm-browser"
       ],
       "effortDays": 3,
       "effortStatus": "hypothesis",
-      "status": "not-started",
+      "status": "in-progress",
       "requiresOwner": false,
-      "acceptance": "r-wasm-webview acceptance."
+      "acceptance": "r-wasm-webview acceptance: engine/tools/webview-check.mts gate on an Awai OS WebView with a WebGPU adapter (the gad Cuttlefish WebView has none: f-webview-no-webgpu)."
     },
     {
       "stepId": "s-readme",

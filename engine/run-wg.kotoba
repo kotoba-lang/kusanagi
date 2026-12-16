@@ -1,0 +1,25 @@
+(ns kusanagi.run-wg
+  (:require [kusanagi.engine.plat :as plat]
+            [kusanagi.engine.cpu.cli :as cli]
+            [kusanagi.engine.model.q35vk :as q])
+  (:export [main]))
+
+;; kusanagi-run-wg: Qwen3.5 greedy decode on the GPU route of the browser build (s-wasm-browser,
+;; docs/engine-browser.md): model/q35vk with engine/gpu/webgpu's kusanagi.engine.vk and engine/plat/wasi, compiled
+;; by Amu --target wasm32-wasi and run by engine/web/host.js in a browser Worker. Prints `greedy ...` (STEPS tokens)
+;; and `q35vk-ns ...` on stderr; --margins 1 also `top2 POS ID1 KEY1 ID2 KEY2` per pick (KEY: the f32 bits,
+;; order-preserving).
+;;   kusanagi-run-wg --model FILE.gguf --digest FILE.sha256 --wgsl DIR --ids 760,6511,314 --steps 8 [--margins 1]
+(defn main [] :i64
+  (let [f (plat/boot)
+        ac (cli/argc f) av (cli/argv f)
+        model (cli/flag f ac av "--model" "")
+        digest (cli/flag f ac av "--digest" "")
+        wgsl (cli/flag f ac av "--wgsl" "")
+        u0 (if (or (= (string-length model) 0) (= (string-length digest) 0) (= (string-length wgsl) 0))
+             (cli/die f "usage: kusanagi-run-wg --model FILE.gguf --digest FILE.sha256 --wgsl DIR --ids N,N,.. --steps N [--margins 1]\n") 0)
+        ids (cli/ids f (cli/flag f ac av "--ids" ""))
+        steps (cli/digits f (cli/flag f ac av "--steps" "8") "--steps")
+        u1 (if (< steps 1) (cli/die f "refused: --steps below 1\n") 0)
+        mg (cli/digits f (cli/flag f ac av "--margins" "0") "--margins")]
+    (q/run f model digest wgsl ids steps 32 mg)))

@@ -10,7 +10,7 @@
 
 ;; kusanagi-serve-vk: the engine's OpenAI-compatible server on 127.0.0.1 with the Vulkan backend on x86_64 Linux
 ;; (s-vulkan, docs/engine-vulkan.md); the same server as kusanagi-serve (srv/serve.kotoba), the model computed by
-;; model/q35vk on the GPU. Built by Amu's tools/b2/95-flatten with the roots engine/src and engine/plat/linux-vk.
+;; model/q35vk on the GPU. Built by Amu's tools/b2/95-flatten with the roots engine/src, engine/gpu/vulkan and engine/plat/linux-vk.
 ;;   kusanagi-serve-vk --model FILE.gguf --digest FILE.sha256 --spv DIR [--port 18434] [--name qwen3.5-4b]
 ;; The model is refused unless its SHA-256 equals the first 64 characters of the digest file (checked before any
 ;; other read). DIR holds eng-K.spv (Amu's tools/b2/93-engine-dispatch `modules`).

@@ -1,0 +1,140 @@
+(ns kusanagi.engine.vk
+  (:require [kusanagi.engine.base :as b]))
+
+;; The GPU route of the browser build (s-wasm-browser, docs/engine-browser.md): the same functions as
+;; engine/gpu/vulkan's kusanagi.engine.vk (open, begin!, disp!, run!, arena-u32, upload-w!, zero-a!, arena-base,
+;; stat-os, now-ns), over WebGPU. The module is an Amu `--target wasm32-wasi` build with engine/plat/wasi; its host
+;; (engine/web/host.js, in a browser Worker) gives one more file, "gpu", under the preopened directory. A write to it
+;; is one command record (little-endian u32 words, word 0 the opcode); a command with an answer is followed by a read
+;; of 8 bytes (or the bytes asked for), which waits for the GPU (the host's fd_read suspends the module, JSPI). The
+;; kernels are the engine's (kernel ids, P fields a..q, bindings 0 W, 1 A, 2 P), as the WGSL that Amu's
+;; tools/spirv_to_wgsl.kotoba writes from the same SPIR-V (`image wgsl DIR` of amu tools/b2/93-engine-dispatch:
+;; DIR/eng-K.wgsl); their workgroup shapes are the SPIR-V's, so the grids are the Vulkan route's.
+;;   1 OPEN wlen alen   2 PIPE k text   3 UPLOAD fd off len dst   4 BEGIN   5 DISP k gx gy P[16]   6 RUN
+;;   7 ZERO off len   8 READ off len   (each 64-bit value as two words, low first)
+;;
+;; V, a vector: 0 the gpu fd  1 the command buffer (host memory, cbytes)  2 a reply buffer  3 write  4 read
+;;   5 the clock  6 a read buffer of rbytes for arena-base  7 its size  8 dispatches recorded  9 pread  10 open
+;;   11 close  12 lseek  13 malloc  48..83 1 when kernel id k at 48 + k has a pipeline
+
+(defn vmax-k [] :i64 36)
+(defn vmax-disp [] :i64 2048)
+(defn- cbytes [] :i64 262144)
+
+(defn- refuse [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 s :string] :i64
+  (let [w (b/wr-text f R (string-concat "refused: " (string-concat s "\n")))] (vector-at [0] 1)))
+
+;; two u32 words at p and p + 4 in one 8-byte store
+(defn- w2 [f [:fn [[:i64 :i64 :i64] :i64]] p :i64 a :i64 c :i64] :i64
+  (b/poke f p (bit-or (bit-and a 4294967295) (i64-shift-left (bit-and c 4294967295) 32))))
+
+;; send the n bytes of the command buffer
+(defn- send! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 n :i64] :i64
+  (let [r (b/cc f (vector-at V 3) (vector-at V 0) (vector-at V 1) n 0 0)]
+    (if (= r n) 0 (refuse f R "the gpu file took a part of a command"))))
+
+;; wait for the answer of the last command: n bytes into p
+(defn- answer! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 p :i64 n :i64 what :string] :i64
+  (let [r (b/cc f (vector-at V 4) (vector-at V 0) p n 0 0)]
+    (if (= r n) 0 (refuse f R (string-concat "webgpu " what)))))
+(defn- ack! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 what :string] :i64
+  (answer! f R V (vector-at V 2) 8 what))
+
+;; the compute pipeline of kernel k from the WGSL file path
+(defn- pipeline [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 k :i64 path :string] :i64
+  (let [fd (b/cc f (vector-at V 10) (b/cstr f (vector-at R 3) path) 0 0 0 0)
+        u0 (if (< (bit-and fd 4294967295) 2147483648) 0 (refuse f R (string-concat "cannot open " path)))
+        n (b/cc f (vector-at V 12) fd 0 2 0 0)
+        u1 (if (and (> n 20) (<= (+ n 8) (cbytes))) 0 (refuse f R (string-concat "bad size of " path)))
+        cb (vector-at V 1)
+        got (b/cc f (vector-at V 9) fd (+ cb 8) n 0 0)
+        u2 (if (= got n) 0 (refuse f R (string-concat "short read of " path)))
+        c (b/cc f (vector-at V 11) fd 0 0 0 0)
+        h (w2 f cb 2 k)
+        s (send! f R V (+ n 8))
+        a (ack! f R V (string-concat "refused the pipeline of " path))
+        z (vector-assoc! V (+ 48 k) 1)]
+    k))
+
+;; the gpu file, buffers of wlen (W) and alen (A) bytes and the pipelines of the kernel ids ks from DIR/eng-K.wgsl
+(defn open [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 dir :string ks :vector-i64 wlen :i64 alen :i64] :vector-i64
+  (let [V (vector-alloc 96)
+        z0 (loop [i 0] (if (= i 96) 0 (let [w (vector-assoc! V i 0)] (recur (+ i 1)))))
+        mal (vector-at R 3)
+        s0 (vector-assoc! V 3 (b/sym f "write")) s1 (vector-assoc! V 4 (b/sym f "read")) s2 (vector-assoc! V 5 (b/sym f "mach_absolute_time"))
+        s3 (vector-assoc! V 9 (b/sym f "pread")) s4 (vector-assoc! V 10 (b/sym f "open")) s5 (vector-assoc! V 11 (b/sym f "close"))
+        s6 (vector-assoc! V 12 (b/sym f "lseek")) s7 (vector-assoc! V 13 mal)
+        gfd (b/cc f (vector-at V 10) (b/cstr f mal "gpu") 0 0 0 0)
+        u0 (if (< (bit-and gfd 4294967295) 2147483648) 0 (refuse f R "no gpu file (the host gives WebGPU as the file gpu)"))
+        v0 (vector-assoc! V 0 gfd)
+        v1 (vector-assoc! V 1 (b/cc f mal (cbytes) 0 0 0 0))
+        v2 (vector-assoc! V 2 (b/cc f mal 64 0 0 0 0))
+        cb (vector-at V 1)
+        h0 (w2 f cb 1 wlen) h1 (w2 f (+ cb 8) (u64-shift-right wlen 32) alen) h2 (w2 f (+ cb 16) (u64-shift-right alen 32) 0)
+        s (send! f R V 20)
+        a (ack! f R V "refused to open")
+        pk (loop [i 0] (if (= i (vector-count ks)) 0
+             (let [k (vector-at ks i)
+                   p (pipeline f R V k (string-concat dir (string-concat "/eng-" (string-concat (string-from-i64 k) ".wgsl"))))]
+               (recur (+ i 1)))))]
+    V))
+
+;; the monotonic clock in ns
+(defn now-ns [f [:fn [[:i64 :i64 :i64] :i64]] V :vector-i64] :i64 (b/cc f (vector-at V 5) 0 0 0 0 0))
+
+(defn begin! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64] :i64
+  (let [z (vector-assoc! V 8 0) h (w2 f (vector-at V 1) 4 0)] (send! f R V 4)))
+
+;; one dispatch of kernel k on gx x gy workgroups with the sixteen P words pv
+(defn disp! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 k :i64 gx :i64 gy :i64 pv :vector-i64] :i64
+  (let [i (vector-at V 8)
+        u0 (if (>= i (vmax-disp)) (refuse f R "too many dispatches in one command list") 0)
+        u1 (if (= (vector-at V (+ 48 k)) 0) (refuse f R (string-concat "no WebGPU pipeline for kernel " (string-from-i64 k))) 0)
+        cb (vector-at V 1)
+        h0 (w2 f cb 5 k) h1 (w2 f (+ cb 8) gx gy)
+        wp (loop [j 0] (if (= j 8) 0 (let [w (w2 f (+ cb (+ 16 (* 8 j))) (vector-at pv (* 2 j)) (vector-at pv (+ (* 2 j) 1)))] (recur (+ j 1)))))
+        s (send! f R V 80)
+        z (vector-assoc! V 8 (+ i 1))]
+    (+ i 1)))
+
+;; submit the list and wait for it
+(defn run! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64] :i64
+  (let [h (w2 f (vector-at V 1) 6 0) s (send! f R V 4)] (ack! f R V "run")))
+
+;; n bytes of the arena from byte off into p
+(defn- read-a! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 off :i64 n :i64 p :i64] :i64
+  (let [cb (vector-at V 1)
+        h0 (w2 f cb 8 off) h1 (w2 f (+ cb 8) (u64-shift-right off 32) n) h2 (w2 f (+ cb 16) (u64-shift-right n 32) 0)
+        s (send! f R V 20)]
+    (answer! f R V p n "read")))
+
+;; the uint32 at float offset o of the arena
+(defn arena-u32 [f [:fn [[:i64 :i64 :i64] :i64]] V :vector-i64 o :i64] :i64
+  (let [R (vector-i64 0 0 0 (vector-at V 13)) p (vector-at V 2) z (b/poke f p 0) r (read-a! f R V (* 4 o) 4 p)]
+    (bit-and (b/peek f p) 4294967295)))
+
+;; ---- the arena and weights as the model drivers reach them --------------------------------------------------
+;; WASI's fstat (engine/plat/wasi) fills the macOS arm64 layout
+(defn stat-os [] :i64 0)
+;; the weights: the host copies dlen bytes of the open file fd from dstart into W
+(defn upload-w! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 fd :i64 dstart :i64 dlen :i64] :i64
+  (let [cb (vector-at V 1)
+        h0 (w2 f cb 3 fd) h1 (w2 f (+ cb 8) dstart (u64-shift-right dstart 32)) h2 (w2 f (+ cb 16) dlen (u64-shift-right dlen 32))
+        h3 (w2 f (+ cb 24) 0 0)
+        s (send! f R V 32)
+        a (ack! f R V "upload")]
+    dlen))
+;; zero n bytes of the arena from byte off
+(defn zero-a! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 off :i64 n :i64] :i64
+  (let [cb (vector-at V 1)
+        h0 (w2 f cb 7 off) h1 (w2 f (+ cb 8) (u64-shift-right off 32) n) h2 (w2 f (+ cb 16) (u64-shift-right n 32) 0)]
+    (send! f R V 20)))
+;; a host address holding the arena's floats [o, o + n): read into a buffer of the module's memory
+(defn arena-base [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 V :vector-i64 o :i64 n :i64] :i64
+  (let [u (if (>= (vector-at V 7) (* 4 n)) 0
+            (let [a (vector-assoc! V 6 (b/cc f (vector-at R 3) (* 4 n) 0 0 0 0)) c (vector-assoc! V 7 (* 4 n))] 0))
+        p (vector-at V 6)
+        r (read-a! f R V (* 4 o) (* 4 n) p)]
+    p))
+;; the widest grid dimension WebGPU guarantees (maxComputeWorkgroupsPerDimension)
+(defn max-groups [] :i64 65535)
