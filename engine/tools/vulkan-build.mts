@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Target } from "./vulkan-android.mts";
 
 export const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 export const MODEL_SHA256 = "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4";
@@ -79,8 +80,9 @@ export function device() {
 }
 
 /** run kusanagi-run-vk on ids for steps picks with MARGINS 1 (prompt passes of pass tokens): greedy and the top-2 of every pick */
-export function margins(runImg: string, model: string, digest: string, spv: string, ids: number[], steps: number, pass = 16) {
-  const z = spawnSync(runImg, [model, digest, spv, ids.join(","), String(steps), "32", "1", String(pass)], { env: ENV, encoding: "utf8", timeout: 1_800_000 });
+export function margins(runImg: string, model: string, digest: string, spv: string, ids: number[], steps: number, pass = 16, target?: Target) {
+  const args = [model, digest, spv, ids.join(","), String(steps), "32", "1", String(pass)];
+  const z = target ? target.exec(runImg, args) : spawnSync(runImg, args, { env: ENV, encoding: "utf8", timeout: 1_800_000 });
   const greedy = (z.stderr.match(/^greedy ([0-9 ]+)$/m)?.[1] ?? "").split(" ").filter(Boolean).map(Number);
   const top2 = [...z.stderr.matchAll(/^top2 (\d+) (\d+) (-?\d+) (\d+) (-?\d+)$/gm)].map((m) => ({ pos: Number(m[1]), first: Number(m[2]), firstLogit: f32(Number(m[3])), second: Number(m[4]), secondLogit: f32(Number(m[5])) }));
   return { exit: z.status, greedy, top2, stderr: z.stderr };

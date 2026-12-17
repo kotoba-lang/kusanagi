@@ -1,0 +1,102 @@
+{
+ "status": "PASS_S_VULKAN_RUN",
+ "device": "/vendor/lib64/hw/vulkan.radeon.so (AMD Ryzen 7 7735HS with Radeon Graphics)",
+ "pass": 16,
+ "tie": 0.01,
+ "equal": 6,
+ "nearTie": 1,
+ "cases": [
+  {
+   "name": "gate-chat",
+   "promptTokens": 34,
+   "steps": 32,
+   "equalsOracle": true,
+   "oraclePrefix": 32,
+   "divergence": null,
+   "promptNs": 739520164
+  },
+  {
+   "name": "capital",
+   "promptTokens": 24,
+   "steps": 2,
+   "equalsOracle": true,
+   "oraclePrefix": 2,
+   "divergence": null,
+   "promptNs": 466250659
+  },
+  {
+   "name": "system-ja",
+   "promptTokens": 38,
+   "steps": 7,
+   "equalsOracle": true,
+   "oraclePrefix": 7,
+   "divergence": null,
+   "promptNs": 702398127
+  },
+  {
+   "name": "code",
+   "promptTokens": 26,
+   "steps": 48,
+   "equalsOracle": false,
+   "oraclePrefix": 4,
+   "divergence": {
+    "step": 4,
+    "pos": 29,
+    "engine": 15336,
+    "engineLogit": 23.010696411132812,
+    "oracle": 53277,
+    "secondId": 53277,
+    "secondLogit": 23.009815216064453,
+    "margin": 0.000881195068359375,
+    "nearTie": true,
+    "prefixEqual": true
+   },
+   "promptNs": 471122940
+  },
+  {
+   "name": "multi-turn",
+   "promptTokens": 41,
+   "steps": 8,
+   "equalsOracle": true,
+   "oraclePrefix": 8,
+   "divergence": null,
+   "promptNs": 711875632
+  },
+  {
+   "name": "thinking",
+   "promptTokens": 19,
+   "steps": 48,
+   "equalsOracle": true,
+   "oraclePrefix": 48,
+   "divergence": null,
+   "promptNs": 452161229
+  },
+  {
+   "name": "completion",
+   "promptTokens": 7,
+   "steps": 24,
+   "equalsOracle": true,
+   "oraclePrefix": 24,
+   "divergence": null,
+   "promptNs": 222076624
+  }
+ ],
+ "gateChat": {
+  "reps": 3,
+  "decodeNsPerToken": {
+   "median": 142650807.93548387,
+   "min": 142646337.6451613,
+   "max": 142759341.38709676
+  },
+  "promptNsPerToken": {
+   "median": 21739531.529411763,
+   "min": 21717838.11764706,
+   "max": 21753921.32352941
+  },
+  "promptNs": {
+   "median": 739144072,
+   "min": 738406496,
+   "max": 739633325
+  }
+ }
+}

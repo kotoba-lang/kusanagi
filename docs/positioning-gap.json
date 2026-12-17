@@ -1,13 +1,13 @@
 {
   "schema": "kusanagi.positioning-gap.v1",
   "gap": {
-    "overallFitPct": 42.7,
-    "observedOnlyFitPct": 44.6,
+    "overallFitPct": 44.8,
+    "observedOnlyFitPct": 46.7,
     "criticalMet": 2,
     "criticalTotal": 7,
     "statusCounts": {
-      "met": 7,
-      "partial": 8,
+      "met": 8,
+      "partial": 7,
       "missing": 7,
       "conflicting": 5
     },
@@ -76,10 +76,10 @@
         "area": "hw-target",
         "requirements": 5,
         "weight": 8,
-        "coveragePct": 62.5,
+        "coveragePct": 75,
         "counts": {
-          "met": 2,
-          "partial": 1,
+          "met": 3,
+          "partial": 0,
           "missing": 2,
           "conflicting": 0
         }
@@ -255,7 +255,7 @@
         "blockingStepIds": [
           "s-offload"
         ],
-        "earliestMetDay": 34
+        "earliestMetDay": 24
       },
       {
         "requirementId": "r-lang-kotoba",
@@ -329,15 +329,13 @@
         "requirementId": "r-hw-vulkan",
         "area": "hw-target",
         "title": "Vulkan (AMD / Intel / ARM)",
-        "status": "partial",
-        "gapScore": 0.5,
+        "status": "met",
+        "gapScore": 0,
         "weight": 2,
         "critical": false,
         "evidenceStatus": "observed",
-        "blockingStepIds": [
-          "s-vulkan"
-        ],
-        "earliestMetDay": 28
+        "blockingStepIds": [],
+        "earliestMetDay": 0
       },
       {
         "requirementId": "r-hw-cuda",
@@ -422,7 +420,7 @@
         "blockingStepIds": [
           "s-webview"
         ],
-        "earliestMetDay": 31
+        "earliestMetDay": 21
       },
       {
         "requirementId": "r-ops-install",
@@ -437,7 +435,7 @@
           "s-readme",
           "s-release"
         ],
-        "earliestMetDay": 31
+        "earliestMetDay": 21
       },
       {
         "requirementId": "r-ops-bench",
@@ -478,7 +476,7 @@
         "blockingStepIds": [
           "s-release"
         ],
-        "earliestMetDay": 31
+        "earliestMetDay": 21
       },
       {
         "requirementId": "r-pkg-engine-artifact",
@@ -493,7 +491,7 @@
           "s-split-kusanagi",
           "s-release"
         ],
-        "earliestMetDay": 31
+        "earliestMetDay": 21
       }
     ],
     "criticalPath": {
@@ -540,13 +538,13 @@
         "s-cuda"
       ],
       "lengthDays": 35,
-      "remainingEffortDays": 138,
+      "remainingEffortDays": 128,
       "schedule": [
         {
           "stepId": "s-record",
           "earliestStart": 0,
           "earliestFinish": 0,
-          "slack": 9,
+          "slack": 10,
           "critical": false,
           "drivenBy": null
         },
@@ -562,7 +560,7 @@
           "stepId": "amu-msl-kir2",
           "earliestStart": 0,
           "earliestFinish": 8,
-          "slack": 1,
+          "slack": 2,
           "critical": false,
           "drivenBy": null
         },
@@ -578,7 +576,7 @@
           "stepId": "amu-vulkan-profile",
           "earliestStart": 0,
           "earliestFinish": 0,
-          "slack": 19,
+          "slack": 29,
           "critical": false,
           "drivenBy": null
         },
@@ -586,7 +584,7 @@
           "stepId": "amu-spirv-engine-abi",
           "earliestStart": 0,
           "earliestFinish": 0,
-          "slack": 19,
+          "slack": 29,
           "critical": false,
           "drivenBy": null
         },
@@ -634,7 +632,7 @@
           "stepId": "s-serve-v1",
           "earliestStart": 0,
           "earliestFinish": 0,
-          "slack": 9,
+          "slack": 10,
           "critical": false,
           "drivenBy": null
         },
@@ -698,7 +696,7 @@
           "stepId": "s-kernels-amu",
           "earliestStart": 8,
           "earliestFinish": 18,
-          "slack": 1,
+          "slack": 2,
           "critical": false,
           "drivenBy": "amu-msl-kir2"
         },
@@ -745,16 +743,16 @@
         {
           "stepId": "s-vulkan",
           "earliestStart": 18,
-          "earliestFinish": 28,
-          "slack": 1,
+          "earliestFinish": 18,
+          "slack": 11,
           "critical": false,
           "drivenBy": "s-kernels-amu"
         },
         {
           "stepId": "s-offload",
-          "earliestStart": 28,
-          "earliestFinish": 34,
-          "slack": 1,
+          "earliestStart": 18,
+          "earliestFinish": 24,
+          "slack": 11,
           "critical": false,
           "drivenBy": "s-vulkan"
         },
@@ -800,17 +798,17 @@
         },
         {
           "stepId": "s-wasm-browser",
-          "earliestStart": 28,
-          "earliestFinish": 28,
-          "slack": 4,
+          "earliestStart": 18,
+          "earliestFinish": 18,
+          "slack": 14,
           "critical": false,
           "drivenBy": "s-vulkan"
         },
         {
           "stepId": "s-webview",
-          "earliestStart": 28,
-          "earliestFinish": 31,
-          "slack": 4,
+          "earliestStart": 18,
+          "earliestFinish": 21,
+          "slack": 14,
           "critical": false,
           "drivenBy": "s-wasm-browser"
         },
@@ -824,9 +822,9 @@
         },
         {
           "stepId": "s-release",
-          "earliestStart": 28,
-          "earliestFinish": 31,
-          "slack": 4,
+          "earliestStart": 18,
+          "earliestFinish": 21,
+          "slack": 14,
           "critical": false,
           "drivenBy": "s-vulkan"
         }
@@ -838,7 +836,7 @@
       "s-vulkan",
       "s-release"
     ],
-    "releaseDay": 31
+    "releaseDay": 21
   },
   "split": {
     "componentsByProduct": {
@@ -1646,19 +1644,28 @@
     {
       "factId": "f-7735hs-live",
       "subject": "7735HS is a live fleet node",
-      "observedValue": "The AMD 7735HS (Radeon 680M, RDNA2) is a yamata backend node (node-7735hs.mts, AWAI-4366) serving fleet traffic; verifying r-hw-vulkan on it means draining it from the fleet, a fleet decision under the 2-node headroom rule that this scope does not take. gad (Radeon 8060S, RDNA3.5) is a different GPU, so a gad run does not stand for the 7735HS.",
+      "observedValue": "The AMD 7735HS (Radeon 680M, RDNA2) is a yamata backend node (node-7735hs.mts, AWAI-4366) serving fleet traffic (router peer 7735hs-mq-220, agent-batch lane). The r-hw-vulkan check on 2026-12-17 ran beside it without draining it: the router had 9 of 9 peers ready before and after, the node's lane idle, and verify-stability returned ok afterwards (2026-12-17-r-hw-vulkan-7735hs-run raw/fleet.json). gad (Radeon 8060S, RDNA3.5) is a different GPU, so a gad run does not stand for the 7735HS.",
       "status": "observed",
-      "evidenceKind": "repo-history",
-      "evidenceRef": "https://github.com/network-awai/app-itonami-yamata/blob/main/node-7735hs.mts",
+      "evidenceKind": "live-probe",
+      "evidenceRef": "kotoba-lang/kusanagi:bench/results/2026-12-17-r-hw-vulkan-7735hs-run/README.md ; https://github.com/network-awai/app-itonami-yamata/blob/main/node-7735hs.mts",
       "observedAt": "2026-12-16T12:20:00Z"
     },
     {
       "factId": "f-7735hs-android",
-      "subject": "7735HS runs Awai OS (Android); route B2 cannot load its Vulkan yet",
-      "observedValue": "The 7735HS fleet node (7735hs-mq-220) is an Android 17 device (LineageOS Generic x86_64 awai, SELinux enforcing) reached over adb from gad; its Vulkan is Android's /system/lib64/libvulkan.so with the HAL vulkan.radeon.so (Mesa RADV). Amu's route B2 Vulkan probe (tools/b2/90-vk-probe, amu 15534e280) starts there as the shell user but finds no libvulkan.so.1 on its glibc paths, and loading /system/lib64/libvulkan.so stops at its bionic dependency libziparchive.so. So kusanagi-run-vk / kusanagi-serve-vk need an Android path in route B2 before r-hw-vulkan can be checked on the 7735HS. The probe touched no GPU, and the node was not drained: all 9 router peers were ready before and after.",
+      "subject": "7735HS runs Awai OS (Android); route B2 loads its Vulkan",
+      "observedValue": "The 7735HS (inventory row 7735hs-mq) is an Android 17 device (LineageOS Generic x86_64 awai, SELinux enforcing) reached over adb from gad; its Vulkan is Android's libvulkan with the HAL /vendor/lib64/hw/vulkan.radeon.so (Mesa RADV). On 2026-12-15 Amu's route B2 found no libvulkan.so.1 there (2026-12-17c-r-hw-vulkan-7735hs-probe). Since kotoba-lang/amu#1949 route B2 loads Android's bionic closure (APS2 packed relocations, RELR, bionic version names bound only to reviewed same-ABI exports, bionic-only ABI exports in tools/b2/81-bionic-x86_64) and binds dlopen(\"libvulkan.so.1\") to the vendor HAL chosen by the DRM driver (tools/b2/55-android): the x86_64 Linux route B2 images run there unchanged as the shell user, with no Android build, nothing flashed or installed, and the device identity (serial sha256, ABI, vbmeta digest, page size) checked against the inventory first (engine/tools/vulkan-android.mts). The images are static route B2 programs, not Bionic programs linked through linker64 (r-hw-android).",
       "status": "observed",
       "evidenceKind": "live-probe",
-      "evidenceRef": "kotoba-lang/kusanagi:bench/results/2026-12-17c-r-hw-vulkan-7735hs-probe/README.md",
+      "evidenceRef": "kotoba-lang/kusanagi:bench/results/2026-12-17-r-hw-vulkan-7735hs-run/README.md ; kotoba-lang/kusanagi:bench/results/2026-12-17-r-hw-vulkan-7735hs-serve/README.md ; kotoba-lang/kusanagi:bench/results/2026-12-17c-r-hw-vulkan-7735hs-probe/README.md",
+      "observedAt": "2026-12-16T12:20:00Z"
+    },
+    {
+      "factId": "f-engine-vulkan-7735hs",
+      "subject": "Engine on Vulkan (7735HS, Awai OS)",
+      "observedValue": "On the 7735HS (Radeon 680M, RADV REMBRANDT through the Android HAL), kusanagi-run-vk on the E4 record's 7 cases: 6 equal the Metal greedy oracle on every token, code departs at the same near-tie as on gad (tokens 15336 and 53277, 0.00088 apart); gate-chat prompt median 739.1 ms for 34 tokens (passes of 16), decode median 142.65 ms per token (2026-12-17-r-hw-vulkan-7735hs-run). kusanagi-serve-vk on the device's loopback (reached through adb forward): the same 7 cases streamed and non-streamed with prompt ids equal to E4's, the same results, streams equal to replies, error statuses equal to E4's, no child processes and no glibc, ld-linux, bionic libc.so or linker64 mapped; TTFT median 857.7 ms, decode median 142.93 ms per token (2026-12-17-r-hw-vulkan-7735hs-serve). Built by Amu route B2 (amu#1949).",
+      "status": "observed",
+      "evidenceKind": "live-probe",
+      "evidenceRef": "kotoba-lang/kusanagi:bench/results/2026-12-17-r-hw-vulkan-7735hs-run/README.md ; kotoba-lang/kusanagi:bench/results/2026-12-17-r-hw-vulkan-7735hs-serve/README.md",
       "observedAt": "2026-12-16T12:20:00Z"
     },
     {
@@ -2032,21 +2039,20 @@
     {
       "assessmentId": "gap:r-hw-vulkan",
       "requirementId": "r-hw-vulkan",
-      "status": "partial",
-      "gapScore": 0.5,
+      "status": "met",
+      "gapScore": 0,
       "evidenceStatus": "observed",
       "factIds": [
+        "f-engine-vulkan-7735hs",
         "f-engine-vulkan-gad",
+        "f-7735hs-android",
+        "f-7735hs-live",
         "f-amu-b2-project",
         "f-engine-kernel-abi",
-        "f-amu-vulkan-exec",
-        "f-7735hs-live",
-        "f-7735hs-android"
+        "f-amu-vulkan-exec"
       ],
-      "blockingStepIds": [
-        "s-vulkan"
-      ],
-      "note": "The engine decodes on gad RADV and serves /v1 there (kusanagi-serve-vk, streamed and non-streamed): 6 of 7 cases equal the Metal oracle on every token, 1 departs at a measured near-tie (f-engine-vulkan-gad; amu-vulkan-profile and amu-spirv-engine-abi done). Batched prompt passes are done (2026-12-17c-s-vulkan-batched). Open: the acceptance as worded is on the 7735HS, a live fleet node (f-7735hs-live). The owner allowed draining it for the check, but it runs Awai OS (Android), and route B2 cannot load Android's libvulkan yet (f-7735hs-android), so an Android path in route B2 comes first."
+      "blockingStepIds": [],
+      "note": "The engine passes the oracle gate on the 7735HS (Radeon 680M, Awai OS) through Amu route B2, on the command line and on /v1: 6 of 7 cases equal the Metal oracle on every token, code departs at a measured near-tie (0.00088), the same as on gad RADV (f-engine-vulkan-7735hs, f-engine-vulkan-gad). Route B2 loads the Android Vulkan HAL since amu#1949 (f-7735hs-android); the node was not drained (f-7735hs-live)."
     },
     {
       "assessmentId": "gap:r-hw-cuda",
@@ -2087,13 +2093,14 @@
       "evidenceStatus": "observed",
       "factIds": [
         "f-engine-metal-only",
-        "f-amu-android"
+        "f-amu-android",
+        "f-7735hs-android"
       ],
       "blockingStepIds": [
         "amu-android",
         "s-android"
       ],
-      "note": "Blocked by Amu: Bionic linking is in progress, not a qualified target."
+      "note": "Blocked by Amu: Bionic linking is in progress, not a qualified target. The Vulkan route's static route B2 images run on Awai OS on the 7735HS (f-7735hs-android), but they are not Bionic programs linked through linker64, and the acceptance is inside the Awai OS VM on gad."
     },
     {
       "assessmentId": "gap:r-wasm-browser",
@@ -2321,7 +2328,7 @@
       "engineSupport": "experimental",
       "engineEvidenceRef": "f-engine-vulkan-gad",
       "ownedDeviceVerification": "verified",
-      "ownedDevice": "gad (RADV GFX1151: the engine's Qwen3.5 decode equals the Metal oracle on 6 of 7 cases, the 7th departs at a 0.0009 near-tie, 2026-12-16; kusanagi-serve-vk serves /v1 with the same result, 2026-12-17); AMD 7735HS is a live fleet node, not verified (f-7735hs-live)",
+      "ownedDevice": "gad (RADV GFX1151: the engine's Qwen3.5 decode equals the Metal oracle on 6 of 7 cases, the 7th departs at a 0.0009 near-tie, 2026-12-16; kusanagi-serve-vk serves /v1 with the same result, 2026-12-17); AMD 7735HS (Radeon 680M on Awai OS, through the Android HAL): the same result on the command line and on /v1, 2026-12-17 (f-engine-vulkan-7735hs)",
       "ollamaSupport": "yes",
       "requirementId": "r-hw-vulkan"
     },
@@ -3046,7 +3053,7 @@
       ],
       "effortDays": 10,
       "effortStatus": "hypothesis",
-      "status": "in-progress",
+      "status": "done",
       "requiresOwner": false,
       "acceptance": "r-hw-vulkan acceptance."
     },
