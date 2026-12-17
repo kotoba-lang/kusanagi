@@ -162,18 +162,22 @@ test checks both.
   - `bench/results/2026-12-17-s-vulkan-loop`: 40 runs without a new link, all equal.
   - `bench/results/2026-12-17c-s-vulkan-link`: a link made during the hash, 3 of 3 runs ending at the same trap
     address.
-- **`r-hw-vulkan` as worded (the 7735HS, Radeon 680M): open.** The owner allowed draining the live node for the
-  check. A probe showed that route B2 cannot load Awai OS's Vulkan yet (`f-7735hs-android`), so the node was not
-  drained.
+- **`r-hw-vulkan` on the 7735HS (Radeon 680M, Awai OS): met.** Since kotoba-lang/amu#1949, route B2 loads Android's
+  bionic closure and binds `dlopen("libvulkan.so.1")` to the vendor HAL `vulkan.radeon.so`. The same x86_64 images then
+  run on the device over adb (`engine/tools/vulkan-android.mts`, with `--android` on both checks).
+  - Before anything is copied, the device's serial (as sha256), ABI, image hash and page size are checked against the
+    owned-device inventory, and the check fails closed on a mismatch.
+  - `bench/results/2026-12-17-r-hw-vulkan-7735hs-run`: 6 cases equal the oracle, and `code` is the same 0.00088
+    near-tie. The prompt median was 739.1 ms for 34 tokens, and decode 142.65 ms per token.
+  - `bench/results/2026-12-17-r-hw-vulkan-7735hs-serve`: the server passes every check. The TTFT median was 857.7 ms.
+    The process maps neither glibc nor bionic's `libc.so` and `linker64`.
+  - The node was not drained, and nothing was flashed or installed. The router had 9 of 9 peers ready before and after,
+    and `verify-stability` returned ok.
+- **Refusal messages.** The stat stamp check in `base.kotoba` now writes what changed before it traps. For example:
+  `refused: the model file changed while it was hashed: ctime …` (a hard link, chmod or chown changes ctime). The
+  fstat and sha256 refusals also write a line.
 
 ## Next
 
-- **The 7735HS acceptance.** The 7735HS runs Awai OS, which is Android: Mesa RADV behind Android's `libvulkan.so`,
-  bionic libc. Amu's route B2 Vulkan probe starts there, but it finds no `libvulkan.so.1`. Loading
-  `/system/lib64/libvulkan.so` stops at its dependency `libziparchive.so`
-  (`bench/results/2026-12-17c-r-hw-vulkan-7735hs-probe`). Route B2 needs an Android path: Android's library
-  locations and bionic's libc names. The node was not drained.
-- **A message for refusals.** A refusal traps with no text (for example the stat stamp check in `base.kotoba`), so
-  it shows only as `fatal signal 4`.
 - **The 2-token pass.** The last pass of a prompt can hold 1 or 2 tokens. It costs about two thirds of a 16-token
   pass (40.2 ms against 63.0 ms in gate-chat).

@@ -174,16 +174,30 @@
 (defn fd-stamp-os [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 fd :i64 os :i64] :vector-i64
   (let [sb (cc f (vector-at R 3) 160 0 0 0 0)
         r (cc f (sym f "fstat") fd sb 0 0 0)
-        u (if (= (bit-and r 4294967295) 0) 0 (vector-at [0] 1))]
+        u (if (= (bit-and r 4294967295) 0) 0 (let [w (wr-text f R "refused: fstat of the model file failed\n")] (vector-at [0] 1)))]
     (if (= os 1)
       (vector-i64 (peek f (+ sb 48)) (peek f (+ sb 88)) (peek f (+ sb 96)) (peek f (+ sb 104)) (peek f (+ sb 112)))
       (vector-i64 (peek f (+ sb 96)) (peek f (+ sb 48)) (peek f (+ sb 56)) (peek f (+ sb 64)) (peek f (+ sb 72))))))
 (defn fd-stamp [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 fd :i64] :vector-i64 (fd-stamp-os f R fd 0))
-;; traps if the open file's size, modification time or change time differs from the stamp taken before it was hashed
+;; traps if the open file's size, modification time or change time differs from the stamp taken before it was hashed.
+;; Before the trap it writes one line to stderr naming the fields that changed, with both values, so the refusal is not
+;; a bare signal: "refused: the model file changed while it was hashed: ctime 1797...s 12ns -> 1797...s 34ns (...)". A
+;; change of ctime alone is also what a hard link, chmod or chown of the file during the hash gives.
+(defn stamp-field [i :i64] :string (case i 0 "size" 1 "mtime" 3 "ctime" ""))
+(defn stamp-ts [st :vector-i64 i :i64 ns :i64] :string
+  (string-concat (string-from-i64 (vector-at st i)) (if (< ns 0) "" (string-concat "s " (string-concat (string-from-i64 (vector-at st ns)) "ns")))))
+(defn stamp-one [st0 :vector-i64 st1 :vector-i64 i :i64 ns :i64] :string
+  (if (and (= (vector-at st0 i) (vector-at st1 i)) (or (< ns 0) (= (vector-at st0 ns) (vector-at st1 ns)))) ""
+    (string-concat " " (string-concat (stamp-field i) (string-concat " " (string-concat (stamp-ts st0 i ns) (string-concat " -> " (stamp-ts st1 i ns))))))))
+(defn stamp-diff [st0 :vector-i64 st1 :vector-i64] :string
+  (string-concat (stamp-one st0 st1 0 -1) (string-concat (stamp-one st0 st1 1 2) (stamp-one st0 st1 3 4))))
 (defn stamp-same-os! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 fd :i64 st0 :vector-i64 os :i64] :i64
   (let [st1 (fd-stamp-os f R fd os)]
     (if (= (+ (+ (+ (bit-xor (vector-at st0 0) (vector-at st1 0)) (bit-xor (vector-at st0 1) (vector-at st1 1))) (+ (bit-xor (vector-at st0 2) (vector-at st1 2)) (bit-xor (vector-at st0 3) (vector-at st1 3)))) (bit-xor (vector-at st0 4) (vector-at st1 4))) 0)
-      0 (vector-at [0] 1))))
+      0
+      (let [w (wr-text f R (string-concat "refused: the model file changed while it was hashed:" (string-concat (stamp-diff st0 st1)
+                " (a write, or a hard link, chmod or chown of the file, changes ctime; hash a file nothing else touches)\n")))]
+        (vector-at [0] 1)))))
 (defn stamp-same! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 fd :i64 st0 :vector-i64] :i64 (stamp-same-os! f R fd st0 0))
 
 (defn sha-verify-os! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 fd :i64 expect :string os :i64] :vector-i64
@@ -198,7 +212,7 @@
         bad (loop [i 0 acc 0]
               (if (= i 64) acc
                 (recur (+ i 1) (+ acc (if (= (bit-and (peek f (+ eb i)) 255) (vector-at have i)) 0 1)))))
-        trap (if (= bad 0) 0 (vector-at [0] 1))]
+        trap (if (= bad 0) 0 (let [w (wr-text f R (string-concat "refused: the model file's sha256 is not the digest file's " (string-concat expect "\n")))] (vector-at [0] 1)))]
     st0))
 (defn sha-verify! [f [:fn [[:i64 :i64 :i64] :i64]] R :vector-i64 fd :i64 expect :string] :vector-i64 (sha-verify-os! f R fd expect 0))
 

@@ -13,6 +13,12 @@
 //
 //   node engine/tools/vulkan-check.mts --amu AMU --model Qwen3.5-4B-Q4_K_M.gguf --out bench/results/DATE-s-vulkan-batched [--pass 16] [--reps 3] [--amu-rev REV]
 //
+// On an Android device attached to the build host over adb (vulkan-android.mts; r-hw-vulkan on the 7735HS): add
+//   --android SERIAL --inventory device-inventory.json --device-id 7735hs-mq --device-model /data/local/tmp/.../MODEL.gguf
+//   [--device-dir /data/local/tmp/kusanagi-vk]
+// The device must match its inventory row (serial sha256, ABI, image hash) before anything is copied; the images run there
+// with MESA_SHADER_CACHE_DISABLE=true, and --model is then the model's path on the device (checked by sha256 there).
+//
 // AMU is an Amu checkout with bin/amu-linux-x86_64 (kotoba-lang/amu; REV is recorded as given).
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -20,11 +26,13 @@ import { cpus, totalmem, release, hostname } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ENV, MODEL_SHA256, ORACLE, TIE, builder, device, divergence, fail, fileSha, margins, pin, repo, sha } from "./vulkan-build.mts";
+import { Android, androidOptions, localTarget, type Target } from "./vulkan-android.mts";
 
 const argv = process.argv.slice(2);
 const opt = (k: string, d?: string) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : d; };
 const amu = resolve(opt("amu") ?? fail("--amu"));
-const model = resolve(opt("model") ?? fail("--model"));
+const A = androidOptions(opt);
+const model = A ? A.model : resolve(opt("model") ?? fail("--model"));
 const out = resolve(opt("out") ?? fail("--out"));
 const reps = Number(opt("reps", "3"));
 const pass = Number(opt("pass", "16"));
@@ -38,7 +46,9 @@ if (existsSync(out)) fail(`${out} exists`);
 const art = join(out, "artifacts");
 mkdirSync(join(out, "raw"), { recursive: true });
 mkdirSync(art);
-const modelSha = fileSha(model);
+const droid = A ? new Android(A.serial, A.dir, { MESA_SHADER_CACHE_DISABLE: "true" }) : null;
+const identity = droid ? droid.checkInventory(A!.inventory, A!.deviceId) : null;
+const modelSha = droid ? MODEL_SHA256 : fileSha(model);
 if (modelSha !== MODEL_SHA256) fail(`the model's sha256 is ${modelSha}, not the pin`);
 const digest = join(art, "model.sha256");
 writeFileSync(digest, MODEL_SHA256 + "\n");
@@ -46,14 +56,20 @@ const B = builder(amu, art);
 const run = B.image("engine/run-vk.kotoba", ["engine/src", "engine/gpu/vulkan", "engine"], "kusanagi-run-vk");
 writeFileSync(join(out, "raw/flatten.stdout"), run.flatten);
 const spv = B.modules();
+const target: Target = droid ?? localTarget(ENV);
+if (droid) {
+  droid.clean();
+  droid.sh(`mkdir -p ${A!.dir}`);
+  droid.push(run.img, "755"); droid.push(digest); droid.push(spv.dir);
+  droid.existing(model, model, MODEL_SHA256);
+}
 
 type Case = { name: string; prompt: number[]; oracle: number[] };
 const e4 = JSON.parse(readFileSync(join(repo, ORACLE), "utf8"));
 const cases: Case[] = e4.cases.map((c: any) => ({ name: c.name, prompt: c.llama.prompt, oracle: c.oracle.greedy as number[] }));
 function runCase(c: Case, tag: string) {
-  const t0 = process.hrtime.bigint();
-  const z = spawnSync(run.img, [model, digest, spv.dir, c.prompt.join(","), String(c.oracle.length), "32", "0", String(pass)], { env: ENV, encoding: "utf8", timeout: 1_800_000 });
-  const wallNs = Number(process.hrtime.bigint() - t0);
+  const z = target.exec(run.img, [model, digest, spv.dir, c.prompt.join(","), String(c.oracle.length), "32", "0", String(pass)]);
+  const wallNs = z.wallNs;
   writeFileSync(join(out, `raw/${tag}.stdout`), z.stdout);
   writeFileSync(join(out, `raw/${tag}.stderr`), z.stderr);
   const greedy = (z.stderr.match(/^greedy ([0-9 ]+)$/m)?.[1] ?? "").split(" ").filter(Boolean).map(Number);
@@ -69,7 +85,7 @@ const results = cases.map((c) => {
   const r = runCase(c, c.name);
   let div = null;
   if (!r.equalsOracle && r.exit === 0) {
-    const m = margins(run.img, model, digest, spv.dir, c.prompt, r.oraclePrefix + 1, pass);
+    const m = margins(run.img, model, digest, spv.dir, c.prompt, r.oraclePrefix + 1, pass, target);
     writeFileSync(join(out, `raw/${c.name}-margins.stderr`), m.stderr);
     div = divergence(m, c.oracle, r.greedy, r.oraclePrefix);
   }
@@ -78,14 +94,17 @@ const results = cases.map((c) => {
 });
 const gate = cases.find((c) => c.name === "gate-chat") ?? fail("no gate-chat case");
 const timing = Array.from({ length: reps }, (_, i) => runCase(gate, `gate-chat-rep${i + 1}`));
-const dv = device();
+const dv = droid ? { device: `/vendor/lib64/hw/vulkan.${identity!.vulkanHal}.so (${identity!.cpu})`, driver: "the Android Vulkan HAL through amu route B2" } : device();
+if (droid) droid.clean();
 const ok = results.every((r) => r.equalsOracle || (r.divergence?.nearTie && r.divergence.prefixEqual)) && timing.every((r) => r.equalsOracle);
 const raw = {
-  host: { hostname: hostname(), kernel: release(), cpu: cpus()[0]?.model, cpus: cpus().length, memBytes: totalmem(), ...dv },
-  environment: ENV, pass, model: { path: model, sha256: modelSha }, oracle: { path: ORACLE, sha256: sha(readFileSync(join(repo, ORACLE))) },
+  host: droid ? { buildHost: { hostname: hostname(), kernel: release() }, device: { deviceId: A!.deviceId, ...identity, ...dv } }
+    : { hostname: hostname(), kernel: release(), cpu: cpus()[0]?.model, cpus: cpus().length, memBytes: totalmem(), ...dv },
+  environment: droid ? { MESA_SHADER_CACHE_DISABLE: "true" } : ENV, pass, model: { path: model, sha256: modelSha }, oracle: { path: ORACLE, sha256: sha(readFileSync(join(repo, ORACLE))) },
   amu: { rev: amuRev, compiler: B.compiler(), sources: B.sources() },
   sources: Object.fromEntries(SOURCES.map((f) => [f, pin(join(repo, f))])),
-  harness: { "engine/tools/vulkan-check.mts": pin(fileURLToPath(import.meta.url)), "engine/tools/vulkan-build.mts": pin(join(repo, "engine/tools/vulkan-build.mts")) },
+  harness: { "engine/tools/vulkan-check.mts": pin(fileURLToPath(import.meta.url)), "engine/tools/vulkan-build.mts": pin(join(repo, "engine/tools/vulkan-build.mts")),
+    "engine/tools/vulkan-android.mts": pin(join(repo, "engine/tools/vulkan-android.mts")) },
   image: run.image, unit: run.unit, modules: spv.pins, results, timing,
 };
 writeFileSync(join(out, "raw/results.json"), JSON.stringify(raw, null, 1) + "\n");

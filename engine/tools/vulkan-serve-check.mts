@@ -12,17 +12,25 @@
 // then gate-chat streamed --rounds times, for the timings. Writes raw data, a summary and SHA-256 sums into --out.
 //
 //   node engine/tools/vulkan-serve-check.mts --amu AMU --model Qwen3.5-4B-Q4_K_M.gguf --out bench/results/DATE-s-vulkan-serve [--port 18451] [--rounds 3] [--amu-rev REV]
+//
+// On an Android device attached over adb (vulkan-android.mts; r-hw-vulkan on the 7735HS) add the options of
+// vulkan-check.mts (--android SERIAL --inventory ... --device-id ... --device-model ...): after the inventory check the
+// server runs on the device, bound to its 127.0.0.1:PORT, reached through `adb forward` from the build host's same port;
+// the process facts are the device's (/proc/PID/maps: no bionic libc.so or linker64 mapped, the HAL mapped; listening
+// sockets from /proc/net/tcp).
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { cpus, totalmem, release, hostname } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ENV, MODEL_SHA256, ORACLE, TIE, builder, device, divergence, fail, fileSha, margins, pin, repo, sha } from "./vulkan-build.mts";
+import { Android, androidOptions } from "./vulkan-android.mts";
 
 const argv = process.argv.slice(2);
 const opt = (k: string, d?: string) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : d; };
 const amu = resolve(opt("amu") ?? fail("--amu"));
-const model = resolve(opt("model") ?? fail("--model"));
+const A = androidOptions(opt);
+const model = A ? A.model : resolve(opt("model") ?? fail("--model"));
 const out = resolve(opt("out") ?? fail("--out"));
 const port = Number(opt("port", "18451"));
 const rounds = Number(opt("rounds", "3"));
@@ -37,7 +45,9 @@ if (existsSync(out)) fail(`${out} exists`);
 const art = join(out, "artifacts");
 mkdirSync(join(out, "raw"), { recursive: true });
 mkdirSync(art);
-const modelSha = fileSha(model);
+const droid = A ? new Android(A.serial, A.dir, { MESA_SHADER_CACHE_DISABLE: "true" }) : null;
+const identity = droid ? droid.checkInventory(A!.inventory, A!.deviceId) : null;
+const modelSha = droid ? MODEL_SHA256 : fileSha(model);
 if (modelSha !== MODEL_SHA256) fail(`the model's sha256 is ${modelSha}, not the pin`);
 const digest = join(art, "model.sha256");
 writeFileSync(digest, MODEL_SHA256 + "\n");
@@ -46,23 +56,44 @@ const srvB = B.image("engine/serve-vk.kotoba", ["engine/src", "engine/gpu/vulkan
 const runB = B.image("engine/run-vk.kotoba", ["engine/src", "engine/gpu/vulkan", "engine"], "kusanagi-run-vk");
 writeFileSync(join(out, "raw/flatten.stdout"), srvB.flatten);
 const spv = B.modules();
+const devLog = `${A?.dir}/serve.stderr.txt`;
+if (droid) {
+  droid.clean();
+  droid.sh(`mkdir -p ${A!.dir}`);
+  droid.push(srvB.img, "755"); droid.push(runB.img, "755"); droid.push(digest); droid.push(spv.dir);
+  droid.existing(model, model, MODEL_SHA256);
+  if (droid.sh(`cat /proc/net/tcp /proc/net/tcp6`).includes(`:${port.toString(16).toUpperCase().padStart(4, "0")} `)) fail(`port ${port} is in use on the device`);
+}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const srvLog = join(out, "raw", "serve.stderr.txt");
-const srv = spawn(srvB.img, ["--model", model, "--digest", digest, "--spv", spv.dir, "--port", String(port)], { env: ENV, stdio: ["ignore", "ignore", openSync(srvLog, "w")] });
+const srvArgs = ["--model", model, "--digest", digest, "--spv", spv.dir, "--port", String(port)];
+const srv = droid ? null : spawn(srvB.img, srvArgs, { env: ENV, stdio: ["ignore", "ignore", openSync(srvLog, "w")] });
+const devPid = droid ? droid.start(srvB.img, srvArgs, devLog) : 0;
+if (droid) droid.forward(port, port);
+const pid = droid ? devPid : srv!.pid!;
+const readSrvLog = () => droid ? droid.sh(`cat ${devLog}`, true) : readFileSync(srvLog, "utf8");
+const alive = () => droid ? droid.sh(`kill -0 ${devPid} && echo up`, true).includes("up") : srv!.exitCode === null;
 const base = `http://127.0.0.1:${port}`;
 for (let i = 0; ; i++) {
-  if (srv.exitCode !== null) fail(`server exited: ${readFileSync(srvLog, "utf8").slice(-600)}`);
+  if (!alive()) fail(`server exited: ${readSrvLog().slice(-600)}`);
   try { if ((await fetch(`${base}/health`)).ok) break; } catch { /* not yet */ }
-  if (i > 600) fail("no answer from the server");
+  if (i > 1200) fail("no answer from the server");
   await sleep(500);
 }
 // the serving process: its children, its mapped objects, its listening sockets
-const maps = readFileSync(`/proc/${srv.pid}/maps`, "utf8");
+const maps = droid ? droid.sh(`cat /proc/${pid}/maps`) : readFileSync(`/proc/${pid}/maps`, "utf8");
 const mapped = (needle: string) => maps.split("\n").filter((l) => l.includes(needle)).length;
-const children = spawnSync("pgrep", ["-P", String(srv.pid)], { encoding: "utf8" }).stdout.trim();
-const listen = spawnSync("ss", ["-ltnpH"], { encoding: "utf8" }).stdout.split("\n").filter((l) => l.includes(`pid=${srv.pid},`));
-const processInfo = { children: children === "" ? [] : children.split("\n"), maps: { "libc.so.6": mapped("libc.so.6"), "ld-linux": mapped("ld-linux"), libvulkan: mapped("libvulkan"), radeon: mapped("vulkan_radeon") }, listen };
+const children = droid ? droid.sh("ps -A -o PID=,PPID=").split("\n").map((l) => l.trim().split(/\s+/)).filter((c) => c[1] === String(pid)).map((c) => c[0]).join("\n")
+  : spawnSync("pgrep", ["-P", String(pid)], { encoding: "utf8" }).stdout.trim();
+// the device's listening TCP sockets owned by the server's uid that use the port (from /proc/net/tcp: st 0A is LISTEN)
+const hexAddr = (h: string) => { const [a, p] = h.split(":"); return `${[6, 4, 2, 0].map((i) => parseInt(a.slice(i, i + 2), 16)).join(".")}:${parseInt(p, 16)}`; };
+const listen = droid ? droid.sh("cat /proc/net/tcp").split("\n").slice(1).map((l) => l.trim().split(/\s+/)).filter((c) => c[3] === "0A" && parseInt(c[1]?.split(":")[1] ?? "0", 16) === port).map((c) => `LISTEN ${hexAddr(c[1])}`)
+  : spawnSync("ss", ["-ltnpH"], { encoding: "utf8" }).stdout.split("\n").filter((l) => l.includes(`pid=${pid},`));
+const processInfo = droid
+  ? { children: children === "" ? [] : children.split("\n"), maps: { "libc.so.6": mapped("libc.so.6"), "ld-linux": mapped("ld-linux"), "bionic libc.so": mapped("/libc.so"), linker64: mapped("linker64"),
+      libvulkan: mapped("vulkan."), radeon: mapped("vulkan.radeon.so") }, listen }
+  : { children: children === "" ? [] : children.split("\n"), maps: { "libc.so.6": mapped("libc.so.6"), "ld-linux": mapped("ld-linux"), libvulkan: mapped("libvulkan"), radeon: mapped("vulkan_radeon") }, listen };
 
 async function sse(url: string, body: unknown) {
   const t0 = performance.now();
@@ -101,7 +132,7 @@ async function post(url: string, body: unknown) {
 async function reqLog(after: number) {
   const ids = (s: string, tag: string) => s.trim().slice(tag.length).trim().split(/\s+/).filter(Boolean).map(Number);
   for (let t = 0; t < 400; t++) {
-    const lines = readFileSync(srvLog, "utf8").split("\n");
+    const lines = readSrvLog().split("\n");
     const k = lines.findIndex((l) => { const m = /^serve-req (\d+) /.exec(l); return m !== null && Number(m[1]) > after; });
     if (k >= 0 && lines.length > k + 3) {
       const want = Number(/completion-tokens (\d+)/.exec(lines[k])![1]);
@@ -113,7 +144,7 @@ async function reqLog(after: number) {
   }
   fail(`no complete log record after request ${after}`);
 }
-const lastReqNo = () => { const m = [...readFileSync(srvLog, "utf8").matchAll(/^serve-req (\d+) /gm)]; return m.length ? Number(m[m.length - 1][1]) : 0; };
+const lastReqNo = () => { const m = [...readSrvLog().matchAll(/^serve-req (\d+) /gm)]; return m.length ? Number(m[m.length - 1][1]) : 0; };
 
 const e4 = JSON.parse(readFileSync(join(repo, ORACLE), "utf8"));
 type P = { name: string; kind: string; prompt?: string; think: boolean; maxTokens: number; messages: unknown[]; ids: number[]; oracle: number[] };
@@ -162,18 +193,19 @@ for (let r = 0; r < rounds; r++) {
   const l = await reqLog(b0);
   timing.push({ round: r + 1, clientTtftMs: s.clientTtftMs, clientTotalMs: s.clientTotalMs, ttftNs: l.ttftNs, decodeNs: l.decodeNs, decodeSteps: l.greedy.length - 1, equalsOracle: eq(l.greedy, gate.oracle) });
 }
-srv.kill("SIGTERM");
+if (droid) { writeFileSync(srvLog, readSrvLog()); droid.sh(`kill ${devPid}`, true); droid.unforward(port); } else srv!.kill("SIGTERM");
 await sleep(500);
 // near-ties: the margins of the first differing pick, on the prompt ids the server logged
 for (const c of cases) {
   if (c.equalsOracle) continue;
   const p = prompts.find((x) => x.name === c.name)!;
-  const m = margins(runB.img, model, digest, spv.dir, c.serverLog.stream.prompt, c.oraclePrefix + 1);
+  const m = margins(runB.img, model, digest, spv.dir, c.serverLog.stream.prompt, c.oraclePrefix + 1, 16, droid ?? undefined);
   writeFileSync(join(out, `raw/${c.name}-margins.stderr`), m.stderr);
   c.divergence = divergence(m, p.oracle, c.serverLog.stream.greedy, c.oraclePrefix);
   console.log(`${c.name}: ${c.divergence.nearTie ? "near-tie divergence" : "DIFFERS"} margin ${c.divergence.margin}`);
 }
-const dv = device();
+const dv = droid ? { device: `/vendor/lib64/hw/vulkan.${identity!.vulkanHal}.so (${identity!.cpu})`, driver: "the Android Vulkan HAL through amu route B2" } : device();
+if (droid) droid.clean();
 const checks = {
   oracle: cases.every((c) => c.equalsOracle || (c.divergence?.nearTie && c.divergence.prefixEqual)),
   promptIds: cases.every((c) => c.promptIdsEqualE4),
@@ -181,16 +213,19 @@ const checks = {
   errors: Object.entries(expectErr).every(([k, v]) => (api.errors as any)[k] === v),
   errorsEqualE4: Object.entries(api.errors).every(([k, v]) => e4Errors[k] === undefined || e4Errors[k] === v),
   process: processInfo.children.length === 0 && processInfo.maps["libc.so.6"] === 0 && processInfo.maps["ld-linux"] === 0 && processInfo.maps.libvulkan > 0
+    && (!droid || ((processInfo.maps as any)["bionic libc.so"] === 0 && (processInfo.maps as any).linker64 === 0))
     && processInfo.listen.length === 1 && processInfo.listen[0].includes(`127.0.0.1:${port}`),
   timing: timing.every((t) => t.equalsOracle),
 };
 const ok = Object.values(checks).every(Boolean);
 const raw = {
-  host: { hostname: hostname(), kernel: release(), cpu: cpus()[0]?.model, cpus: cpus().length, memBytes: totalmem(), ...dv },
-  environment: ENV, port, model: { path: model, sha256: modelSha }, oracle: { path: ORACLE, sha256: sha(readFileSync(join(repo, ORACLE))) },
+  host: droid ? { buildHost: { hostname: hostname(), kernel: release() }, device: { deviceId: A!.deviceId, ...identity, ...dv } }
+    : { hostname: hostname(), kernel: release(), cpu: cpus()[0]?.model, cpus: cpus().length, memBytes: totalmem(), ...dv },
+  environment: droid ? { MESA_SHADER_CACHE_DISABLE: "true" } : ENV, port, model: { path: model, sha256: modelSha }, oracle: { path: ORACLE, sha256: sha(readFileSync(join(repo, ORACLE))) },
   amu: { rev: amuRev, compiler: B.compiler(), sources: B.sources() },
   sources: Object.fromEntries(SOURCES.map((f) => [f, pin(join(repo, f))])),
-  harness: { "engine/tools/vulkan-serve-check.mts": pin(fileURLToPath(import.meta.url)), "engine/tools/vulkan-build.mts": pin(join(repo, "engine/tools/vulkan-build.mts")) },
+  harness: { "engine/tools/vulkan-serve-check.mts": pin(fileURLToPath(import.meta.url)), "engine/tools/vulkan-build.mts": pin(join(repo, "engine/tools/vulkan-build.mts")),
+    "engine/tools/vulkan-android.mts": pin(join(repo, "engine/tools/vulkan-android.mts")) },
   image: srvB.image, unit: srvB.unit, runImage: runB.image, modules: spv.pins, process: processInfo, api, cases, timing,
 };
 writeFileSync(join(out, "raw/results.json"), JSON.stringify(raw, null, 1) + "\n");
