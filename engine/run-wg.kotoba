@@ -22,4 +22,4 @@
         steps (cli/digits f (cli/flag f ac av "--steps" "8") "--steps")
         u1 (if (< steps 1) (cli/die f "refused: --steps below 1\n") 0)
         mg (cli/digits f (cli/flag f ac av "--margins" "0") "--margins")]
-    (q/run f model digest wgsl ids steps 32 mg)))
+    (q/run f model digest wgsl ids steps 32 mg (q/nb))))

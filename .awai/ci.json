@@ -56,7 +56,8 @@
       "id": "osdk",
       "install": [
         "pnpm --dir osdk/positioning-gap install --frozen-lockfile",
-        "pnpm --dir osdk/engine-comparison install --frozen-lockfile"
+        "pnpm --dir osdk/engine-comparison install --frozen-lockfile",
+        "pnpm --dir osdk install --frozen-lockfile"
       ],
       "steps": [
         {
@@ -68,6 +69,11 @@
           "id": "engine-comparison",
           "run": "pnpm run check",
           "workdir": "osdk/engine-comparison"
+        },
+        {
+          "id": "kusanagi-osdk",
+          "run": "pnpm run check",
+          "workdir": "osdk"
         }
       ]
     }

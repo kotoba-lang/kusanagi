@@ -25,6 +25,7 @@ by Amu selfhost (KOTOBA-262); the page's JavaScript is the host, as wasmtime is 
 | Weights | read into mapped W memory | the host copies the file's bytes into W (`UPLOAD`) |
 | Arena reads | the mapped arena | `READ` into the module's memory |
 | Widest grid | the head's 248,320 rows in one dispatch | 65,535 workgroups per dimension: wider matvecs go in row spans |
+| Tokens per prompt pass (`max-pass`) | up to 16 (mm, dnfn; [engine-vulkan.md](engine-vulkan.md)) | 1: Amu writes no WGSL for mm and dnfn yet |
 
 A build picks the route by its roots, so no file under `engine/src` names a route. A row span is its own dispatch
 over its rows' weights and outputs. A row's value does not depend on the other rows, so the result is the same.

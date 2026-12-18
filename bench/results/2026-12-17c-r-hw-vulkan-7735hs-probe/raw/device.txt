@@ -1,0 +1,11 @@
+Generic/lineage_Generic_x86_64_awai_ab/Generic_x86_64:17/CP2A.260605.016/1796450132:user/release-keys
+radeon
+x86_64
+model name	: AMD Ryzen 7 7735HS with Radeon Graphics
+vulkan.intel.so
+vulkan.intel_hasvk.so
+vulkan.lvp_mesa3d.so
+vulkan.radeon.so
+vulkan.virtio.so
+2000
+Enforcing

@@ -1,0 +1,36 @@
+{
+ "note": "router state from the gateway's murakumo_qwen4_health and verify-stability (orca-gateway, app-itonami-yamata); the 7735HS stayed in the router (not drained) and nothing was flashed or installed",
+ "before": {
+  "checkedAt": "2026-12-17T02:55:29Z",
+  "routerPeersReady": 9,
+  "routerPeersBusy": 0,
+  "node7735hs": {
+   "peer": "7735hs-mq-220",
+   "tier": "agent-batch",
+   "lane": "qwen3-8b-q4_k_m",
+   "ready": true,
+   "busy": false
+  },
+  "kekkaiAuthorized": 9,
+  "excluded": []
+ },
+ "after": {
+  "checkedAt": "2026-12-17T03:31:21Z",
+  "routerPeersReady": 9,
+  "routerPeersBusy": 0,
+  "node7735hs": {
+   "peer": "7735hs-mq-220",
+   "tier": "agent-batch",
+   "lane": "qwen3-8b-q4_k_m",
+   "ready": true,
+   "busy": false
+  },
+  "kekkaiAuthorized": 9,
+  "excluded": [],
+  "verifyStability": {
+   "ok": true,
+   "elapsedMs": 8802,
+   "publicReadyStatus": 200
+  }
+ }
+}

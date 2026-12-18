@@ -1,0 +1,4 @@
+b2: android: libvulkan is the HAL /vendor/lib64/hw/vulkan.radeon.so
+q35vk-passes 16:237459797 16:241802670 9:232393074
+greedy 7525 803 369 2972 32 22891 159034 248046
+q35vk-ns prompt-tokens 41 prompt 711875632 decode-steps 7 decode 1001621479

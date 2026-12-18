@@ -24,15 +24,34 @@ The model file, its digest pin, the profile (`profile.kotoba`) and the arena lay
 
 | | Metal route (`qwen35.kotoba`) | Vulkan route (`q35vk.kotoba`) |
 | --- | --- | --- |
-| Prompt | batched passes (multi-token kernels) | one token per pass |
+| Prompt | batched passes (multi-token kernels) | batched passes of up to 16 tokens (mm, dnfn) |
 | Decode | one token per command buffer | one token per command buffer |
-| Kernels | 36 (hand MSL) | 14 single-token ids: mv Q8_0/Q4_K/Q5_K/Q6_K (0-3), emb (4-7), rms1, swiglu, dnf, qkr, attd, argmax (8-13) |
+| Kernels | 36 (hand MSL) | 19 ids: mv Q8_0/Q4_K/Q5_K/Q6_K (0-3), emb (4-7), rms1, swiglu, dnf, qkr, attd, argmax (8-13), mm Q8_0/Q4_K/Q5_K/Q6_K (21-24), dnfn (26) |
 | Drafting (MTP, DFlash) | yes | no |
-| Server (`/v1`) | `kusanagi-serve` | `kusanagi-serve-vk`: the same `srv/serve.kotoba`, one token per pass, no drafting |
+| Server (`/v1`) | `kusanagi-serve` | `kusanagi-serve-vk`: the same `srv/serve.kotoba`, batched prompt passes, no drafting |
 
-Each token is one command buffer. It holds the embedding, 32 layers and the head (about 400 dispatches). Every
-dispatch is followed by a compute-to-compute memory barrier. The command buffer then ends with a compute-to-host
-barrier, is submitted, and the queue is waited on.
+Each pass is one command buffer. It holds the embedding of the pass's tokens, 32 layers and the head (about 400
+dispatches). Every dispatch is followed by a compute-to-compute memory barrier. The command buffer then ends with a
+compute-to-host barrier, is submitted, and the queue is waited on.
+
+### Batched prompt passes
+
+A prompt runs in passes of up to 16 tokens (`nb`). The last pass gives the pick. Token j of a pass sits at j times the
+token stride in the arena, as on Metal.
+
+- **Matvecs:** one token uses mv. Two tokens use mv once per token. More use mm (ids 21-24, one per weight dtype).
+  An mm workgroup has 256 threads for 16 rows. It decodes each weight block once and applies it to all the pass's
+  tokens. The tokens' x values sit in workgroup memory.
+- **Gated DeltaNet:** more than two tokens use dnfn (id 26). It is dnf for all the pass's tokens in one dispatch, with
+  each head's recurrent state held in registers across the tokens. One or two tokens use dnf once per token.
+- **rms1, swiglu, qkr and attd** already take one token per workgroup row (grid y). They run once per pass with y set
+  to the token count. Metal's separate `qkn` and `attb` kernels have no Vulkan counterpart: qkr and attd over grid y
+  do their work.
+- **State slots** move as on Metal and in `srv/serve.kotoba`. A pass of one or two tokens moves the slot by its token
+  count. A longer pass moves it by one.
+
+Amu's checker (`scripts/seed/check-b2-engine-kernels.py`, gpu mode) compares mm with an f64 reference. It also checks
+that dnfn matches the same tokens run through dnf one at a time, bit for bit.
 
 ## Build and run
 
@@ -74,9 +93,9 @@ The model is refused unless its SHA-256 equals the digest file. The digest is ch
 `engine/serve-vk.kotoba` is the server's entry for the Vulkan route. It runs the same server code as the Metal and
 CPU builds (`srv/serve.kotoba`, `srv/tok.kotoba`, `srv/buf.kotoba`), with `q35vk/backend` as its backend:
 
-- **The backend:** op 1 runs one token per pass (`n` = 1), so the server advances the slot one token at a time. The
-  head (final norm, the vocabulary matrix and argmax) runs only on the pass whose pick is used. Op 3 reads the pick
-  from the arena. Op 0 zeroes the recurrent and KV state. Op 5 answers 1, the most tokens per pass.
+- **The backend:** op 1 runs a pass of 1 to 16 tokens, the prompt passes the server sends. The head (final norm, the
+  vocabulary matrix and argmax) runs only on the pass whose pick is used, on the pass's last token. Op 3 reads the
+  pick from the arena. Op 0 zeroes the recurrent and KV state. Op 5 answers 16, the most tokens per pass.
 - **The platform:** `engine/plat/linux-vk`. The server and the command line look up libSystem names under
   `RTLD_DEFAULT`, with macOS struct layouts and option numbers. This module answers those names with Linux system
   calls, as `engine/plat/linux` does for the CPU build:
@@ -131,12 +150,34 @@ test checks both.
   record's, the streamed replies equal the non-streamed ones, and the error statuses equal E4's. The process maps no
   glibc and no `ld.so`. Gate-chat decoded at a median of 27.76 ms per token, with a median time to first token of
   825 ms for 34 prompt tokens.
-- **`r-hw-vulkan` as worded (the 7735HS, Radeon 680M): open.** The 7735HS is a live yamata fleet node, and draining
-  it is a fleet decision outside this step (`f-7735hs-live`).
+- **Batched prompt passes on gad:**
+  - `bench/results/2026-12-17c-s-vulkan-batched` (passes of up to 16 tokens) and `-pass1` (one token per pass) use the
+    same image and kernels. Both give the same six equal cases and the `code` near-tie (0.00088 and 0.00089 apart).
+    Gate-chat's 34-token prompt took a median of 173.5 ms against 779.7 ms.
+  - `bench/results/2026-12-17c-s-vulkan-serve-batched`: the server passes with the same results. Its median time to
+    first token was 168.8 ms, against 825 ms in `-serve`, a different build.
+- **The one-off SIGILL: explained.** `kusanagi-run-vk` refuses when the model's stat stamp changes while it hashes
+  the model, and a refusal traps as signal 4. In the failed run, another workspace on gad hard-linked the same model
+  file during the hash, which changed the file's change time.
+  - `bench/results/2026-12-17-s-vulkan-loop`: 40 runs without a new link, all equal.
+  - `bench/results/2026-12-17c-s-vulkan-link`: a link made during the hash, 3 of 3 runs ending at the same trap
+    address.
+- **`r-hw-vulkan` on the 7735HS (Radeon 680M, Awai OS): met.** Since kotoba-lang/amu#1949, route B2 loads Android's
+  bionic closure and binds `dlopen("libvulkan.so.1")` to the vendor HAL `vulkan.radeon.so`. The same x86_64 images then
+  run on the device over adb (`engine/tools/vulkan-android.mts`, with `--android` on both checks).
+  - Before anything is copied, the device's serial (as sha256), ABI, image hash and page size are checked against the
+    owned-device inventory, and the check fails closed on a mismatch.
+  - `bench/results/2026-12-17-r-hw-vulkan-7735hs-run`: 6 cases equal the oracle, and `code` is the same 0.00088
+    near-tie. The prompt median was 739.1 ms for 34 tokens, and decode 142.65 ms per token.
+  - `bench/results/2026-12-17-r-hw-vulkan-7735hs-serve`: the server passes every check. The TTFT median was 857.7 ms.
+    The process maps neither glibc nor bionic's `libc.so` and `linker64`.
+  - The node was not drained, and nothing was flashed or installed. The router had 9 of 9 peers ready before and after,
+    and `verify-stability` returned ok.
+- **Refusal messages.** The stat stamp check in `base.kotoba` now writes what changed before it traps. For example:
+  `refused: the model file changed while it was hashed: ctime …` (a hard link, chmod or chown changes ctime). The
+  fstat and sha256 refusals also write a line.
 
 ## Next
 
-- **Batched prompt passes.** Port the multi-token kernels (`mm`, `dnfn`, `qkn`, `attb`).
-- **The 7735HS acceptance**, once the fleet decision is taken.
-- **A one-off SIGILL.** One `kusanagi-run-vk` run ended on signal 4 before its first pick. It did not occur again in
-  the next 10 runs or in the server record, and its cause is not known (`bench/results/2026-12-17-s-vulkan`).
+- **The 2-token pass.** The last pass of a prompt can hold 1 or 2 tokens. It costs about two thirds of a 16-token
+  pass (40.2 ms against 63.0 ms in gate-chat).
