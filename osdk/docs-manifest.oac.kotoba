@@ -1,0 +1,780 @@
+; Markdown Documentation OaC Manifest for kotoba-lang/kusanagi
+; Metadata + SHA-256 index only (full-text-held: false, ADR-0093 safe).
+
+(ontology kotoba.lang.kusanagiinferenceengine.docs
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:authority "kotoba-lang/kusanagi")
+  (:imports ["lang/ontology-as-code.kotoba" "west-manifest/docs/process-cycle/ontology/oac/governance-core.kotoba"])
+  (:md-count 128)
+  (:full-text-held false)
+
+  (instance :gov/DocumentationArtifact :md/doc-1
+    (:md/path "README.md")
+    (:md/role :readme)
+    (:md/bytes 5416)
+    (:md/sha256 "20d253a2ae2c23260d127a5dd15224d641b52ef0ad6acd9da4ffb3bd9a87fb94"))
+
+  (instance :gov/DocumentationArtifact :md/doc-2
+    (:md/path "bench/README.md")
+    (:md/role :readme)
+    (:md/bytes 5965)
+    (:md/sha256 "1b914fc6a5c4bdc7537a3ee97cd6f02e70a8a10686e4bb4da639fc73ce1fe893"))
+
+  (instance :gov/DocumentationArtifact :md/doc-3
+    (:md/path "bench/published/README.md")
+    (:md/role :readme)
+    (:md/bytes 1786)
+    (:md/sha256 "218783933e19500b51c0d1655edfdd1bc69c9cb5b1174495e64880ba83e508ef"))
+
+  (instance :gov/DocumentationArtifact :md/doc-4
+    (:md/path "bench/results/2026-11-03-m1max/README.md")
+    (:md/role :readme)
+    (:md/bytes 6465)
+    (:md/sha256 "86d400df2b9100f9b525723f800b29b3966f35c5647758fdbdf6bf1fc6d5f4bf"))
+
+  (instance :gov/DocumentationArtifact :md/doc-5
+    (:md/path "bench/results/2026-11-03-m1max/probes/README.md")
+    (:md/role :readme)
+    (:md/bytes 611)
+    (:md/sha256 "72f10b15bfc457ccae105a10e064a74f66c97a6ce9245e6bfc5a0644994d5121"))
+
+  (instance :gov/DocumentationArtifact :md/doc-6
+    (:md/path "bench/results/2026-11-06-attention-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 3614)
+    (:md/sha256 "bb144003baf0e0db421d7e75dbb6a18a4ee04f69630a81cab30ffac244d49f60"))
+
+  (instance :gov/DocumentationArtifact :md/doc-7
+    (:md/path "bench/results/2026-11-06-attention-online-softmax/README.md")
+    (:md/role :readme)
+    (:md/bytes 4364)
+    (:md/sha256 "a0991b616e9fb6ccf60d24790ad6775c010f541469d3a316e94622c6666b271b"))
+
+  (instance :gov/DocumentationArtifact :md/doc-8
+    (:md/path "bench/results/2026-11-06-attention/README.md")
+    (:md/role :readme)
+    (:md/bytes 2040)
+    (:md/sha256 "5594c04c60027ae4a2b75651abd4d8ca4a5f8058f3d2c311d0a8d2c060d9990b"))
+
+  (instance :gov/DocumentationArtifact :md/doc-9
+    (:md/path "bench/results/2026-11-06-attn-wide-online/README.md")
+    (:md/role :readme)
+    (:md/bytes 3119)
+    (:md/sha256 "d990b659f9f99917b3b4d33904a2595eb4973967d02cb044d786736cb918f70c"))
+
+  (instance :gov/DocumentationArtifact :md/doc-10
+    (:md/path "bench/results/2026-11-06-attn-wide-resident-q/README.md")
+    (:md/role :readme)
+    (:md/bytes 1957)
+    (:md/sha256 "50cf176694a68c5c61326509b5334ece36872dd7e5c920d1dbca5bb1e723fb7f"))
+
+  (instance :gov/DocumentationArtifact :md/doc-11
+    (:md/path "bench/results/2026-11-06-batch-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 2997)
+    (:md/sha256 "0ff53905e7c8190c8e2a1262005c36f8d9f07d46d30288c9daf66b0a8fc5e36f"))
+
+  (instance :gov/DocumentationArtifact :md/doc-12
+    (:md/path "bench/results/2026-11-06-clip-full-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 3918)
+    (:md/sha256 "a5188a0a8e83bf473501c12e432ee52784e2509d60aabcea0f72467500358943"))
+
+  (instance :gov/DocumentationArtifact :md/doc-13
+    (:md/path "bench/results/2026-11-06-clip-tokenizer-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 3301)
+    (:md/sha256 "a388ed23363282eb181aac1d09da897352eaf30968acfb8584294b0186239073"))
+
+  (instance :gov/DocumentationArtifact :md/doc-14
+    (:md/path "bench/results/2026-11-06-clip-tower-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 3718)
+    (:md/sha256 "08cb93cb8a6acab527aa05e0d8724a0eeaff451f65656041bd97b327d1ce4fed"))
+
+  (instance :gov/DocumentationArtifact :md/doc-15
+    (:md/path "bench/results/2026-11-06-comfyui-oracle/README.md")
+    (:md/role :readme)
+    (:md/bytes 4956)
+    (:md/sha256 "669418fd6f782af8c7fc1b218653588104ac22f99b8db2c624d3bd0b48d16923"))
+
+  (instance :gov/DocumentationArtifact :md/doc-16
+    (:md/path "bench/results/2026-11-06-conv-epilogue-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 3932)
+    (:md/sha256 "f248da31fd103a8a3d700512cd338756ddf990d39dc868a25f1f37739cad73e9"))
+
+  (instance :gov/DocumentationArtifact :md/doc-17
+    (:md/path "bench/results/2026-11-06-conv-gather-prefetch/README.md")
+    (:md/role :readme)
+    (:md/bytes 2418)
+    (:md/sha256 "67a5678355054916c205311548057bfec2f79a2557ea820e78431b378cd7859e"))
+
+  (instance :gov/DocumentationArtifact :md/doc-18
+    (:md/path "bench/results/2026-11-06-conv-k3s1-bm128/README.md")
+    (:md/role :readme)
+    (:md/bytes 5222)
+    (:md/sha256 "03620fa148c87d74e8e6622baf597724608a2a7d87c14cf86aff100f9930fff7"))
+
+  (instance :gov/DocumentationArtifact :md/doc-19
+    (:md/path "bench/results/2026-11-06-conv-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 3236)
+    (:md/sha256 "7a940a0d727668e8ea83a83a3738cdb3b6ab2cfef1fe992150440fd973622a14"))
+
+  (instance :gov/DocumentationArtifact :md/doc-20
+    (:md/path "bench/results/2026-11-06-conv-tune/README.md")
+    (:md/role :readme)
+    (:md/bytes 2800)
+    (:md/sha256 "4275dfbcc3d9d430328c04e0e9b7af099e67552b894d26aa41ea3767188752ec"))
+
+  (instance :gov/DocumentationArtifact :md/doc-21
+    (:md/path "bench/results/2026-11-06-conv2d-3x3/README.md")
+    (:md/role :readme)
+    (:md/bytes 2043)
+    (:md/sha256 "f7daaae7f275d59253e31d62fa90cb3866b5765d57c56c36ab6b504068997dff"))
+
+  (instance :gov/DocumentationArtifact :md/doc-22
+    (:md/path "bench/results/2026-11-06-digest-before-read/README.md")
+    (:md/role :readme)
+    (:md/bytes 4533)
+    (:md/sha256 "3a6e6ad8329f56117ca1596cab09c8638ae28517b9251d61b55eb09b76d3444e"))
+
+  (instance :gov/DocumentationArtifact :md/doc-23
+    (:md/path "bench/results/2026-11-06-gemm-f16-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 2941)
+    (:md/sha256 "15955963de1f493a4578b56193ae35a7eba497fb33a937e164a211e8f82a3579"))
+
+  (instance :gov/DocumentationArtifact :md/doc-24
+    (:md/path "bench/results/2026-11-06-gemm-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 2827)
+    (:md/sha256 "f970d4167433b878bcd60ab5bb68df48fa444346d21a367b7be807f2dd3c94a1"))
+
+  (instance :gov/DocumentationArtifact :md/doc-25
+    (:md/path "bench/results/2026-11-06-gpu-profile-conv-k3s1/README.md")
+    (:md/role :readme)
+    (:md/bytes 5405)
+    (:md/sha256 "e4369c6881e8d3ef16f943dcfd8d5e7c1c5edc6d831755d61f1c95b361691a2c"))
+
+  (instance :gov/DocumentationArtifact :md/doc-26
+    (:md/path "bench/results/2026-11-06-groupnorm-silu/README.md")
+    (:md/role :readme)
+    (:md/bytes 1903)
+    (:md/sha256 "333166f9a4da905b48445169a7f2291ebd2682c3cd255803a7d262a008ac69b6"))
+
+  (instance :gov/DocumentationArtifact :md/doc-27
+    (:md/path "bench/results/2026-11-06-groupnorm-tiles/README.md")
+    (:md/role :readme)
+    (:md/bytes 3685)
+    (:md/sha256 "6311ca2d29ab204246eebf9020966b7143abfc5ab88e51b7c0f577c9ac9b491f"))
+
+  (instance :gov/DocumentationArtifact :md/doc-28
+    (:md/path "bench/results/2026-11-06-hy-ced-moe-accumulation/README.md")
+    (:md/role :readme)
+    (:md/bytes 8827)
+    (:md/sha256 "831e7c21e3b30aa358e86ab78f68e831ae18499f6c48619e3e9a1bf9ca049e65"))
+
+  (instance :gov/DocumentationArtifact :md/doc-29
+    (:md/path "bench/results/2026-11-06-hy-ced-moe-accumulation/run-commands.md")
+    (:md/role :doc)
+    (:md/bytes 2462)
+    (:md/sha256 "666116c35331801704058de9288034df00db2d7479284bf00a1a1dcfef791359"))
+
+  (instance :gov/DocumentationArtifact :md/doc-30
+    (:md/path "bench/results/2026-11-06-hy-ced-moe-adamw/README.md")
+    (:md/role :readme)
+    (:md/bytes 9393)
+    (:md/sha256 "e3f2c42715db75c48d7976690cd7bee15a6e4290a4b6f5b235fb30c9d1fbbf0a"))
+
+  (instance :gov/DocumentationArtifact :md/doc-31
+    (:md/path "bench/results/2026-11-06-hy-ced-moe-adamw/run-commands.md")
+    (:md/role :doc)
+    (:md/bytes 2480)
+    (:md/sha256 "a354595d77c159d621f23ce705e7afb06926285a16975fa870bdd78007150227"))
+
+  (instance :gov/DocumentationArtifact :md/doc-32
+    (:md/path "bench/results/2026-11-06-hy-ced-moe-checkpoint/README.md")
+    (:md/role :readme)
+    (:md/bytes 6265)
+    (:md/sha256 "feb09691ca189c8ef2836a033072226ecf883d6d6c9be6ebe01a60dea071b1f0"))
+
+  (instance :gov/DocumentationArtifact :md/doc-33
+    (:md/path "bench/results/2026-11-06-hy-ced-moe-distributed/README.md")
+    (:md/role :readme)
+    (:md/bytes 7401)
+    (:md/sha256 "3e1ec7b99de674ddfd4568baafb3eb5f6e7e1255b5eb2d52988f9a944ef35546"))
+
+  (instance :gov/DocumentationArtifact :md/doc-34
+    (:md/path "bench/results/2026-11-06-hy-ced-moe-guarded/README.md")
+    (:md/role :readme)
+    (:md/bytes 7190)
+    (:md/sha256 "38169defbdeabbfb447933b48a8f3246b3aa402c8d7c38eb2db1e67aa63d53e4"))
+
+  (instance :gov/DocumentationArtifact :md/doc-35
+    (:md/path "bench/results/2026-11-06-hy-ced-moe-sharded/README.md")
+    (:md/role :readme)
+    (:md/bytes 12897)
+    (:md/sha256 "1748324c431ac0147b9eaa57eb2c94cacf39d44359bd426ea147e297296c6a15"))
+
+  (instance :gov/DocumentationArtifact :md/doc-36
+    (:md/path "bench/results/2026-11-06-hy-ced-moe-sharded/goal-audit.md")
+    (:md/role :doc)
+    (:md/bytes 2794)
+    (:md/sha256 "eda9e5f1398b9669a68d52392f982ae5a884ab87eb96567913fb52d08d2eca3e"))
+
+  (instance :gov/DocumentationArtifact :md/doc-37
+    (:md/path "bench/results/2026-11-06-hy-ced-moe-sharded/run-commands.md")
+    (:md/role :doc)
+    (:md/bytes 2816)
+    (:md/sha256 "b4f604553947e9d611c4e18d360b964badc040b50de5a3e947ed0521781cf4c2"))
+
+  (instance :gov/DocumentationArtifact :md/doc-38
+    (:md/path "bench/results/2026-11-06-hy-ced-moe/README.md")
+    (:md/role :readme)
+    (:md/bytes 7631)
+    (:md/sha256 "15ba6b1d590f9cfd40e814ca75590a59c0aac2533707c494c284d302825a5b64"))
+
+  (instance :gov/DocumentationArtifact :md/doc-39
+    (:md/path "bench/results/2026-11-06-i1-rest/README.md")
+    (:md/role :readme)
+    (:md/bytes 4851)
+    (:md/sha256 "ecf47f160e129e50390412803e654ef79be2c23bfae8c3a977f21849af3d7fa0"))
+
+  (instance :gov/DocumentationArtifact :md/doc-40
+    (:md/path "bench/results/2026-11-06-linear-staging-negative/README.md")
+    (:md/role :readme)
+    (:md/bytes 1560)
+    (:md/sha256 "7b147135b2ef7ffb7341832b4eb7c4c7f31321106a8de06ccdd78916c0256c72"))
+
+  (instance :gov/DocumentationArtifact :md/doc-41
+    (:md/path "bench/results/2026-11-06-linear-transposed-weights/README.md")
+    (:md/role :readme)
+    (:md/bytes 3703)
+    (:md/sha256 "e190eefa4617cac26ff8a01b84b880aa4f86240d095dd416befb96666f111dd9"))
+
+  (instance :gov/DocumentationArtifact :md/doc-42
+    (:md/path "bench/results/2026-11-06-linear-unroll-x4/README.md")
+    (:md/role :readme)
+    (:md/bytes 3588)
+    (:md/sha256 "ae20eb91fb33f6833fe690457683b7552e0e1e290fa379691cdf8dfc22e19353"))
+
+  (instance :gov/DocumentationArtifact :md/doc-43
+    (:md/path "bench/results/2026-11-06-ops-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 3278)
+    (:md/sha256 "8372d374a58a8db1bf7b037604d182cbf10c0da0332d78e5c77b8f1ca2268250"))
+
+  (instance :gov/DocumentationArtifact :md/doc-44
+    (:md/path "bench/results/2026-11-06-pipeline-conditioning/README.md")
+    (:md/role :readme)
+    (:md/bytes 3755)
+    (:md/sha256 "2dfc02d061d803eb7c8a4c04e72fb93695d7fee726443b198aa55f1c6b8718ae"))
+
+  (instance :gov/DocumentationArtifact :md/doc-45
+    (:md/path "bench/results/2026-11-06-pipeline-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 4022)
+    (:md/sha256 "501156dab138a54924bdd70cbfa6145388cd37c077dd45ce5a60164361dc11cf"))
+
+  (instance :gov/DocumentationArtifact :md/doc-46
+    (:md/path "bench/results/2026-11-06-pipeline-text/README.md")
+    (:md/role :readme)
+    (:md/bytes 3998)
+    (:md/sha256 "13916205ea2297a6c0aa7dd46d09bd192330afead53d21b3ccfcc6805dac5457"))
+
+  (instance :gov/DocumentationArtifact :md/doc-47
+    (:md/path "bench/results/2026-11-06-pipeline-tokenizer/README.md")
+    (:md/role :readme)
+    (:md/bytes 3441)
+    (:md/sha256 "09a8717f91d89f5993c0d29c1c9fb4991640f5c28065f83e63231cb018ddb5a4"))
+
+  (instance :gov/DocumentationArtifact :md/doc-48
+    (:md/path "bench/results/2026-11-06-resblock-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 3185)
+    (:md/sha256 "e515a9457d192f6965712bc8c8544d1c4db758108e1c837eb0bdb5a5c9f0d283"))
+
+  (instance :gov/DocumentationArtifact :md/doc-49
+    (:md/path "bench/results/2026-11-06-resblock/README.md")
+    (:md/role :readme)
+    (:md/bytes 2206)
+    (:md/sha256 "fbd9e1c0305f534fc498a1b9070d94f49213be76414c5b12ce73d1a2119a2dd1"))
+
+  (instance :gov/DocumentationArtifact :md/doc-50
+    (:md/path "bench/results/2026-11-06-safetensors-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 3712)
+    (:md/sha256 "d2925c92c2abe998e838e5a0c19f11abefafd8f2c5d4f20d13ebee8070b3993d"))
+
+  (instance :gov/DocumentationArtifact :md/doc-51
+    (:md/path "bench/results/2026-11-06-sampler-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 2738)
+    (:md/sha256 "ea64505112bd405580b0e3dfc420975f4f182c0fa5d878e4a219b2cc3cb4099f"))
+
+  (instance :gov/DocumentationArtifact :md/doc-52
+    (:md/path "bench/results/2026-11-06-sdxl-budget/README.md")
+    (:md/role :readme)
+    (:md/bytes 2043)
+    (:md/sha256 "e7680c42d3fa54b71243bef6a43c17eb223679739b2a529ac46d7ef0d48a2673"))
+
+  (instance :gov/DocumentationArtifact :md/doc-53
+    (:md/path "bench/results/2026-11-06-sha256-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 3425)
+    (:md/sha256 "6008db6055924ad5eeeeef117f752b4f72309054d3456a9083f629cef1fec67f"))
+
+  (instance :gov/DocumentationArtifact :md/doc-54
+    (:md/path "bench/results/2026-11-06-sha256-multi-gb/README.md")
+    (:md/role :readme)
+    (:md/bytes 1269)
+    (:md/sha256 "2cc785105dcf980963b17f1a134b5cac555b153548b46e8dba1a8d86a47b9415"))
+
+  (instance :gov/DocumentationArtifact :md/doc-55
+    (:md/path "bench/results/2026-11-06-single-file-f16/README.md")
+    (:md/role :readme)
+    (:md/bytes 5641)
+    (:md/sha256 "e60d81670de2786a37260d26b7ad1975723ff0909533849a11039b8d04484c7c"))
+
+  (instance :gov/DocumentationArtifact :md/doc-56
+    (:md/path "bench/results/2026-11-06-single-file-mixed/README.md")
+    (:md/role :readme)
+    (:md/bytes 3002)
+    (:md/sha256 "f75b9685ca66f2679e8be7a84edcfc701e6eeac7c16d50d5fc767f2689c7e3a9"))
+
+  (instance :gov/DocumentationArtifact :md/doc-57
+    (:md/path "bench/results/2026-11-06-spatial-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 3388)
+    (:md/sha256 "9830a231e479113cd3625cd881bd5e9ebb25a8d6d84b51ef2c30981c5e28b730"))
+
+  (instance :gov/DocumentationArtifact :md/doc-58
+    (:md/path "bench/results/2026-11-06-spatial/README.md")
+    (:md/role :readme)
+    (:md/bytes 2358)
+    (:md/sha256 "5810b46578ecf6a060864719adb09bdc42a3ffd19d824b3ea706fdd492a048ea"))
+
+  (instance :gov/DocumentationArtifact :md/doc-59
+    (:md/path "bench/results/2026-11-06-text-encode-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 2972)
+    (:md/sha256 "5dfdedc67fd134717556e6338b823dd15ed30e8101d753ca18bb481ba9ef94c6"))
+
+  (instance :gov/DocumentationArtifact :md/doc-60
+    (:md/path "bench/results/2026-11-06-unet-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 4640)
+    (:md/sha256 "ae13c896ee27c2708a471bf339a106e16361fcb31141c51042be7898e3577ce4"))
+
+  (instance :gov/DocumentationArtifact :md/doc-61
+    (:md/path "bench/results/2026-11-06-unet-sdxl-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 4035)
+    (:md/sha256 "e0748d16f7b221e83523ad5c86825eb0632f487cabab12c07d9df4c24c261c34"))
+
+  (instance :gov/DocumentationArtifact :md/doc-62
+    (:md/path "bench/results/2026-11-06-unet-sdxl-named-widths/README.md")
+    (:md/role :readme)
+    (:md/bytes 3148)
+    (:md/sha256 "84e29417c3bf907cfd4e49331b437d89c27384110eac6346aa5af64be73c636d"))
+
+  (instance :gov/DocumentationArtifact :md/doc-63
+    (:md/path "bench/results/2026-11-06-unet-sdxl-named/README.md")
+    (:md/role :readme)
+    (:md/bytes 5337)
+    (:md/sha256 "f0a6c565b219537c6f8380575f3408ce64fe8490f761195deed082b5538496e6"))
+
+  (instance :gov/DocumentationArtifact :md/doc-64
+    (:md/path "bench/results/2026-11-06-unet-sdxl-real-width/README.md")
+    (:md/role :readme)
+    (:md/bytes 2926)
+    (:md/sha256 "90fb0218e41ef5ba8256bfd1ab0dec0872dc243069d5f1c8fe7d77fc59566dce"))
+
+  (instance :gov/DocumentationArtifact :md/doc-65
+    (:md/path "bench/results/2026-11-06-vae-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 4444)
+    (:md/sha256 "adea65c0c17f86613b7b3ae51404a319547b0594d28f0c47fdbc6522846dac2f"))
+
+  (instance :gov/DocumentationArtifact :md/doc-66
+    (:md/path "bench/results/2026-11-06-vae-range-and-real-size/README.md")
+    (:md/role :readme)
+    (:md/bytes 5319)
+    (:md/sha256 "00ecae11322c5fab2a42afab01ed67840e81f3c442c4651a9429d834af54a32d"))
+
+  (instance :gov/DocumentationArtifact :md/doc-67
+    (:md/path "bench/results/2026-11-07-clip-tokenizer-unicode/README.md")
+    (:md/role :readme)
+    (:md/bytes 6604)
+    (:md/sha256 "356b5d2cda577723ba5fc6a4ca43b0d9790c5bb844cb606afef05e2bbab40a86"))
+
+  (instance :gov/DocumentationArtifact :md/doc-68
+    (:md/path "bench/results/2026-11-07-embeddings/README.md")
+    (:md/role :readme)
+    (:md/bytes 3759)
+    (:md/sha256 "5c5e70e307c9726ac505a0020340e65f7e3241ef161190ab74c0fcc997aad18c"))
+
+  (instance :gov/DocumentationArtifact :md/doc-69
+    (:md/path "bench/results/2026-11-07-hy-ced-moe-repeat/README.md")
+    (:md/role :readme)
+    (:md/bytes 1325)
+    (:md/sha256 "23c833b429f351a47031863c0e6852b1cd2e0a32210e2648cfecb3ec38198ee5"))
+
+  (instance :gov/DocumentationArtifact :md/doc-70
+    (:md/path "bench/results/2026-11-07-hy-ced-moe-ten/README.md")
+    (:md/role :readme)
+    (:md/bytes 6757)
+    (:md/sha256 "660cc2ae900681fd11e14e483d65afc265ac7d56218521080205fe58668cfba4"))
+
+  (instance :gov/DocumentationArtifact :md/doc-71
+    (:md/path "bench/results/2026-11-07-hy-ced-moe-ten/run-commands.md")
+    (:md/role :doc)
+    (:md/bytes 2512)
+    (:md/sha256 "e6c6c4356e2b00c105fde16975d87c6afdcd8940c3b201985c9310af1bf1f464"))
+
+  (instance :gov/DocumentationArtifact :md/doc-72
+    (:md/path "bench/results/2026-11-07-prompt-blocks/README.md")
+    (:md/role :readme)
+    (:md/bytes 3379)
+    (:md/sha256 "d5b565a0ae32e8dcf5cae774ecb18d633c3b60d1556b2b6b6414e12c33fa483c"))
+
+  (instance :gov/DocumentationArtifact :md/doc-73
+    (:md/path "bench/results/2026-11-07-prompt-weighting/README.md")
+    (:md/role :readme)
+    (:md/bytes 3160)
+    (:md/sha256 "af6457962611ad9bf504c32c4d184034c45df46d075930ec4d4e5490bb930558"))
+
+  (instance :gov/DocumentationArtifact :md/doc-74
+    (:md/path "bench/results/2026-11-07-samplers-schedulers/README.md")
+    (:md/role :readme)
+    (:md/bytes 4203)
+    (:md/sha256 "6ab01bbd3388bb5023c5293e5b209221bb89f17cd97b47a82dea1b7b68d6c7ae"))
+
+  (instance :gov/DocumentationArtifact :md/doc-75
+    (:md/path "bench/results/2026-11-07-unet-vs-comfyui-mps/README.md")
+    (:md/role :readme)
+    (:md/bytes 2391)
+    (:md/sha256 "72c69d382e70c12b19fa94b28577a763a4309e07759342a54989a1d6fcba2cbe"))
+
+  (instance :gov/DocumentationArtifact :md/doc-76
+    (:md/path "bench/results/2026-11-13-m1max/README.md")
+    (:md/role :readme)
+    (:md/bytes 3284)
+    (:md/sha256 "670702f1f7733d206404097679d21422dbccd212dfd07e46137de0013e56ecb0"))
+
+  (instance :gov/DocumentationArtifact :md/doc-77
+    (:md/path "bench/results/2026-11-14-gguf-metal-s1/README.md")
+    (:md/role :readme)
+    (:md/bytes 919)
+    (:md/sha256 "866388a1e5f4bf31378e08294f765364b475cff70d93df9e07aff237b22f64a5"))
+
+  (instance :gov/DocumentationArtifact :md/doc-78
+    (:md/path "bench/results/2026-11-14-gguf-metal-s2/README.md")
+    (:md/role :readme)
+    (:md/bytes 959)
+    (:md/sha256 "7020874bcf8a34149ca8d1d6c87bf121b095bef1ee9ca76af75430ba41d9fd96"))
+
+  (instance :gov/DocumentationArtifact :md/doc-79
+    (:md/path "bench/results/2026-11-15-e0-kapitsa/README.md")
+    (:md/role :readme)
+    (:md/bytes 4035)
+    (:md/sha256 "d5b209c96ae2105e821b1fad44823b8f2a65edb9c070ac0f7aa0368637c55919"))
+
+  (instance :gov/DocumentationArtifact :md/doc-80
+    (:md/path "bench/results/2026-11-15-e0-kapitsa/raw/cmp-report.md")
+    (:md/role :doc)
+    (:md/bytes 2356)
+    (:md/sha256 "569b9250e4721410e70fa787ca754c73f59e2e20de89d3a8edbc07490da753d2"))
+
+  (instance :gov/DocumentationArtifact :md/doc-81
+    (:md/path "bench/results/2026-11-15-e1-first-token/README.md")
+    (:md/role :readme)
+    (:md/bytes 2261)
+    (:md/sha256 "6fb7d5a4258ec2a423dcdc3932425fefe1e035da295c2baed4466d2522e10f6c"))
+
+  (instance :gov/DocumentationArtifact :md/doc-82
+    (:md/path "bench/results/2026-11-15-e2-decode/README.md")
+    (:md/role :readme)
+    (:md/bytes 4090)
+    (:md/sha256 "78d19ad7fdacb1849e5c0ee6ade0a4071092b895b46f79e93118507fa86867dd"))
+
+  (instance :gov/DocumentationArtifact :md/doc-83
+    (:md/path "bench/results/2026-11-15-e3-f16/README.md")
+    (:md/role :readme)
+    (:md/bytes 3203)
+    (:md/sha256 "ecb1f5042f3fbacbce51138e237760ce00bb917438566a801f753ac517ab93d5"))
+
+  (instance :gov/DocumentationArtifact :md/doc-84
+    (:md/path "bench/results/2026-11-15-e3-gemm/README.md")
+    (:md/role :readme)
+    (:md/bytes 2990)
+    (:md/sha256 "e38dd71891dc89eca097b7324cdf8186c8364e4d96d271e9a4decec476340048"))
+
+  (instance :gov/DocumentationArtifact :md/doc-85
+    (:md/path "bench/results/2026-11-15-e3-prefill/README.md")
+    (:md/role :readme)
+    (:md/bytes 4241)
+    (:md/sha256 "fb12bbd3c7ce9ce2feb375d8349f2bfd6e4fdaa929a00a37e75ad773841904ba"))
+
+  (instance :gov/DocumentationArtifact :md/doc-86
+    (:md/path "bench/results/2026-11-15-e3-probe/README.md")
+    (:md/role :readme)
+    (:md/bytes 2499)
+    (:md/sha256 "d0715d71852a54bd5af04dab012cbdadd740159621d733edfab03821139c2c6d"))
+
+  (instance :gov/DocumentationArtifact :md/doc-87
+    (:md/path "bench/results/2026-11-15-e3-split/README.md")
+    (:md/role :readme)
+    (:md/bytes 5250)
+    (:md/sha256 "63ca77110842f624eafc457235affaf3bc8f5022b8460d5168f4720a2f313690"))
+
+  (instance :gov/DocumentationArtifact :md/doc-88
+    (:md/path "bench/results/2026-11-15-qwen35-decode/README.md")
+    (:md/role :readme)
+    (:md/bytes 1715)
+    (:md/sha256 "1a0805151897c5a094868df3b1fa46c61178164dbc8876803a3b468548784363"))
+
+  (instance :gov/DocumentationArtifact :md/doc-89
+    (:md/path "bench/results/2026-11-15-qwen35-metal/README.md")
+    (:md/role :readme)
+    (:md/bytes 3248)
+    (:md/sha256 "24b9c7c55e36e6a2f3e78c6407efb6ffaaabea5dc2f113536165969c4ee9a51e"))
+
+  (instance :gov/DocumentationArtifact :md/doc-90
+    (:md/path "bench/results/2026-11-15-qwen35-oracle/README.md")
+    (:md/role :readme)
+    (:md/bytes 2264)
+    (:md/sha256 "568b5f6d39055c71901b8da7ac525bca615e1d8430f56da1aa2c7fe34be37654"))
+
+  (instance :gov/DocumentationArtifact :md/doc-91
+    (:md/path "bench/results/2026-11-16-qwen35-decode-3/README.md")
+    (:md/role :readme)
+    (:md/bytes 3837)
+    (:md/sha256 "727845cd912b0a8b52fc30e29addc0e3dbf9748103695175707aec40916417aa"))
+
+  (instance :gov/DocumentationArtifact :md/doc-92
+    (:md/path "bench/results/2026-11-16-qwen35-decode-4/README.md")
+    (:md/role :readme)
+    (:md/bytes 1893)
+    (:md/sha256 "f5ac68026c3cc848cede5aa8b5c48ea4724b1264e4dec68042537daaedc88d44"))
+
+  (instance :gov/DocumentationArtifact :md/doc-93
+    (:md/path "bench/results/2026-11-16-qwen35-decode/README.md")
+    (:md/role :readme)
+    (:md/bytes 2168)
+    (:md/sha256 "a17367506c29cd569a18d98d50431c07df896aad73a5a8f0fe66c9cb47efdf59"))
+
+  (instance :gov/DocumentationArtifact :md/doc-94
+    (:md/path "bench/results/2026-11-16-qwen35-mtp/README.md")
+    (:md/role :readme)
+    (:md/bytes 5430)
+    (:md/sha256 "05f84baea10eb9f1f2583fed7f3c61864bdedbb415882c5855f4bac3b0d4d30d"))
+
+  (instance :gov/DocumentationArtifact :md/doc-95
+    (:md/path "bench/results/2026-11-17-qwen35-adapt/README.md")
+    (:md/role :readme)
+    (:md/bytes 1841)
+    (:md/sha256 "dff69d68e66612074b8d090c121439c724007a867dd14498b7c66b794032a4dc"))
+
+  (instance :gov/DocumentationArtifact :md/doc-96
+    (:md/path "bench/results/2026-11-17-qwen35-dflash-2/README.md")
+    (:md/role :readme)
+    (:md/bytes 2496)
+    (:md/sha256 "ac35ad244981676b4fde98d4a736d17d5152d6bf6bff194ef3f805e010fd1955"))
+
+  (instance :gov/DocumentationArtifact :md/doc-97
+    (:md/path "bench/results/2026-11-17-qwen35-dflash/README.md")
+    (:md/role :readme)
+    (:md/bytes 5543)
+    (:md/sha256 "b02f7e8f2a84124055f9599d02163d5aa6b646a6a0aeff9caf96c2e6fe3882a6"))
+
+  (instance :gov/DocumentationArtifact :md/doc-98
+    (:md/path "bench/results/2026-11-17-qwen35-dhead/README.md")
+    (:md/role :readme)
+    (:md/bytes 2576)
+    (:md/sha256 "6058a8fc5b6d9dc9358081d45c88272e5dd0c25ea1d362877fdf1e5c66362ae8"))
+
+  (instance :gov/DocumentationArtifact :md/doc-99
+    (:md/path "bench/results/2026-11-17-qwen35-multi/README.md")
+    (:md/role :readme)
+    (:md/bytes 4475)
+    (:md/sha256 "060dde572c323acfcc3ff2c686346f92759faffe72a2bf27fa15b3f1a5f5f69e"))
+
+  (instance :gov/DocumentationArtifact :md/doc-100
+    (:md/path "bench/results/2026-11-17-qwen35-mvs/README.md")
+    (:md/role :readme)
+    (:md/bytes 2586)
+    (:md/sha256 "e5a63abd84aeb4e64f395de0bf4358b0e7a5e2c51f18768ebcf431e50e8c4a0d"))
+
+  (instance :gov/DocumentationArtifact :md/doc-101
+    (:md/path "bench/results/2026-11-17-qwen35-tree/README.md")
+    (:md/role :readme)
+    (:md/bytes 2662)
+    (:md/sha256 "845a81669c53cb497b53c4530dbc74e1ccc3851c11e453a7fe0b9849b4049da8"))
+
+  (instance :gov/DocumentationArtifact :md/doc-102
+    (:md/path "bench/results/2026-11-17-qwen35-verify/README.md")
+    (:md/role :readme)
+    (:md/bytes 3012)
+    (:md/sha256 "3aceb95b3a31126864006bc7a4d32d5e2044b3d28e7646bfa8cdc7f150ead285"))
+
+  (instance :gov/DocumentationArtifact :md/doc-103
+    (:md/path "bench/results/2026-12-16-e4-serve/README.md")
+    (:md/role :readme)
+    (:md/bytes 5732)
+    (:md/sha256 "60801e17a891361ffb8d4a10048da25682c0dd627bdcb3a7289ba319165cfbc0"))
+
+  (instance :gov/DocumentationArtifact :md/doc-104
+    (:md/path "bench/results/2026-12-16-murakumo-fleet-probe/README.md")
+    (:md/role :readme)
+    (:md/bytes 2906)
+    (:md/sha256 "3f29eb0bbb7bfab992eba47bf91485153e709def135bbf6690288c27773a42f0"))
+
+  (instance :gov/DocumentationArtifact :md/doc-105
+    (:md/path "bench/results/2026-12-16-s-cli/README.md")
+    (:md/role :readme)
+    (:md/bytes 3851)
+    (:md/sha256 "b926c629d6dd3e9ec5541cf63becc55a167c4900af67b8717c59b9d35350fe63"))
+
+  (instance :gov/DocumentationArtifact :md/doc-106
+    (:md/path "bench/results/2026-12-16-s-cpu/README.md")
+    (:md/role :readme)
+    (:md/bytes 8109)
+    (:md/sha256 "ca3e42aa0f0d3f441a2865788c616407cb4ab856a6f0dbe0f42bb3c574d29f17"))
+
+  (instance :gov/DocumentationArtifact :md/doc-107
+    (:md/path "bench/results/2026-12-16-s-model-store/README.md")
+    (:md/role :readme)
+    (:md/bytes 4714)
+    (:md/sha256 "e60f90f19f5291aadd107dc7bc55deee0cbfc07b10d449bc60f7534d1134aaaf"))
+
+  (instance :gov/DocumentationArtifact :md/doc-108
+    (:md/path "bench/results/2026-12-16-s-vulkan/README.md")
+    (:md/role :readme)
+    (:md/bytes 4257)
+    (:md/sha256 "e481eaceb5fdbf8a22d132fc48675174ed04d9ff0bb4d05af4d7883f7636a676"))
+
+  (instance :gov/DocumentationArtifact :md/doc-109
+    (:md/path "bench/results/2026-12-16-serve-check/README.md")
+    (:md/role :readme)
+    (:md/bytes 7680)
+    (:md/sha256 "c21b6cc96072a18fece272672ff1b2a704f258e41263047133ddd3338b14a114"))
+
+  (instance :gov/DocumentationArtifact :md/doc-110
+    (:md/path "bench/results/2026-12-17-s-vulkan-serve/README.md")
+    (:md/role :readme)
+    (:md/bytes 5110)
+    (:md/sha256 "e7b7f71192bbd4d446f5f84bbf6bdb394cb4ccde018b91918286144409f3d9c7"))
+
+  (instance :gov/DocumentationArtifact :md/doc-111
+    (:md/path "bench/results/2026-12-17-s-vulkan/README.md")
+    (:md/role :readme)
+    (:md/bytes 3356)
+    (:md/sha256 "3916418836dd01f9331ddbfd0d6b4db42e634e67d9b6240ad99ccbe845524073"))
+
+  (instance :gov/DocumentationArtifact :md/doc-112
+    (:md/path "bench/results/2026-12-17-s-wasm-browser/README.md")
+    (:md/role :readme)
+    (:md/bytes 9081)
+    (:md/sha256 "3299cd385fde1ada0ef973ff401df0d123743d73a6554af675db4c0f776412d7"))
+
+  (instance :gov/DocumentationArtifact :md/doc-113
+    (:md/path "bench/results/2026-12-17-s-wasm-wasi/README.md")
+    (:md/role :readme)
+    (:md/bytes 6162)
+    (:md/sha256 "e190644f36034141ca722bf924ca9898a8764076e121566afbe30ca33aaeed1a"))
+
+  (instance :gov/DocumentationArtifact :md/doc-114
+    (:md/path "bench/results/2026-12-17b-s-vulkan-serve/README.md")
+    (:md/role :readme)
+    (:md/bytes 2495)
+    (:md/sha256 "821cb9dd392a715b299b53f8e9dddae77165fb8aba88949ef2f8c74e8efb1a4b"))
+
+  (instance :gov/DocumentationArtifact :md/doc-115
+    (:md/path "bench/results/2026-12-17b-s-vulkan/README.md")
+    (:md/role :readme)
+    (:md/bytes 2879)
+    (:md/sha256 "206a841dc59b47881baa00aa4c5c7e17d1a442c574fa02d4080c8dcd9de3368f"))
+
+  (instance :gov/DocumentationArtifact :md/doc-116
+    (:md/path "docs/benchmarks.md")
+    (:md/role :doc)
+    (:md/bytes 9042)
+    (:md/sha256 "87ff8a6c5bbc303fc69a39e0fd96ca7eef43f97b68e525163ec23729082bcd64"))
+
+  (instance :gov/DocumentationArtifact :md/doc-117
+    (:md/path "docs/engine-browser.md")
+    (:md/role :doc)
+    (:md/bytes 6239)
+    (:md/sha256 "028457ea6cfa86cf983049623480a0ec0bfd2745c6037cd883e7b673477fd6f1"))
+
+  (instance :gov/DocumentationArtifact :md/doc-118
+    (:md/path "docs/engine-cli.md")
+    (:md/role :doc)
+    (:md/bytes 8987)
+    (:md/sha256 "c1f35277d583984c2a4878da189bb9d37685efc80e98ff15a6679f49a9aee246"))
+
+  (instance :gov/DocumentationArtifact :md/doc-119
+    (:md/path "docs/engine-comparison.md")
+    (:md/role :doc)
+    (:md/bytes 54276)
+    (:md/sha256 "3960d020d720780521ebfcb3e21017e17cbe344a5f4b6113479d31c3fe097465"))
+
+  (instance :gov/DocumentationArtifact :md/doc-120
+    (:md/path "docs/engine-cpu.md")
+    (:md/role :doc)
+    (:md/bytes 10176)
+    (:md/sha256 "e80bba735042e73dca9d4b6319169a88ac96be3c43ddb5b259083847123cf81a"))
+
+  (instance :gov/DocumentationArtifact :md/doc-121
+    (:md/path "docs/engine-model-store.md")
+    (:md/role :doc)
+    (:md/bytes 9863)
+    (:md/sha256 "f53d49f713a597c48a93e4930fd12f448ec49c926069d6f27bfa19c57545ec1c"))
+
+  (instance :gov/DocumentationArtifact :md/doc-122
+    (:md/path "docs/engine-plan.md")
+    (:md/role :doc)
+    (:md/bytes 12703)
+    (:md/sha256 "42357f55dab6b38a4d3e4463064da90069a0b4f88f63768b1a4fe2ccb688da8c"))
+
+  (instance :gov/DocumentationArtifact :md/doc-123
+    (:md/path "docs/engine-profiles.md")
+    (:md/role :doc)
+    (:md/bytes 6375)
+    (:md/sha256 "553422604e3f5a98eba94e9403eb0970197f202b3d19d9e51eaad7d8498d22f0"))
+
+  (instance :gov/DocumentationArtifact :md/doc-124
+    (:md/path "docs/engine-serve.md")
+    (:md/role :doc)
+    (:md/bytes 7581)
+    (:md/sha256 "7b76d9dd0764b53f18e89e328020e7cf318a075f1f6a0c69df5964fc0cf6f63d"))
+
+  (instance :gov/DocumentationArtifact :md/doc-125
+    (:md/path "docs/engine-vulkan.md")
+    (:md/role :doc)
+    (:md/bytes 8745)
+    (:md/sha256 "b70e374c36e04d104e698c83be846b03b6789ef9c9caff374f2a65a72cf23cb6"))
+
+  (instance :gov/DocumentationArtifact :md/doc-126
+    (:md/path "docs/inference-roadmap.md")
+    (:md/role :doc)
+    (:md/bytes 13986)
+    (:md/sha256 "0fc6bcc7c88742d9ae850bce62f0abb44782b7fb4dc83dbdcee5c74cc9cdc112"))
+
+  (instance :gov/DocumentationArtifact :md/doc-127
+    (:md/path "docs/media-generation-roadmap.md")
+    (:md/role :doc)
+    (:md/bytes 46942)
+    (:md/sha256 "805f4dc34eeb15d1315ec428c2f86c25e2f12d84cb24a29c7dc78e0510c8a40c"))
+
+  (instance :gov/DocumentationArtifact :md/doc-128
+    (:md/path "docs/positioning-gap.md")
+    (:md/role :doc)
+    (:md/bytes 87811)
+    (:md/sha256 "99dc544b2b21bd4d3c40029cf5e2eca767276b32c07e54d79e2085e6d4556f54"))
+
+)
