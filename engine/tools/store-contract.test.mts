@@ -91,6 +91,32 @@ describe("model file and create", () => {
   });
 });
 
+// AWAI-4197 (P2): the digest a model is checked against must not come from whoever supplies the model. The engine's
+// sha-verify! takes the expected digest as an argument, so what matters is who fills it in on the `kusanagi` path.
+describe("the expected digest is ours, not the caller's", () => {
+  it("the CLI has no flag that sets a digest, from an argument or the environment", () => {
+    assert.doesNotMatch(entry, /"--(digest|sha256|expect|checksum)=?"/);
+    assert.doesNotMatch(cmd, /(getenv|flag)[^\n]*"[^"]*(digest|sha256|checksum)[^"]*"/i);
+  });
+
+  it("every kusanagi-serve the CLI starts gets the store's manifest as its digest file", () => {
+    const uses = [...cmd.matchAll(/"--digest\\n"\s*([^\n]*)/g)].map((m) => m[1]);
+    assert.ok(uses.length >= 2, "run and serve");
+    for (const u of uses) assert.match(u, /^\(st\/manifest-path f full\)/);
+  });
+
+  it("pull compares the download with the library entry and deletes it on a mismatch", () => {
+    assert.match(cmd, /\[hex \(st\/entry-digest e\)/);
+    assert.match(cmd, /\(let \[r \(s\/rm-file f src\)\] \(s\/cat4 "digest mismatch/);
+  });
+
+  it("no shipped entry point passes a self-supplied digest for a second model file (MTP head, drafter)", () => {
+    for (const f of readdirSync(root + "engine").filter((n) => n.endsWith(".kotoba"))) {
+      assert.doesNotMatch(read("engine/" + f), /mexpect|load-spec|--(mtp|draft)[a-z-]*digest/, f);
+    }
+  });
+});
+
 describe("store-check record", () => {
   it("has a passing live record from engine/tools/store-check.mts for this manifest", () => {
     const dir = readdirSync(root + "bench/results").filter((d) => d.endsWith("-s-model-store")).sort().at(-1);
